@@ -1,3 +1,4 @@
+import type { LogEntry } from "../app/save.ts";
 import type { TrackId } from "../data/railMap.ts";
 import {
   boardOf,
@@ -65,4 +66,17 @@ export function describeChange(change: GameChange, state: GameState): string {
         ? `${name(change.winners[0]!)} wins`
         : `${listOf(change.winners.map(name))} share the win`;
   }
+}
+
+/** Newest turn first, each under its own heading. */
+export function newestFirst(log: LogEntry[]): LogEntry[] {
+  const turns: LogEntry[][] = [[]];
+  for (const entry of log) {
+    if (entry.change.kind === "turn") turns.push([entry]);
+    else turns.at(-1)!.push(entry);
+  }
+  return turns.toReversed().flatMap((turn) => {
+    const heading = turn[0]?.change.kind === "turn" ? 1 : 0;
+    return [...turn.slice(0, heading), ...turn.slice(heading).toReversed()];
+  });
 }

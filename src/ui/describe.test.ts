@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { GameChange, Ticket } from "../engine/index.ts";
 import { inTurn, trackId } from "../engine/testUtils.ts";
-import { describeChange, listOf, money, plural } from "./describe.ts";
+import {
+  describeChange,
+  listOf,
+  money,
+  newestFirst,
+  plural,
+} from "./describe.ts";
 
 const state = inTurn(["Dallas", "Chicago"]);
 state.players[0]!.name = "Ann";
@@ -70,5 +76,20 @@ describe("the log", () => {
     expect(plural(2, "city", "cities")).toBe("2 cities");
     expect(listOf(["a"])).toBe("a");
     expect(listOf(["a", "b", "c"])).toBe("a, b and c");
+  });
+});
+
+describe("the order of the log", () => {
+  it("puts each turn's heading above its own entries, newest first", () => {
+    const changes: GameChange[] = [
+      { kind: "home", ...p0, city: "Dallas" },
+      { kind: "turn", ...p0, round: 1 },
+      { kind: "claimed", ...p0, ticket },
+      { kind: "delivered", ...p0, ticket },
+      { kind: "turn", player: "p1", round: 1 },
+      { kind: "claimed", player: "p1", ticket },
+    ];
+    const log = changes.map((change, id) => ({ id, round: 1, change }));
+    expect(newestFirst(log).map(({ id }) => id)).toEqual([4, 5, 1, 3, 2, 0]);
   });
 });
