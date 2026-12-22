@@ -1,0 +1,338 @@
+import { describe, expect, it } from "vitest";
+import { decide, newMemories, type BotMemory } from "../bots/decide.ts";
+import {
+  type Action,
+  type GameState,
+  type PlayerSetup,
+} from "../engine/index.ts";
+import { inTurn, trackId, withOffer } from "../engine/testUtils.ts";
+import { loadGame, writeGame } from "./save.ts";
+import { createGameStore, isBotTurn } from "./store.ts";
+import { memoryStorage } from "./testStorage.ts";
+
+const ANN: PlayerSetup = { name: "Ann", bot: null };
+const BO: PlayerSetup = { name: "Bo", bot: null };
+const BOT: PlayerSetup = { name: "Bot", bot: "balanced" };
+
+function open(storage = memoryStorage()) {
+  return createGameStore({ storage, newSeed: () => 42 });
+}
+
+/** A store resuming the given state. */
+function resuming(state: GameState) {
+  const storage = memoryStorage();
+  const bots = newMemories(1, state.players.length);
+  writeGame(storage, { state, bots, log: [] });
+  return { store: open(storage), storage };
+}
+
+const DALLAS_HOUSTON = trackId("Dallas", "Houston");
+
+describe("the game store", () => {
+  it("starts at the menu, and a new game is saved at once", () => {
+    const storage = memoryStorage();
+    const store = open(storage);
+    expect(store.getState()).toMatchObject({ screen: "menu", game: null });
+    store.getState().newGame([ANN, BO]);
+    const { game, screen } = store.getState();
+    expect(screen).toBe("game");
+    expect(loadGame(storage)).toMatchObject({ save: { state: game } });
+  });
+
+  it("applies and saves an action, and logs what happened", () => {
+    const storage = memoryStorage();
+    const store = open(storage);
+    store.getState().newGame([ANN, BO]);
+    const action: Action = { type: "chooseHome", player: "p0", city: "Dallas" };
+    store.getState().select({ kind: "city", city: "Dallas" });
+    expect(store.getState().act(action)).toBe(true);
+    const { game, log, selection } = store.getState();
+    expect(game!.players[0]!.home).toBe("Dallas");
+    expect(log.map((entry) => entry.change.kind)).toStrictEqual(["home"]);
+    expect(selection).toBeNull();
+    expect(loadGame(storage)).toMatchObject({ save: { state: game, log } });
+  });
+
+  it("shows the engine's message when an action is refused", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"], { cash: [0] }));
+    const before = store.getState().game;
+    const build: Action = {
+      type: "build",
+      player: "p0",
+      track: DALLAS_HOUSTON,
+    };
+    expect(store.getState().act(build)).toBe(false);
+    expect(store.getState().game).toBe(before);
+    expect(store.getState().notice).toMatch(/You need \$400/);
+    store.getState().select(null);
+    expect(store.getState().notice).toBeNull();
+  });
+
+  it("does not let a stale End turn end the next player's turn", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    const end: Action = { type: "endTurn", player: "p0" };
+    store.getState().act(end);
+    expect(store.getState().act(end)).toBe(false);
+    expect(store.getState().game!.current).toBe(1);
+  });
+
+  it("goes on when the browser will not save", () => {
+    const storage = memoryStorage();
+    storage.setItem = () => {
+      throw new Error("full");
+    };
+    const store = open(storage);
+    store.getState().newGame([ANN, BO]);
+    expect(store.getState().saveFailed).toBe(true);
+    const action: Action = { type: "chooseHome", player: "p0", city: "Dallas" };
+    expect(store.getState().act(action)).toBe(true);
+  });
+
+  it("shows why a save was refused until a new game starts", () => {
+    const storage = memoryStorage();
+    storage.setItem("rail-game.save", "{ nope");
+    const store = open(storage);
+    expect(store.getState()).toMatchObject({ screen: "menu", game: null });
+    expect(store.getState().refused).toMatch(/read/);
+    store.getState().newGame([ANN, BO]);
+    expect(store.getState().refused).toBeNull();
+  });
+
+  it("can leave for the menu and come back", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    expect(store.getState().screen).toBe("game");
+    store.getState().leave();
+    expect(store.getState().screen).toBe("menu");
+    store.getState().resume();
+    expect(store.getState().screen).toBe("game");
+  });
+});
+
+describe("selecting", () => {
+  it("keeps a claimed ticket selected, on the train that holds it", () => {
+    const base = inTurn(["Dallas", "Chicago"]);
+    base.players[0]!.trains.push(structuredClone(base.players[0]!.trains[0]!));
+    const { state, ticket } = withOffer(base, "Dallas", "Houston");
+    const { store } = resuming(state);
+    store.getState().select({ kind: "ticket", ticket: ticket.id });
+    store
+      .getState()
+      .act({ type: "claim", player: "p0", train: 1, ticket: ticket.id });
+    expect(store.getState()).toMatchObject({
+      selection: { kind: "ticket", ticket: ticket.id },
+      train: 1,
+    });
+  });
+
+  it("clears a ticket that a bot claims", () => {
+    const base = inTurn(["Chicago", "Dallas"], {
+      own: [[], [["Dallas", "Houston"]]],
+    });
+    base.current = 1;
+    base.players[1]!.bot = "balanced";
+    const { state, ticket } = withOffer(base, "Dallas", "Houston");
+    state.offers["Texas/Oklahoma"] = state.offers["Texas/Oklahoma"]!.map(
+      (_, i) => ({ ...ticket, id: ticket.id + i, payout: 5000 }),
+    );
+    state.nextTicketId += 6;
+    // Dallas is a capital, where it would buy an upgrade first.
+    state.phase = { kind: "turn", buildsLeft: 1, upgraded: true };
+    const { action } = decide(state, newMemories(1, 2)[1]!);
+    if (action.type !== "claim") throw new Error("Expected a claim");
+    const { store } = resuming(state);
+    store.getState().select({ kind: "ticket", ticket: action.ticket });
+    store.getState().botStep();
+    expect(store.getState().game!.players[1]!.trains[0]!.tickets).toHaveLength(
+      1,
+    );
+    expect(store.getState().selection).toBeNull();
+  });
+
+  it("starts each person's turn with nothing selected", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    store.getState().select({ kind: "city", city: "Houston" });
+    store.getState().chooseRoute("cheapest");
+    store.getState().act({ type: "endTurn", player: "p0" });
+    expect(store.getState()).toMatchObject({
+      selection: null,
+      train: 0,
+      routeChoice: "fastest",
+      going: false,
+    });
+  });
+});
+
+describe("Go", () => {
+  const trainOf = (store: ReturnType<typeof open>) =>
+    store.getState().game!.players[0]!.trains[0]!;
+
+  /** Presses Go and lets it run out. */
+  function go(store: ReturnType<typeof open>) {
+    store.getState().startGo();
+    let steps = 0;
+    while (store.getState().going) {
+      store.getState().goStep();
+      expect(++steps).toBeLessThan(20);
+    }
+  }
+
+  it("rides on until the moves run out", () => {
+    const { store } = resuming(
+      inTurn(["Dallas", "Chicago"], {
+        own: [
+          [
+            ["Dallas", "Houston"],
+            ["Houston", "New Orleans"],
+            ["New Orleans", "Mobile"],
+          ],
+        ],
+      }),
+    );
+    store.getState().select({ kind: "trip", city: "Mobile" });
+    go(store);
+    expect(trainOf(store)).toMatchObject({
+      position: { at: "city", city: "New Orleans" },
+      movesLeft: 0,
+    });
+  });
+
+  it("stops at unbuilt track without building it", () => {
+    const { store } = resuming(
+      inTurn(["Dallas", "Chicago"], { own: [[["Dallas", "Houston"]]] }),
+    );
+    store.getState().select({ kind: "trip", city: "New Orleans" });
+    store.getState().chooseRoute("cheapest");
+    go(store);
+    expect(trainOf(store).position).toStrictEqual({
+      at: "city",
+      city: "Houston",
+    });
+    expect(Object.keys(store.getState().game!.owners)).toHaveLength(1);
+  });
+
+  it("stops at the pickup, and will not leave without the ticket", () => {
+    const { state, ticket } = withOffer(
+      inTurn(["Dallas", "Chicago"], {
+        own: [
+          [
+            ["Dallas", "Houston"],
+            ["Houston", "New Orleans"],
+          ],
+        ],
+      }),
+      "Houston",
+      "New Orleans",
+    );
+    const { store } = resuming(state);
+    store.getState().select({ kind: "ticket", ticket: ticket.id });
+    go(store);
+    go(store);
+    expect(trainOf(store)).toMatchObject({
+      position: { at: "city", city: "Houston" },
+      movesLeft: 3,
+      tickets: [],
+    });
+    store
+      .getState()
+      .act({ type: "claim", player: "p0", train: 0, ticket: ticket.id });
+    go(store);
+    expect(store.getState().game!.players[0]!.delivered).toBe(1);
+    expect(store.getState().selection).toBeNull();
+  });
+
+  it("stops at a toll it cannot pay", () => {
+    const { store } = resuming(
+      inTurn(["Dallas", "Chicago"], {
+        cash: [100],
+        own: [
+          [],
+          [
+            ["Dallas", "Houston"],
+            ["Houston", "New Orleans"],
+          ],
+        ],
+      }),
+    );
+    store.getState().select({ kind: "trip", city: "New Orleans" });
+    go(store);
+    expect(trainOf(store).position).toStrictEqual({
+      at: "city",
+      city: "Houston",
+    });
+    expect(store.getState().game!.players[0]!.cash).toBe(0);
+  });
+});
+
+describe("bots", () => {
+  it("never act for a person, or after the end", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    const before = store.getState().game;
+    store.getState().botStep();
+    store.getState().skipBots();
+    expect(store.getState().game).toBe(before);
+
+    const over = inTurn(["Dallas", "Chicago"]);
+    over.players[0]!.bot = "balanced";
+    over.phase = { kind: "gameOver", winners: ["p0"] };
+    const ended = resuming(over).store;
+    ended.getState().botStep();
+    ended.getState().skipBots();
+    expect(ended.getState().game).toStrictEqual(over);
+  });
+
+  it("do not let a person act for them", () => {
+    const state = inTurn(["Dallas", "Chicago"]);
+    state.players[0]!.bot = "balanced";
+    const { store } = resuming(state);
+    expect(store.getState().act({ type: "endTurn", player: "p0" })).toBe(false);
+    expect(store.getState().game!.current).toBe(0);
+  });
+
+  it("play on to the next person when skipped", () => {
+    const store = open();
+    store.getState().newGame([BOT, { ...BOT, bot: "compact" }, ANN]);
+    store.getState().skipBots();
+    expect(store.getState().game).toMatchObject({
+      current: 2,
+      phase: { kind: "chooseHome" },
+    });
+  });
+});
+
+describe("full games", () => {
+  type Store = ReturnType<typeof open>;
+
+  /** People here decide like bots, but act through the store. */
+  function personStep(store: Store, minds: BotMemory[]): void {
+    const game = store.getState().game!;
+    const { action, memory } = decide(game, minds[game.current]!);
+    minds[game.current] = memory;
+    if (!store.getState().act(action))
+      throw new Error(`Refused: ${store.getState().notice}`);
+  }
+
+  function play(players: PlayerSetup[], reload: boolean): GameState {
+    const storage = memoryStorage();
+    let store = open(storage);
+    store.getState().newGame(players);
+    const minds = newMemories(9, players.length);
+    for (;;) {
+      if (reload) store = open(storage);
+      const game = store.getState().game!;
+      if (game.phase.kind === "gameOver") return game;
+      if (isBotTurn(game)) store.getState().botStep();
+      else personStep(store, minds);
+      if (store.getState().game === game) throw new Error("The game is stuck");
+    }
+  }
+
+  it.each<[string, PlayerSetup[]]>([
+    ["two people", [ANN, BO]],
+    ["a person and a bot", [ANN, BOT]],
+    ["a person and three bots", [BOT, ANN, BOT, BOT]],
+  ])("%s end the same with a reload after every action", (_who, players) => {
+    const final = play(players, true);
+    expect(final).toStrictEqual(play(players, false));
+    expect(final.players.every((p) => p.delivered > 0)).toBe(true);
+  });
+});
