@@ -31,6 +31,13 @@ function expectAllLegalApply(state: GameState, actions: Action[]): void {
   expect(JSON.stringify(state)).toBe(before);
 }
 
+/** So that random play cannot quietly stop reaching them. */
+function expectDeliveriesAndTolls(finals: GameState[]): void {
+  const players = finals.flatMap((final) => final.players);
+  expect(players.some((p) => p.delivered > 0)).toBe(true);
+  expect(players.some((p) => p.ledger.tollsPaid > 0)).toBe(true);
+}
+
 function playRandomGame(
   players: number,
   seed: number,
@@ -74,6 +81,7 @@ describe("random games", () => {
   it.each(PLAYER_COUNTS)(
     "stay sound and finish with %i players",
     (players) => {
+      const finals: GameState[] = [];
       for (let game = 0; game < GAMES; game++) {
         const { final, endTurns } = playRandomGame(
           players,
@@ -81,7 +89,9 @@ describe("random games", () => {
         );
         expect(final.round).toBeLessThanOrEqual(21);
         expect(endTurns).toStrictEqual(endTurns.map(() => final.round));
+        finals.push(final);
       }
+      expectDeliveriesAndTolls(finals);
     },
     30_000,
   );
@@ -92,6 +102,7 @@ describe("random games with money to burn", () => {
   it("reach every upgrade and the spike, and stay sound", () => {
     const bought = new Set<string>();
     let spikes = 0;
+    const finals: GameState[] = [];
     for (const players of PLAYER_COUNTS) {
       for (let game = 0; game < GAMES; game++) {
         const { actions, final, endTurns } = playRandomGame(
@@ -102,6 +113,7 @@ describe("random games with money to burn", () => {
         for (const action of actions)
           if (action.type === "upgrade") bought.add(action.upgrade);
         if (final.spikeBy !== null) spikes++;
+        finals.push(final);
         expect(final.round).toBe(final.finalRound ?? final.rules.roundCap);
         expect(endTurns).toStrictEqual(endTurns.map(() => final.round));
       }
@@ -113,6 +125,7 @@ describe("random games with money to burn", () => {
       "train",
     ]);
     expect(spikes).toBeGreaterThan(0);
+    expectDeliveriesAndTolls(finals);
   }, 30_000);
 });
 

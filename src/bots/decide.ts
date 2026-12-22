@@ -162,7 +162,11 @@ export function decide(
       };
     }
     case "turn": {
-      const targets = player.trains.map((_, i) => memory.targets[i] ?? null);
+      const { cities } = boardOf(state);
+      const targets = player.trains.map((_, i) => {
+        const target = memory.targets[i];
+        return target != null && cities.has(target) ? target : null;
+      });
       const action = turnAction(state, style, targets);
       return { action, memory: { ...memory, targets } };
     }

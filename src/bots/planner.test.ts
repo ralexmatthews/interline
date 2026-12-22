@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameState, Ticket } from "../engine/index.ts";
 import { boardOf, newTrain } from "../engine/index.ts";
-import { inTurn, trackId, withOffer } from "../engine/testUtils.ts";
+import { deepFreeze, inTurn, trackId, withOffer } from "../engine/testUtils.ts";
 import { planTrain } from "./planner.ts";
 
 type Pair = [string, string];
@@ -248,5 +248,18 @@ describe("planTrain", () => {
       left: 1,
     };
     expect(() => planTrain(state, 0, "balanced", null)).toThrow(/in a city/);
+  });
+});
+
+describe("planTrain with frozen input", () => {
+  it("never writes to the state it is given", () => {
+    const { state } = scene({
+      held: [["Kansas City", "Chicago"]],
+      offered: [["St. Louis", "Chicago"]],
+    });
+    deepFreeze(state);
+    expect(() =>
+      planTrain(state, 0, "balanced", "Chicago", "St. Louis"),
+    ).not.toThrow();
   });
 });

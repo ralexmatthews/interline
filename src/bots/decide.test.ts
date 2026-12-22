@@ -11,7 +11,13 @@ import {
   type Action,
   type GameState,
 } from "../engine/index.ts";
-import { inTurn, must, trackId, withOffer } from "../engine/testUtils.ts";
+import {
+  deepFreeze,
+  inTurn,
+  must,
+  trackId,
+  withOffer,
+} from "../engine/testUtils.ts";
 import { extraBuild, givesAwayTheWin } from "./builds.ts";
 import { decide, newMemory, type BotMemory } from "./decide.ts";
 import { pickHome, pickStarter } from "./opening.ts";
@@ -161,6 +167,23 @@ describe("decide", () => {
       }
     }
   });
+
+  it("never writes to the state or memory it is given", () => {
+    for (const { state, memory } of midGame())
+      expect(() => decide(deepFreeze(state), deepFreeze(memory))).not.toThrow();
+  });
+
+  it.each(["Atlantis", "constructor", "Boston"])(
+    "forgets a remembered target that is not on the board: %s",
+    (target) => {
+      const own: Pair[][] = [[["Kansas City", "St. Louis"]]];
+      const state = scene({ own, cash: [500] });
+      const { rng } = newMemory(1);
+      const run = (targets: BotMemory["targets"]) =>
+        decide(state, { rng, targets });
+      expect(run([target])).toStrictEqual(run([null]));
+    },
+  );
 
   it.each([null, "goober", "constructor"])(
     "plays as balanced when the style is %s",
@@ -567,6 +590,18 @@ describe("opening", () => {
       ).filter(([city]) => cities.get(city)!.region === "Great Lakes").length;
     };
     expect(inGreatLakes("Chicago")).toBeLessThan(inGreatLakes("Dallas") / 2);
+  });
+
+  it("prefers a capital", () => {
+    const state = scene();
+    state.phase = { kind: "chooseHome" };
+    for (const player of state.players) player.home = null;
+    const { cities } = boardOf(state);
+    const capitals = Array.from({ length: 400 }, (_, seed) =>
+      pickHome(state, "balanced", seed),
+    ).filter(([city]) => cities.get(city)!.isCapital);
+    // Under half without the bonus.
+    expect(capitals.length).toBeGreaterThan(300);
   });
 
   it("prefers starter track in the home region", () => {

@@ -86,7 +86,24 @@ export function expectSound(state: GameState): void {
   const board = boardOf(state);
   let paid = 0;
   let received = 0;
-  for (const { id, cash, ledger, trains } of players) {
+  for (const player of players) {
+    const { id, cash, ledger, trains } = player;
+    let spaces = 0;
+    for (const [track, owner] of Object.entries(state.owners))
+      if (owner === id) spaces += board.tracks.get(Number(track))?.spaces ?? 0;
+    let upgrades =
+      (player.hasCrew ? rules.crewCost : 0) +
+      Math.max(0, trains.length - 1) * rules.secondTrainCost;
+    for (const { speed, slots } of trains) {
+      const steps = rules.speeds.indexOf(speed);
+      for (const cost of rules.speedCosts.slice(0, steps)) upgrades += cost;
+      upgrades += (slots - rules.startingSlots) * rules.slotCost;
+    }
+    expect({
+      id,
+      track: ledger.track,
+      upgrades: ledger.upgrades,
+    }).toStrictEqual({ id, track: spaces * rules.trackCostPerSpace, upgrades });
     const audit =
       rules.startingCash +
       ledger.tickets +
@@ -119,4 +136,13 @@ export function expectSound(state: GameState): void {
   expect(Object.keys(state.offers)).toStrictEqual(board.regions);
   for (const region of board.regions)
     expect(state.offers[region]).toHaveLength(rules.ticketsPerRegion);
+}
+
+/** So that any write to `value` throws. */
+export function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
 }
