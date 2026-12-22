@@ -308,7 +308,7 @@ describe("legalActions in a turn", () => {
     while (state.phase.kind !== "turn")
       state = must(state, legalActions(state)[0]!);
     const seen = new Set<string>();
-    for (let step = 0; step < 200; step++) {
+    for (let step = 0; step < 200 && state.phase.kind !== "gameOver"; step++) {
       const actions = legalActions(state);
       for (const action of actions) {
         expect(applyAction(state, action).error).toBeUndefined();

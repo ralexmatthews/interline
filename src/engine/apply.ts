@@ -1,7 +1,8 @@
 import { checkAction, upgradePrice } from "./check.ts";
 import { legalActions } from "./legal.ts";
 import { otherEnd } from "../data/railMap.ts";
-import { boardOf, hasRail, ownerOf } from "./network.ts";
+import { allSettled, boardOf, hasRail, ownerOf } from "./network.ts";
+import { winnersOf } from "./scoring.ts";
 import { newTrain, starterPlayer } from "./setup.ts";
 import { drawTicket } from "./tickets.ts";
 import type { Action, ApplyResult, GameState, Player, Train } from "./types.ts";
@@ -138,6 +139,10 @@ const build: Apply<"build"> = (draft, action) => {
   player.ledger.grants += grant;
   draft.owners[track.id] = player.id;
   if (draft.phase.kind === "turn") draft.phase.buildsLeft--;
+  if (draft.spikeBy === null && allSettled(draft)) {
+    draft.spikeBy = player.id;
+    draft.finalRound = draft.round + 1;
+  }
 };
 
 const upgrade: Apply<"upgrade"> = (draft, action) => {
@@ -167,7 +172,13 @@ const upgrade: Apply<"upgrade"> = (draft, action) => {
 
 const endTurn: Apply<"endTurn"> = (draft) => {
   const next = (draft.current + 1) % draft.players.length;
-  if (next === 0) draft.round++;
+  if (next === 0) {
+    if (draft.round >= (draft.finalRound ?? draft.rules.roundCap)) {
+      draft.phase = { kind: "gameOver", winners: winnersOf(draft) };
+      return;
+    }
+    draft.round++;
+  }
   startTurn(draft, next);
 };
 

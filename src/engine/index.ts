@@ -4,6 +4,7 @@ export * from "./legal.ts";
 export * from "./network.ts";
 export * from "./rng.ts";
 export * from "./rules.ts";
+export * from "./scoring.ts";
 export * from "./setup.ts";
 export * from "./tickets.ts";
 export type * from "./types.ts";
