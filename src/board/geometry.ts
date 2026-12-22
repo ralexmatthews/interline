@@ -22,7 +22,8 @@ const LETTER_WIDTH = 5.6;
 const LABEL_GAP = 6;
 export const REGION_NAME_HEIGHT = 12;
 const REGION_LETTER_WIDTH = 8.6;
-const BOARD_MARGIN = 55;
+/** Wider at the sides, where city names stick out. */
+const BOARD_MARGIN = { x: 100, y: 45 };
 /** How far a region's patch reaches past its cities. */
 const PATCH_MARGIN = 24;
 /** A city never takes a tap further along a track than this. */
@@ -43,10 +44,10 @@ export function boundsOf(board: Board): Rect {
   const xs = cities.map((c) => c.x);
   const ys = cities.map((c) => c.y);
   return {
-    x0: Math.min(...xs) - BOARD_MARGIN,
-    y0: Math.min(...ys) - BOARD_MARGIN,
-    x1: Math.max(...xs) + BOARD_MARGIN,
-    y1: Math.max(...ys) + BOARD_MARGIN,
+    x0: Math.min(...xs) - BOARD_MARGIN.x,
+    y0: Math.min(...ys) - BOARD_MARGIN.y,
+    x1: Math.max(...xs) + BOARD_MARGIN.x,
+    y1: Math.max(...ys) + BOARD_MARGIN.y,
   };
 }
 
@@ -235,8 +236,8 @@ export function regionNameSpots(
     const h = REGION_NAME_HEIGHT;
     let best: Rect | null = null;
     let least = Infinity;
-    for (let y = Math.min(...ys) - 30; y <= Math.max(...ys) + 30; y += 4)
-      for (let x = Math.min(...xs); x <= Math.max(...xs); x += 4) {
+    for (let y = Math.min(...ys) - 30; y <= Math.max(...ys) + 30; y += 8)
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x += 8) {
         const spot = {
           x0: x - w / 2,
           x1: x + w / 2,

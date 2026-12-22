@@ -16,6 +16,8 @@ export function Camera({ board }: { board: Board }) {
   const camera = useThree((s) => s.camera);
   const { width, height } = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
+  /** The board the player has panned or zoomed. */
+  const moved = useRef<Board | null>(null);
 
   useLayoutEffect(() => {
     if (!(camera instanceof PerspectiveCamera) || !controls.current) return;
@@ -25,9 +27,11 @@ export function Camera({ board }: { board: Board }) {
       ((y1 - y0) * SCALE) / 2 / half,
       ((x1 - x0) * SCALE) / 2 / (half * (width / height)),
     );
+    controls.current.maxDistance = distance * 1.25;
+    // A phone resizes the page often, which must not undo a zoom.
+    if (moved.current === board) return;
     const [x, , z] = toWorld({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 });
     controls.current.target.set(x, 0, z);
-    controls.current.maxDistance = distance * 1.25;
     camera.position.set(x, distance, z + distance * LEAN);
     controls.current.update();
     invalidate();
@@ -54,6 +58,9 @@ export function Camera({ board }: { board: Board }) {
       enableRotate={false}
       minDistance={1.5}
       zoomToCursor
+      onStart={() => {
+        moved.current = board;
+      }}
       onChange={stayOnBoard}
     />
   );

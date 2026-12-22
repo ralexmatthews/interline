@@ -25,7 +25,7 @@ describe("the log", () => {
     ],
     [
       { kind: "starterSkipped", ...p0 },
-      "Ann cannot afford a starter track and skips",
+      "Ann has no starter track within reach and skips",
     ],
     [
       { kind: "toll", from: "p0", to: "p1", amount: 100 },

@@ -49,7 +49,7 @@ function Train(props: {
       <Words
         text={mark}
         at={ORIGIN}
-        size={mark.length > 1 ? 8 : 10}
+        size={mark.length > 1 ? 7 : 10}
         color="#ffffff"
         weight={800}
         height={LAYER.train + 0.004}
@@ -89,7 +89,7 @@ export function Trains(props: {
         key={`${player.id} ${index}`}
         at={{ x: spot.x + place * 17, y: spot.y }}
         color={playerColor(player.id)}
-        mark={player.trains.length > 1 ? `${initial}${index + 1}` : initial}
+        mark={player.trains.length > 1 ? `${initial}-${index + 1}` : initial}
         active={
           game.phase.kind === "turn" &&
           seat === game.current &&

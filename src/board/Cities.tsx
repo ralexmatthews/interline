@@ -1,20 +1,19 @@
-import { useMemo } from "react";
 import type { Board, CityId } from "../data/railMap.ts";
 import type { GameState } from "../engine/index.ts";
 import { GROUND, INK, playerColor } from "../ui/colors.ts";
-import { CITY_SIZE, LABEL_HEIGHT, labelSpots } from "./geometry.ts";
+import { CITY_SIZE, LABEL_HEIGHT, type Rect } from "./geometry.ts";
 import { Spot, Words } from "./shapes.tsx";
 import { LAYER } from "./space.ts";
 
 export function Cities(props: {
   board: Board;
   game: GameState;
+  labels: ReadonlyMap<CityId, Rect>;
   /** Homes that can be chosen now. */
   open: ReadonlySet<CityId>;
   selected: CityId | null;
 }) {
-  const { board, game, open, selected } = props;
-  const labels = useMemo(() => labelSpots(board), [board]);
+  const { board, game, labels, open, selected } = props;
   return [...board.cities.values()].map((city) => {
     const { id, isCapital } = city;
     const home = game.players.find((p) => p.home === id);

@@ -8,7 +8,7 @@ import { boardOf, legalActions, type GameState } from "../engine/index.ts";
 import { GROUND } from "../ui/colors.ts";
 import { Camera, FIELD_OF_VIEW } from "./Camera.tsx";
 import { Cities } from "./Cities.tsx";
-import { pickAt } from "./geometry.ts";
+import { labelSpots, pickAt } from "./geometry.ts";
 import { Regions } from "./Regions.tsx";
 import { RouteLine } from "./RouteLine.tsx";
 import { SCALE, toMap } from "./space.ts";
@@ -38,6 +38,7 @@ function Scene({ game }: { game: GameState }) {
   const selection = useGame((s) => s.selection);
   const routeChoice = useGame((s) => s.routeChoice);
   const trip = useTrip();
+  const labels = useMemo(() => labelSpots(board), [board]);
   const open = useMemo(() => openChoices(game), [game]);
 
   const tap = (event: ThreeEvent<MouseEvent>) => {
@@ -62,7 +63,7 @@ function Scene({ game }: { game: GameState }) {
         <planeGeometry args={[80, 80]} />
         <meshBasicMaterial color={GROUND} toneMapped={false} />
       </mesh>
-      <Regions board={board} />
+      <Regions board={board} labels={labels} />
       {trip && (
         <RouteLine
           board={board}
@@ -76,7 +77,13 @@ function Scene({ game }: { game: GameState }) {
         open={open.tracks}
         selected={selection?.kind === "track" ? selection.track : null}
       />
-      <Cities board={board} game={game} open={open.cities} selected={city} />
+      <Cities
+        board={board}
+        game={game}
+        labels={labels}
+        open={open.cities}
+        selected={city}
+      />
       <Trains board={board} game={game} selected={train} />
       <Camera board={board} />
     </>

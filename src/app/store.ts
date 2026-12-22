@@ -184,7 +184,20 @@ export function createGameStore(options: {
           notice: null,
         });
       },
-      selectTrain: (train) => set({ train, going: false, notice: null }),
+      selectTrain: (train) => {
+        const { game, selection } = get();
+        const found =
+          game && selection?.kind === "ticket"
+            ? findTicket(game, selection.ticket)
+            : null;
+        const elsewhere = found?.train != null && found.train !== train;
+        set({
+          train,
+          selection: elsewhere ? null : selection,
+          going: false,
+          notice: null,
+        });
+      },
       chooseRoute: (routeChoice) => set({ routeChoice, going: false }),
 
       startGo: () => {

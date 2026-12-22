@@ -148,6 +148,21 @@ describe("selecting", () => {
     expect(store.getState().selection).toBeNull();
   });
 
+  it("drops a carried ticket when another train is picked", () => {
+    const base = inTurn(["Dallas", "Chicago"]);
+    base.players[0]!.trains.push(structuredClone(base.players[0]!.trains[0]!));
+    const { state, ticket } = withOffer(base, "Dallas", "Houston");
+    const { store } = resuming(state);
+    store.getState().select({ kind: "ticket", ticket: ticket.id });
+    store.getState().selectTrain(1);
+    expect(store.getState().selection).not.toBeNull();
+    store
+      .getState()
+      .act({ type: "claim", player: "p0", train: 1, ticket: ticket.id });
+    store.getState().selectTrain(0);
+    expect(store.getState()).toMatchObject({ selection: null, train: 0 });
+  });
+
   it("starts each person's turn with nothing selected", () => {
     const { store } = resuming(inTurn(["Dallas", "Chicago"]));
     store.getState().select({ kind: "city", city: "Houston" });

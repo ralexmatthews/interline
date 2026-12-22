@@ -6,7 +6,7 @@ const PLAYER_COLORS = [
   "#138a53",
   "#e07a00",
   "#7a3cc2",
-  "#0b8f9c",
+  "#e056b0",
 ];
 
 /** Strong colors belong to players only. */

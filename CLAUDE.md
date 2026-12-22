@@ -37,8 +37,16 @@ Hard requirements, whatever the stack:
 - **Save after every action.** Games can last over an hour and must survive the app being closed.
 - **Bots use the same `legalActions` / `applyAction` as people.**
 
+## Where the app lives
+
+- `src/engine/`: rules, plus `planRoutes` (full routes) and `changesBetween` (what an action did)
+- `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
+- `src/board/`: the three.js board. `src/ui/`: menu, panels and log. Neither works out a rule.
+- When the shape of a saved game changes, raise `GameState.version` or the save version, so old saves are refused. Map changes are noticed by themselves.
+
 ## Commands
 
+- `pnpm dev`: play it in the browser
 - `pnpm check`: types, lint, format and tests
 - `pnpm test`: tests only
 - `pnpm sim players=4 games=200 seed=1`: bot games and a summary; any number rule can be overridden by name
@@ -52,10 +60,10 @@ Hard requirements, whatever the stack:
 ## Build order
 
 1. Rules engine with tests, including full bot-vs-bot games run without a screen
-2. Flat 2D board (SVG is fine): pan/zoom, tap a city to see its tickets, tap a ticket to highlight the best route and its tolls
+2. Board in three.js, seen from above: pan/zoom, tap a city to see its tickets, tap a ticket to highlight the best route and its tolls
 3. Pass-and-play for 2 players on the 4-region board, start to finish
 4. Bots to play against
-5. Play it, tune the numbers, and only then do 3D and iOS
+5. Play it, tune the numbers, and only then add depth, art and iOS
 
 The goal of the first prototype is to learn whether the game is fun. Do not spend time on art before step 5.
 

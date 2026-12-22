@@ -1,19 +1,23 @@
 import { useMemo } from "react";
 import { Shape, ShapeGeometry } from "three";
-import type { Board } from "../data/railMap.ts";
+import type { Board, CityId } from "../data/railMap.ts";
 import { PATCHES } from "../ui/colors.ts";
 import {
-  labelSpots,
   REGION_NAME_HEIGHT,
   regionNameSpots,
   regionPatch,
+  type Rect,
 } from "./geometry.ts";
 import { Words } from "./shapes.tsx";
 import { LAYER, SCALE, toWorld } from "./space.ts";
 
-export function Regions({ board }: { board: Board }) {
+export function Regions(props: {
+  board: Board;
+  labels: ReadonlyMap<CityId, Rect>;
+}) {
+  const { board, labels } = props;
   const patches = useMemo(() => {
-    const names = regionNameSpots(board, labelSpots(board));
+    const names = regionNameSpots(board, labels);
     return board.regions.map((region) => {
       const cities = board.citiesByRegion
         .get(region)!
@@ -34,7 +38,7 @@ export function Regions({ board }: { board: Board }) {
       const name = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
       return { region, middle, name, geometry };
     });
-  }, [board]);
+  }, [board, labels]);
   return patches.map(({ region, middle, name, geometry }, i) => (
     <group key={region}>
       <mesh

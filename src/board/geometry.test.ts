@@ -124,9 +124,11 @@ describe("drawing", () => {
     expect(hits).toStrictEqual([]);
   });
 
-  it("frames every city", () => {
-    const { x0, y0, x1, y1 } = boundsOf(board);
-    for (const { x, y } of board.cities.values())
-      expect(x > x0 && x < x1 && y > y0 && y < y1).toBe(true);
+  it.each(BOARDS)("frames every city and its name, %i", (_n, b) => {
+    const { x0, y0, x1, y1 } = boundsOf(b);
+    for (const name of labelSpots(b).values())
+      expect(name.x0 > x0 && name.x1 < x1 && name.y0 > y0 && name.y1 < y1).toBe(
+        true,
+      );
   });
 });
