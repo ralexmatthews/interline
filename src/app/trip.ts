@@ -38,6 +38,7 @@ export function findTicket(state: GameState, id: TicketId): FoundTicket | null {
 
 export type Trip = {
   train: number;
+  stops: CityId[];
   /** Still to be claimed on the way. */
   pickup: Ticket | null;
   choices: RouteChoices;
@@ -67,7 +68,7 @@ export function tripFor(
     }
   } else return null;
   const choices = planRoutes(state, train, stops);
-  return choices && { train, pickup, choices };
+  return choices && { train, stops, pickup, choices };
 }
 
 /** The next move along a route, or why the train has to stop. */

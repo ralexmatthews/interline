@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { useStore } from "zustand";
 import { createGameStore, isBotTurn, type GameStore } from "./store.ts";
+import { tripFor, type Trip } from "./trip.ts";
 
 /** How long each move stays on screen before the next, in ms. */
 const GO_PAUSE = 380;
@@ -52,4 +53,15 @@ export function useAutoplay(): void {
     );
     return () => clearTimeout(timer);
   }, [game, going, playing]);
+}
+
+/** The routes for what is selected, if it has any. */
+export function useTrip(): Trip | null {
+  const game = useGame((s) => s.game);
+  const train = useGame((s) => s.train);
+  const selection = useGame((s) => s.selection);
+  return useMemo(
+    () => (game && !isBotTurn(game) ? tripFor(game, train, selection) : null),
+    [game, train, selection],
+  );
 }
