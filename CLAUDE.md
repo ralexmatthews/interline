@@ -70,7 +70,7 @@ The goal of the first prototype is to learn whether the game is fun. Do not spen
 ## Tests worth having
 
 - The map loads with 72 cities, 162 tracks, and 387 total spaces, and all five boards are fully connected
-- Money audit after every action: cash = seed + tickets + grants + tolls received - tolls paid - track - upgrades. Never negative.
+- Money audit after every action: cash = seed + tickets + grants + tolls received - tolls paid - track - upgrades. Never negative. Starter tracks are free.
 - A track can never have two owners
 - All players get the same number of turns in every finished game
 - Full bot games end by round 21 at the latest

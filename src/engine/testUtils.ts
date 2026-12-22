@@ -99,11 +99,17 @@ export function expectSound(state: GameState): void {
       for (const cost of rules.speedCosts.slice(0, steps)) upgrades += cost;
       upgrades += (slots - rules.startingSlots) * rules.slotCost;
     }
-    expect({
-      id,
-      track: ledger.track,
-      upgrades: ledger.upgrades,
-    }).toStrictEqual({ id, track: spaces * rules.trackCostPerSpace, upgrades });
+    expect({ id, upgrades: ledger.upgrades }).toStrictEqual({ id, upgrades });
+    if (state.round === 0) expect(ledger.track).toBe(0);
+    // Starter tracks are free, so a player may own more than they paid for.
+    const unpaid = spaces * rules.trackCostPerSpace - ledger.track;
+    const longest = Math.max(
+      ...[...board.tracks.values()].map((t) => t.spaces),
+    );
+    expect(unpaid).toBeGreaterThanOrEqual(0);
+    expect(unpaid).toBeLessThanOrEqual(
+      rules.starterTracks * longest * rules.trackCostPerSpace,
+    );
     const audit =
       rules.startingCash +
       ledger.tickets +

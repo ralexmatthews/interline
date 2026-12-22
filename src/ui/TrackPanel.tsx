@@ -64,7 +64,7 @@ export function TrackPanel({
           game={game}
           action={{ type: "placeStarter", player: player.id, track }}
         >
-          Place it · {money(trackCost(game.rules, info))}
+          Place it (free)
         </ActionButton>
       )}
       {acting && game.phase.kind === "turn" && owner === null && (

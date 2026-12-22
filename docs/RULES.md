@@ -33,7 +33,7 @@
 1. Deal 6 tickets face up in each region in play.
 2. Each player gets $2,000.
 3. In turn order, each player picks a different home city and puts a train there.
-4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3), paying normal cost. The first touches home; later ones connect to your network. Setup builds earn no land grants, but the cities they touch count as having rail. A starter pick is skipped if there is no legal track you can afford. A starter track may join two cities already in your network.
+4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3). They are free, whatever their length. The first touches home; later ones connect to your network. Setup builds earn no land grants, but the cities they touch count as having rail. A starter pick is skipped if every track in reach is taken. A starter track may join two cities already in your network.
 
 ## Your turn
 
@@ -96,7 +96,7 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 | Face-up tickets per region | 6 |
 | Local share of tickets | 75% |
 | Capital weight for tickets | 3 |
-| Starter tracks | 3 |
+| Starter tracks | 3, free |
 | Builds per turn | 1 (2 with a crew) |
 | Most trains | 2 |
 | Cities needed to settle a region | 4, including the capital |

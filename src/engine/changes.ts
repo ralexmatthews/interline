@@ -5,7 +5,7 @@ import type { GameState, Player, PlayerId, Ticket, Upgrade } from "./types.ts";
 /** Plain JSON, so it can be saved. */
 export type GameChange =
   | { kind: "home"; player: PlayerId; city: CityId }
-  | { kind: "starter"; player: PlayerId; track: TrackId; cost: number }
+  | { kind: "starter"; player: PlayerId; track: TrackId }
   | { kind: "starterSkipped"; player: PlayerId }
   | { kind: "toll"; from: PlayerId; to: PlayerId; amount: number }
   | { kind: "delivered"; player: PlayerId; ticket: Ticket }
@@ -44,7 +44,7 @@ function upgradeBetween(before: Player, after: Player): Upgrade {
   return faster ? "speed" : "slot";
 }
 
-/** Who lost a starter pick because no track was in reach of their cash. */
+/** Who lost a starter pick because every track in reach was taken. */
 function skippedPicks(before: GameState, after: GameState): PlayerId[] {
   const { players, rules } = after;
   if (after.phase.kind === "chooseHome") return [];
@@ -80,15 +80,14 @@ export function changesBetween(
 
   const track = newTrack(before, after);
   if (track !== null) {
-    const cost = spent("track");
     if (before.phase.kind === "starterTrack")
-      changes.push({ kind: "starter", player, track, cost });
+      changes.push({ kind: "starter", player, track });
     else
       changes.push({
         kind: "built",
         player,
         track,
-        cost,
+        cost: spent("track"),
         grant: spent("grants"),
       });
   }

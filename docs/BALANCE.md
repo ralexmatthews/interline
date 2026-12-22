@@ -60,17 +60,19 @@ The results above came from the C simulator and are kept as history. These are f
 
 | | 2 players (600 games) | 4 players (400 games) | 6 players (100 games) |
 |---|---|---|---|
-| Rounds p10 / p50 / p90 | 8 / 10 / 15 | 11 / 13 / 20 | 12 / 16 / 21 |
-| Hit the round cap | 2.3% | 7.2% | 6.0% |
-| Score | 32.5 | 48.6 | 62.0 |
-| Tickets | 14.5 | 18.8 | 19.3 |
-| Tracks | 12.0 | 13.9 | 14.3 |
-| Regions | 1.46 | 1.65 | 1.72 |
-| Balanced win/fair | 0.94 | 1.09 | 1.20 |
-| Compact | 1.36 | 1.44 | 1.34 |
-| Sprawler | 1.09 | 1.01 | 1.25 |
-| Long hauler | 0.76 | 0.90 | 1.00 |
-| Local looper | 0.87 | 0.52 | 0.11 |
+| Rounds p10 / p50 / p90 | 7 / 10 / 13 | 10 / 13 / 21 | 12 / 15 / 21 |
+| Hit the round cap | 1.2% | 4.5% | 6.0% |
+| Score | 34.5 | 51.8 | 66.8 |
+| Tickets | 14.2 | 18.4 | 18.9 |
+| Tracks | 12.4 | 14.5 | 15.1 |
+| Regions | 1.40 | 1.64 | 1.68 |
+| Balanced win/fair | 0.87 | 1.15 | 1.42 |
+| Compact | 1.40 | 1.29 | 0.82 |
+| Sprawler | 1.14 | 1.22 | 1.51 |
+| Long hauler | 0.83 | 1.08 | 1.05 |
+| Local looper | 0.77 | 0.19 | 0.08 |
+
+Starter tracks became free on 2026-12-22, and bots now prefer longer ones. Game length barely moved. Scores rose 2 to 5 points per player.
 
 Score, tickets, tracks and regions are per player. 100 games are too few to compare styles with 6 players.
 

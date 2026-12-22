@@ -43,9 +43,6 @@ const placeStarter: Check<"placeStarter"> = (state, player, action) => {
       "not-allowed",
       "A starter track must touch your home or your own track.",
     );
-  const cost = trackCost(state.rules, track);
-  if (player.cash < cost)
-    return fail("cannot-afford", `You need $${cost} in cash.`);
   return null;
 };
 

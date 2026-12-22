@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { playGame } from "../bots/play.ts";
 import { changesBetween, type GameChange } from "./changes.ts";
+import { boardOf } from "./network.ts";
 import { inTurn, must, newGame, trackId, withOffer } from "./testUtils.ts";
 import type { Action, GameState, Upgrade } from "./types.ts";
 
@@ -20,40 +21,26 @@ describe("changesBetween", () => {
     state = must(state, { type: "chooseHome", player: "p1", city: "Chicago" });
     const track = trackId("Dallas", "Houston");
     expect(after(state, { type: "placeStarter", ...p0, track })).toStrictEqual([
-      { kind: "starter", player: "p0", track, cost: 400 },
+      { kind: "starter", player: "p0", track },
     ]);
   });
 
   it("reports skipped starter picks and the first turn", () => {
-    let state = newGame(2, 1, { startingCash: 400 });
+    let state = newGame();
     state = must(state, { type: "chooseHome", ...p0, city: "Dallas" });
     state = must(state, { type: "chooseHome", player: "p1", city: "Chicago" });
-    const big = trackId("Dallas", "Houston");
-    state = must(state, { type: "placeStarter", ...p0, track: big });
-    const track = trackId("Chicago", "Indianapolis");
-    expect(
-      after(state, { type: "placeStarter", player: "p1", track }),
-    ).toStrictEqual([
-      { kind: "starter", player: "p1", track, cost: 400 },
+    const track = trackId("Dallas", "Houston");
+    for (const { id } of boardOf(state).tracks.values())
+      if (id !== track) state.owners[id] = "p1";
+    expect(after(state, { type: "placeStarter", ...p0, track })).toStrictEqual([
+      { kind: "starter", player: "p0", track },
+      { kind: "starterSkipped", player: "p1" },
       { kind: "starterSkipped", player: "p1" },
       { kind: "starterSkipped", player: "p0" },
       { kind: "starterSkipped", player: "p0" },
       { kind: "starterSkipped", player: "p1" },
       { kind: "turn", player: "p0", round: 1 },
     ]);
-  });
-
-  it("reports every pick skipped when nobody can afford one", () => {
-    let state = newGame(2, 1, { startingCash: 0 });
-    state = must(state, { type: "chooseHome", ...p0, city: "Dallas" });
-    const changes = after(state, {
-      type: "chooseHome",
-      player: "p1",
-      city: "Chicago",
-    });
-    expect(changes.filter((c) => c.kind === "starterSkipped")).toHaveLength(6);
-    expect(changes[0]!.kind).toBe("home");
-    expect(changes.at(-1)!.kind).toBe("turn");
   });
 
   it("reports a toll and who got it", () => {
@@ -167,7 +154,6 @@ describe("the changes in a full game", () => {
             case "built":
               add(change.player, change.grant - change.cost);
               break;
-            case "starter":
             case "upgraded":
               add(change.player, -change.cost);
               break;

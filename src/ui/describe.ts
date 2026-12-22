@@ -41,7 +41,7 @@ export function describeChange(change: GameChange, state: GameState): string {
     case "home":
       return `${name(change.player)} starts in ${change.city}`;
     case "starter":
-      return `${name(change.player)} places ${trackName(state, change.track)} for ${money(change.cost)}`;
+      return `${name(change.player)} places ${trackName(state, change.track)}`;
     case "starterSkipped":
       return `${name(change.player)} has no starter track within reach and skips`;
     case "toll":

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applyAction } from "./apply.ts";
 import { legalActions } from "./legal.ts";
-import { hasRail, networkOf, ownerOf, tracksOf } from "./network.ts";
+import { boardOf, hasRail, networkOf, ownerOf, tracksOf } from "./network.ts";
 import { starterPlayer } from "./setup.ts";
 import { inTurn, must, newGame, trackId, withOffer } from "./testUtils.ts";
 import type { Action, ErrorCode, GameState } from "./types.ts";
@@ -72,11 +72,11 @@ describe("starter tracks", () => {
     ]);
   });
 
-  it("charges the normal cost and pays no land grant", () => {
+  it("is free and pays no land grant", () => {
     const state = starter(started(), "Kansas City", "Omaha");
     const player = state.players[0]!;
-    expect(player.cash).toBe(1600);
-    expect(player.ledger.track).toBe(400);
+    expect(player.cash).toBe(2000);
+    expect(player.ledger.track).toBe(0);
     expect(player.ledger.grants).toBe(0);
     expect(ownerOf(state, trackId("Kansas City", "Omaha"))).toBe("p0");
     expect(tracksOf(state, "p0")).toEqual([trackId("Kansas City", "Omaha")]);
@@ -118,18 +118,6 @@ describe("starter tracks", () => {
     ).toBe("invalid-target");
   });
 
-  it("refuses a track the player cannot afford", () => {
-    const broke = started();
-    broke.players[0]!.cash = 399;
-    expect(
-      errorOf(broke, {
-        type: "placeStarter",
-        player: "p0",
-        track: trackId("Kansas City", "Omaha"),
-      }),
-    ).toBe("cannot-afford");
-  });
-
   it("says why a starter track is refused", () => {
     const state = started();
     const message = (from: string, to: string) =>
@@ -141,8 +129,6 @@ describe("starter tracks", () => {
     expect(message("Dallas", "Houston")).toBe(
       "A starter track must touch your home or your own track.",
     );
-    state.players[0]!.cash = 399;
-    expect(message("Kansas City", "Omaha")).toBe("You need $400 in cash.");
   });
 
   it("starts round 1 after three picks each", () => {
@@ -163,42 +149,30 @@ describe("starter tracks", () => {
     }
   });
 
-  it("goes straight to round 1 when nobody can afford a track", () => {
-    const poor = newGame(2, 1, { startingCash: 199 });
-    const state = home(home(poor, "Kansas City"), "Dallas");
-    expect(state.phase.kind).toBe("turn");
-    expect(state.round).toBe(1);
-    expect(state.owners).toEqual({});
+  it("does not depend on cash", () => {
+    const broke = newGame(2, 1, { startingCash: 0 });
+    const state = home(home(broke, "Kansas City"), "Dallas");
+    expect(state.phase).toEqual({ kind: "starterTrack", pick: 0 });
+    const next = starter(state, "Kansas City", "St. Louis");
+    expect(next.players[0]!.cash).toBe(0);
   });
 
-  it("skips a pick the player cannot afford", () => {
-    const homes = [
-      "New Orleans",
-      "Seattle",
-      "Denver",
-      "Phoenix",
-      "Minneapolis",
-      "New York",
-    ];
-    let state = homes.reduce(home, newGame(6));
-    state = starter(state, "New Orleans", "Miami");
-    while (
-      state.phase.kind === "starterTrack" &&
-      !(state.current === 0 && state.phase.pick === 11)
-    ) {
-      state = must(state, legalActions(state)[0]!);
-    }
-    state = starter(state, "Miami", "Jacksonville");
-    expect(state.players[0]!.cash).toBe(0);
-    expect(state.phase).toEqual({ kind: "starterTrack", pick: 13 });
-    expect(state.current).toBe(1);
-
+  it("skips a pick when every track in reach is taken", () => {
+    let state = started();
+    const mine = trackId("Kansas City", "Omaha");
+    for (const { id, from, to } of boardOf(state).tracks.values())
+      if (
+        id !== mine &&
+        [from, to].some((c) => ["Kansas City", "Omaha"].includes(c))
+      )
+        state.owners[id] = "p1";
+    state = must(state, { type: "placeStarter", player: "p0", track: mine });
     while (state.phase.kind === "starterTrack") {
+      expect(state.current).toBe(1);
       state = must(state, legalActions(state)[0]!);
     }
-    expect(state.phase.kind).toBe("turn");
     expect(state.round).toBe(1);
-    expect(tracksOf(state, "p0")).toHaveLength(2);
+    expect(tracksOf(state, "p0")).toEqual([mine]);
   });
 });
 

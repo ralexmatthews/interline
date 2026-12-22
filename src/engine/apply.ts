@@ -48,11 +48,7 @@ const chooseHome: Apply<"chooseHome"> = (draft, { city }) => {
 };
 
 const placeStarter: Apply<"placeStarter"> = (draft, { track }) => {
-  const player = draft.players[draft.current]!;
-  const cost = trackCost(draft.rules, boardOf(draft).tracks.get(track)!);
-  player.cash -= cost;
-  player.ledger.track += cost;
-  draft.owners[track] = player.id;
+  draft.owners[track] = draft.players[draft.current]!.id;
   if (draft.phase.kind === "starterTrack")
     startPick(draft, draft.phase.pick + 1);
 };

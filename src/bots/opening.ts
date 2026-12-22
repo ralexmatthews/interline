@@ -4,7 +4,6 @@ import {
   networkOf,
   nextFloat,
   ownerOf,
-  trackCost,
   type GameState,
   type RngState,
 } from "../engine/index.ts";
@@ -22,7 +21,7 @@ const HOME = {
 };
 /** How much each thing adds to a starter track's score. */
 const STARTER = {
-  costShare: -0.5,
+  perSpace: 50,
   homeRegion: 120,
   perTrackBeyond: 12,
   ticketShare: 0.5,
@@ -98,13 +97,11 @@ export function pickStarter(
   const network = networkOf(state, player.id);
   const tickets = Object.values(state.offers).flat();
 
-  const affordable = [...board.tracks.values()].filter(
-    (track) =>
-      ownerOf(state, track.id) === null &&
-      trackCost(rules, track) <= player.cash,
+  const free = [...board.tracks.values()].filter(
+    (track) => ownerOf(state, track.id) === null,
   );
   const touching = (ends: number) =>
-    affordable.filter(
+    free.filter(
       ({ from, to }) =>
         Number(network.has(from)) + Number(network.has(to)) === ends,
     );
@@ -114,7 +111,7 @@ export function pickStarter(
   const score = (track: (typeof options)[number]): number => {
     const city = network.has(track.from) ? track.to : track.from;
     let total =
-      trackCost(rules, track) * STARTER.costShare +
+      track.spaces * STARTER.perSpace +
       board.tracksAt.get(city)!.length * STARTER.perTrackBeyond +
       (board.cities.get(city)!.region === homeRegion ? STARTER.homeRegion : 0);
     for (const { from, to, spaces, payout } of tickets) {

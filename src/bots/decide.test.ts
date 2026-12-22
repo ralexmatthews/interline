@@ -622,34 +622,34 @@ describe("opening", () => {
     expect(local.length).toBeGreaterThan(150);
   });
 
-  it("adds a city to the network with a track it can pay for", () => {
-    const state = scene({ home: "Chicago", cash: [200] });
+  it("places starter track without any cash", () => {
+    const state = scene({ home: "Chicago", cash: [0] });
     state.phase = { kind: "starterTrack", pick: 0 };
-    const affordable = [
+    expect(boardOf(state).tracks.has(pickStarter(state, 1)[0])).toBe(true);
+  });
+
+  it("prefers longer starter track, since it is free", () => {
+    const state = scene({ home: "Chicago" });
+    state.phase = { kind: "starterTrack", pick: 0 };
+    for (const region of Object.keys(state.offers)) state.offers[region] = [];
+    const { tracks } = boardOf(state);
+    const long = Array.from({ length: 200 }, (_, seed) =>
+      tracks.get(pickStarter(state, seed)[0])!,
+    ).filter(({ spaces }) => spaces > 1);
+    expect(long.length).toBeGreaterThan(150);
+  });
+
+  it("still picks when every free track is inside its network", () => {
+    const state = scene({ home: "Chicago" });
+    state.phase = { kind: "starterTrack", pick: 4 };
+    const inside = trackId("Milwaukee", "Grand Rapids");
+    const mine = [
       trackId("Chicago", "Milwaukee"),
       trackId("Chicago", "Grand Rapids"),
     ];
-    for (let seed = 0; seed < 50; seed++)
-      expect(affordable).toContain(pickStarter(state, seed)[0]);
-  });
-
-  it("still picks when every track it can pay for is inside its network", () => {
-    const state = scene({
-      home: "Chicago",
-      cash: [200],
-      own: [
-        [
-          ["Chicago", "Milwaukee"],
-          ["Chicago", "Grand Rapids"],
-        ],
-        [
-          ["Milwaukee", "Green Bay"],
-          ["Detroit", "Grand Rapids"],
-        ],
-      ],
-    });
-    state.phase = { kind: "starterTrack", pick: 4 };
-    expect(pickStarter(state, 1)[0]).toBe(trackId("Milwaukee", "Grand Rapids"));
+    for (const { id } of boardOf(state).tracks.values())
+      if (id !== inside) state.owners[id] = mine.includes(id) ? "p0" : "p1";
+    expect(pickStarter(state, 1)[0]).toBe(inside);
   });
 });
 

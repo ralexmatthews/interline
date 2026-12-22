@@ -25,10 +25,7 @@ const p0 = { player: "p0" } as const;
 describe("the log", () => {
   it.each<[GameChange, string]>([
     [{ kind: "home", ...p0, city: "Dallas" }, "Ann starts in Dallas"],
-    [
-      { kind: "starter", ...p0, track, cost: 400 },
-      "Ann places Dallas–Houston for $400",
-    ],
+    [{ kind: "starter", ...p0, track }, "Ann places Dallas–Houston"],
     [
       { kind: "starterSkipped", ...p0 },
       "Ann has no starter track within reach and skips",
