@@ -1,8 +1,10 @@
 import { checkAction } from "./check.ts";
 import { legalActions } from "./legal.ts";
-import { boardOf } from "./network.ts";
+import { otherEnd } from "../data/railMap.ts";
+import { boardOf, ownerOf } from "./network.ts";
 import { newTrain, starterPlayer } from "./setup.ts";
-import type { Action, ApplyResult, GameState } from "./types.ts";
+import { drawTicket } from "./tickets.ts";
+import type { Action, ApplyResult, GameState, Player, Train } from "./types.ts";
 
 type ActionType = Action["type"];
 /** Changes `draft`, which has already passed the check. */
@@ -55,9 +57,86 @@ const placeStarter: Apply<"placeStarter"> = (draft, { track }) => {
     startPick(draft, draft.phase.pick + 1);
 };
 
+/** Pays every ticket for the city the train is in. */
+function deliver(player: Player, train: Train): void {
+  const { position } = train;
+  if (position.at !== "city") return;
+  for (const ticket of train.tickets) {
+    if (ticket.to !== position.city) continue;
+    player.cash += ticket.payout;
+    player.ledger.tickets += ticket.payout;
+    player.delivered++;
+  }
+  train.tickets = train.tickets.filter((t) => t.to !== position.city);
+}
+
+const move: Apply<"move"> = (draft, action) => {
+  const player = draft.players[draft.current]!;
+  const train = player.trains[action.train]!;
+  const track = boardOf(draft).tracks.get(action.track)!;
+  const { position } = train;
+
+  let to;
+  let left;
+  if (position.at === "track") {
+    ({ to, left } = position);
+  } else {
+    to = otherEnd(track, position.city);
+    left = track.spaces;
+    const owner = ownerOf(draft, track.id)!;
+    if (owner !== player.id) {
+      const { toll } = draft.rules;
+      const payee = draft.players.find((p) => p.id === owner)!;
+      player.cash -= toll;
+      player.ledger.tollsPaid += toll;
+      payee.cash += toll;
+      payee.ledger.tollsReceived += toll;
+    }
+  }
+
+  const spaces = Math.min(train.movesLeft, left);
+  train.movesLeft -= spaces;
+  left -= spaces;
+  train.position =
+    left === 0
+      ? { at: "city", city: to }
+      : { at: "track", track: track.id, to, left };
+  deliver(player, train);
+};
+
+const claim: Apply<"claim"> = (draft, action) => {
+  const train = draft.players[draft.current]!.trains[action.train]!;
+  const board = boardOf(draft);
+  for (const region of board.regions) {
+    const offers = draft.offers[region]!;
+    const slot = offers.findIndex((t) => t.id === action.ticket);
+    if (slot < 0) continue;
+    train.tickets.push(offers[slot]!);
+    const [ticket, rng] = drawTicket(
+      draft.rules,
+      board,
+      region,
+      draft.nextTicketId++,
+      draft.rng,
+    );
+    offers[slot] = ticket;
+    draft.rng = rng;
+    return;
+  }
+};
+
+const endTurn: Apply<"endTurn"> = (draft) => {
+  const next = (draft.current + 1) % draft.players.length;
+  if (next === 0) draft.round++;
+  startTurn(draft, next);
+};
+
 const appliers: { [T in ActionType]?: Apply<T> } = {
   chooseHome,
   placeStarter,
+  move,
+  claim,
+  endTurn,
 };
 
 export function applyAction(state: GameState, action: Action): ApplyResult {

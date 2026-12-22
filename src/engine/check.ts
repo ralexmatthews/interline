@@ -6,6 +6,7 @@ import type {
   GameState,
   Phase,
   Player,
+  Train,
 } from "./types.ts";
 
 type ActionType = Action["type"];
@@ -41,6 +42,49 @@ const placeStarter: Check<"placeStarter"> = (state, player, action) => {
   return null;
 };
 
+const trainAt = (player: Player, index: number): Train | undefined =>
+  Number.isInteger(index) ? player.trains[index] : undefined;
+
+const move: Check<"move"> = (state, player, action) => {
+  const train = trainAt(player, action.train);
+  if (!train) return fail("invalid-target", "You do not have that train.");
+  const track = boardOf(state).tracks.get(action.track);
+  if (!track) return fail("invalid-target", "That track is not on the board.");
+  const { position } = train;
+  if (position.at === "track") {
+    if (position.track !== track.id)
+      return fail("not-allowed", "That train must finish its track first.");
+  } else if (track.from !== position.city && track.to !== position.city) {
+    return fail("invalid-target", "That track does not leave from this city.");
+  }
+  const owner = ownerOf(state, track.id);
+  if (owner === null) return fail("not-allowed", "That track is not built.");
+  if (train.movesLeft <= 0)
+    return fail("not-allowed", "That train has no moves left.");
+  const entering = position.at === "city" && owner !== player.id;
+  if (entering && player.cash < state.rules.toll)
+    return fail("cannot-afford", "You cannot afford the toll.");
+  return null;
+};
+
+const claim: Check<"claim"> = (state, player, action) => {
+  const train = trainAt(player, action.train);
+  if (!train) return fail("invalid-target", "You do not have that train.");
+  const ticket = Object.values(state.offers)
+    .flat()
+    .find((t) => t.id === action.ticket);
+  if (!ticket)
+    return fail("invalid-target", "That ticket is no longer on offer.");
+  const { position } = train;
+  if (position.at !== "city" || position.city !== ticket.from)
+    return fail("not-allowed", "That train is not where the ticket starts.");
+  if (train.tickets.length >= train.slots)
+    return fail("not-allowed", "That train cannot hold another ticket.");
+  return null;
+};
+
+const endTurn: Check<"endTurn"> = () => null;
+
 const phaseFor: Record<ActionType, Phase["kind"]> = {
   chooseHome: "chooseHome",
   placeStarter: "starterTrack",
@@ -51,7 +95,13 @@ const phaseFor: Record<ActionType, Phase["kind"]> = {
   endTurn: "turn",
 };
 
-const checks: { [T in ActionType]?: Check<T> } = { chooseHome, placeStarter };
+const checks: { [T in ActionType]?: Check<T> } = {
+  chooseHome,
+  placeStarter,
+  move,
+  claim,
+  endTurn,
+};
 
 /** Null means allowed. */
 export function checkAction(

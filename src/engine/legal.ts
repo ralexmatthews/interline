@@ -4,6 +4,22 @@ import type { Action, GameState, Phase, PlayerId } from "./types.ts";
 
 type Candidates = (state: GameState, player: PlayerId) => Action[];
 
+function turnActions(state: GameState, player: PlayerId): Action[] {
+  const { tracksAt } = boardOf(state);
+  const offers = Object.values(state.offers).flat();
+  const actions: Action[] = [];
+  state.players[state.current]!.trains.forEach(({ position }, train) => {
+    const tracks =
+      position.at === "city" ? tracksAt.get(position.city)! : [position.track];
+    for (const track of tracks)
+      actions.push({ type: "move", player, train, track });
+    for (const { id } of offers)
+      actions.push({ type: "claim", player, train, ticket: id });
+  });
+  actions.push({ type: "endTurn", player });
+  return actions;
+}
+
 const candidates: Record<Phase["kind"], Candidates> = {
   chooseHome: (state, player) =>
     [...boardOf(state).cities.keys()].map((city) => ({
@@ -17,7 +33,7 @@ const candidates: Record<Phase["kind"], Candidates> = {
       player,
       track,
     })),
-  turn: () => [],
+  turn: turnActions,
   gameOver: () => [],
 };
 
