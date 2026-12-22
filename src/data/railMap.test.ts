@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { boardFor, distance, otherEnd, trackBetween } from "./railMap.ts";
+
+const full = boardFor(6);
+
+describe("rail map", () => {
+  it("loads the whole map", () => {
+    expect(full.cities.size).toBe(72);
+    expect(full.tracks.size).toBe(162);
+    expect([...full.tracks.values()].reduce((n, t) => n + t.spaces, 0)).toBe(
+      387,
+    );
+  });
+
+  it.each([
+    [2, 24, 48],
+    [3, 36, 79],
+    [4, 48, 106],
+    [5, 60, 135],
+    [6, 72, 162],
+  ])(
+    "%i players: %i cities, %i tracks, fully connected",
+    (players, cities, tracks) => {
+      const b = boardFor(players);
+      expect(b.regions).toHaveLength(players * 2);
+      expect(b.cities.size).toBe(cities);
+      expect(b.tracks.size).toBe(tracks);
+      for (const c of b.cities.keys())
+        expect(distance(b, "Kansas City", c)).toBeLessThan(100);
+    },
+  );
+
+  it("gives each region six cities with the one capital first", () => {
+    for (const region of full.regions) {
+      const ids = full.citiesByRegion.get(region)!;
+      expect(ids).toHaveLength(6);
+      expect(ids.map((id) => full.cities.get(id)!.isCapital)).toEqual([
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+      ]);
+      for (const id of ids) expect(full.cities.get(id)!.region).toBe(region);
+    }
+  });
+
+  it("has no city pair twice", () => {
+    const pairs = [...full.tracks.values()].map((t) =>
+      [t.from, t.to].sort().join("|"),
+    );
+    expect(new Set(pairs).size).toBe(pairs.length);
+  });
+
+  it("indexes tracks by city, only those in play", () => {
+    const b = boardFor(2);
+    for (const [city, ids] of b.tracksAt) {
+      for (const id of ids) {
+        const track = b.tracks.get(id)!;
+        expect(track.id).toBe(id);
+        expect([track.from, track.to]).toContain(city);
+        expect(b.cities.has(otherEnd(track, city))).toBe(true);
+      }
+    }
+    expect([...b.tracksAt.values()].flat()).toHaveLength(b.tracks.size * 2);
+  });
+
+  it("finds the track between two cities in either direction", () => {
+    const track = full.tracks.get(0)!;
+    expect(trackBetween(full, track.from, track.to)).toBe(track);
+    expect(trackBetween(full, track.to, track.from)).toBe(track);
+    expect(otherEnd(track, track.from)).toBe(track.to);
+    expect(otherEnd(track, track.to)).toBe(track.from);
+    expect(trackBetween(full, "Seattle", "Boston")).toBeUndefined();
+    expect(trackBetween(full, "constructor", "Boston")).toBeUndefined();
+  });
+
+  it("finds shortest distances", () => {
+    expect(distance(boardFor(2), "Kansas City", "Chicago")).toBe(5);
+    expect(distance(boardFor(2), "San Antonio", "Green Bay")).toBe(13);
+    expect(distance(full, "San Francisco", "Boston")).toBe(29);
+    expect(distance(full, "Boston", "Boston")).toBe(0);
+  });
+
+  it("rejects a city that is not in play", () => {
+    expect(() => distance(boardFor(2), "Kansas City", "Boston")).toThrow(
+      RangeError,
+    );
+  });
+
+  it("caches boards", () => {
+    expect(boardFor(6)).toBe(full);
+  });
+
+  it("rejects a bad player count", () => {
+    expect(() => boardFor(1)).toThrow(RangeError);
+    expect(() => boardFor(7)).toThrow(RangeError);
+  });
+});
