@@ -1,5 +1,10 @@
 export type RngState = number;
 
+export function checkSeed(seed: number): void {
+  if (!Number.isSafeInteger(seed))
+    throw new RangeError(`The seed must be a whole number, not ${seed}`);
+}
+
 /** Mulberry32. 0 <= value < 1. */
 export function nextFloat(rng: RngState): [value: number, next: RngState] {
   const next = (rng + 0x6d2b79f5) >>> 0;

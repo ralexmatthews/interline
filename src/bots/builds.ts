@@ -2,10 +2,12 @@ import { otherEnd, type CityId, type TrackId } from "../data/railMap.ts";
 import {
   allSettled,
   boardOf,
-  hasRail,
+  buildsPerTurn,
+  grantFor,
   networkOf,
   ownerOf,
   scoreOf,
+  trackCost,
   type GameState,
   type PlayerId,
 } from "../engine/index.ts";
@@ -148,8 +150,7 @@ function* ideas(
   const player = state.players.find((p) => p.id === playerId)!;
   const network = networkOf(state, playerId);
   const turns = turnsLeft(state);
-  const costOf = (track: TrackId) =>
-    board.tracks.get(track)!.spaces * rules.trackCostPerSpace;
+  const costOf = (track: TrackId) => trackCost(rules, board.tracks.get(track)!);
   const touchesNetwork = (id: TrackId) => {
     const { from, to } = board.tracks.get(id)!;
     return network.has(from) || network.has(to);
@@ -194,7 +195,7 @@ function* ideas(
   );
 
   const links = openLinks(state, playerId);
-  const builds = player.hasCrew ? rules.buildsWithCrew : rules.buildsPerTurn;
+  const builds = buildsPerTurn(rules, player);
   const reserve = turns > REGION_RESERVE_TURNS ? REGION_RESERVE : 0;
   const regionWorth = rules.pointsPerRegion * rules.cashPerPoint * regionValue;
   const finishing = mostGain(
@@ -205,7 +206,7 @@ function* ideas(
         MAX_REGION_COST / rules.trackCostPerSpace,
       );
       if (!plan) return [];
-      const cost = plan.spaces * rules.trackCostPerSpace;
+      const cost = trackCost(rules, plan);
       if (plan.tracks.size > turns * builds) return [];
       if (cost > player.cash + (turns - 1) * EXPECTED_INCOME) return [];
       const [first] = frontier
@@ -222,12 +223,7 @@ function* ideas(
   const earning = mostGain(
     frontier
       .filter((track) => player.cash >= costOf(track) + grantReserve)
-      .map((id) => {
-        const { from, to } = board.tracks.get(id)!;
-        const newCities = [from, to].filter((city) => !hasRail(state, city));
-        const grants = newCities.length * rules.landGrant;
-        return [id, grants - costOf(id) * costShare];
-      }),
+      .map((id) => [id, grantFor(state, id) - costOf(id) * costShare]),
   );
   if (earning !== null) yield earning;
 

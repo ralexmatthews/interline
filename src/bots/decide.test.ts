@@ -197,6 +197,10 @@ describe("decide", () => {
     },
   );
 
+  it.each([0.123456789, NaN, 2 ** 53])("refuses the seed %s", (seed) => {
+    expect(() => newMemory(seed)).toThrow(RangeError);
+  });
+
   it("refuses to play on after the game", () => {
     const state = scene();
     state.phase = { kind: "gameOver", winners: ["p0"] };

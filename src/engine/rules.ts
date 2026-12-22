@@ -54,3 +54,14 @@ export const DEFAULT_RULES: Rules = {
   cashPerPoint: 250,
   pointsPerRegion: 5,
 };
+
+export function trackCost(rules: Rules, track: { spaces: number }): number {
+  return track.spaces * rules.trackCostPerSpace;
+}
+
+export function buildsPerTurn(
+  rules: Rules,
+  player: { hasCrew: boolean },
+): number {
+  return player.hasCrew ? rules.buildsWithCrew : rules.buildsPerTurn;
+}

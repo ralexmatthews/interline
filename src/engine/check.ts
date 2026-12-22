@@ -1,5 +1,5 @@
 import { boardOf, networkOf, ownerOf } from "./network.ts";
-import type { Rules } from "./rules.ts";
+import { trackCost, type Rules } from "./rules.ts";
 import { findOffer } from "./tickets.ts";
 import type {
   Action,
@@ -39,9 +39,13 @@ const placeStarter: Check<"placeStarter"> = (state, player, action) => {
     return fail("invalid-target", "That track is already built.");
   const network = networkOf(state, player.id);
   if (!network.has(track.from) && !network.has(track.to))
-    return fail("not-allowed", "A starter track must touch your network.");
-  if (player.cash < track.spaces * state.rules.trackCostPerSpace)
-    return fail("cannot-afford", "You cannot afford that track.");
+    return fail(
+      "not-allowed",
+      "A starter track must touch your home or your own track.",
+    );
+  const cost = trackCost(state.rules, track);
+  if (player.cash < cost)
+    return fail("cannot-afford", `You need $${cost} in cash.`);
   return null;
 };
 
@@ -99,8 +103,12 @@ const build: Check<"build"> = (state, player, action) => {
       "not-allowed",
       "A track must touch your network or one of your trains.",
     );
-  if (player.cash < track.spaces * state.rules.trackCostPerSpace)
-    return fail("cannot-afford", "You cannot afford that track.");
+  const cost = trackCost(state.rules, track);
+  if (player.cash < cost)
+    return fail(
+      "cannot-afford",
+      `You need $${cost} in cash. Land grants are paid after you build.`,
+    );
   return null;
 };
 
@@ -120,6 +128,13 @@ const upgradePrices: Record<Upgrade, UpgradePrice> = {
   crew: (rules, player) => (player.hasCrew ? null : rules.crewCost),
   train: (rules, player) =>
     player.trains.length < rules.maxTrains ? rules.secondTrainCost : null,
+};
+
+const maxedOut: Record<Upgrade, string> = {
+  speed: "That train is already at top speed.",
+  slot: "That train already has every ticket slot.",
+  crew: "You already have a second crew.",
+  train: "You already have the most trains allowed.",
 };
 
 export const UPGRADES = Object.keys(upgradePrices) as Upgrade[];
@@ -151,8 +166,7 @@ const upgrade: Check<"upgrade"> = (state, player, action) => {
   )
     return fail("not-allowed", "That train is not in a capital.");
   const price = upgradePrice(state.rules, player, train, action.upgrade);
-  if (price === null)
-    return fail("not-allowed", "You cannot buy any more of that.");
+  if (price === null) return fail("not-allowed", maxedOut[action.upgrade]);
   if (player.cash < price)
     return fail("cannot-afford", "You cannot afford that upgrade.");
   return null;

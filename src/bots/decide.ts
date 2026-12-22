@@ -1,7 +1,9 @@
 import type { CityId } from "../data/railMap.ts";
 import {
   boardOf,
+  checkSeed,
   ownerOf,
+  trackCost,
   upgradePrice,
   type Action,
   type GameState,
@@ -43,6 +45,7 @@ const PURCHASES: Purchase[] = [
 ];
 
 export function newMemory(seed: number): BotMemory {
+  checkSeed(seed);
   return { rng: seed >>> 0, targets: [] };
 }
 
@@ -111,7 +114,7 @@ function trainAction(
   if (track === null || movesLeft <= 0) return null;
   const owner = ownerOf(state, track);
   if (owner === null) {
-    const cost = board.tracks.get(track)!.spaces * rules.trackCostPerSpace;
+    const cost = trackCost(rules, board.tracks.get(track)!);
     const canBuild =
       buildsLeft > 0 &&
       player.cash >= cost &&

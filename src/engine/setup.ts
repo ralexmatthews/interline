@@ -1,4 +1,5 @@
 import { boardFor, type CityId } from "../data/railMap.ts";
+import { checkSeed } from "./rng.ts";
 import { DEFAULT_RULES, type Rules } from "./rules.ts";
 import { drawTicket } from "./tickets.ts";
 import type { GameState, Player, Ticket, Train } from "./types.ts";
@@ -29,7 +30,14 @@ export function createGame(options: {
   rules?: Partial<Rules>;
 }): GameState {
   const { seed } = options;
-  const merged = { ...DEFAULT_RULES, ...options.rules };
+  checkSeed(seed);
+  const overrides = Object.entries(options.rules ?? {}).filter(
+    ([, value]) => value !== undefined,
+  );
+  const merged: Rules = {
+    ...DEFAULT_RULES,
+    ...(Object.fromEntries(overrides) as Partial<Rules>),
+  };
   const rules: Rules = {
     ...merged,
     speeds: [...merged.speeds],

@@ -130,6 +130,21 @@ describe("starter tracks", () => {
     ).toBe("cannot-afford");
   });
 
+  it("says why a starter track is refused", () => {
+    const state = started();
+    const message = (from: string, to: string) =>
+      applyAction(state, {
+        type: "placeStarter",
+        player: "p0",
+        track: trackId(from, to),
+      }).error?.message;
+    expect(message("Dallas", "Houston")).toBe(
+      "A starter track must touch your home or your own track.",
+    );
+    state.players[0]!.cash = 399;
+    expect(message("Kansas City", "Omaha")).toBe("You need $400 in cash.");
+  });
+
   it("starts round 1 after three picks each", () => {
     let state = started();
     while (state.phase.kind === "starterTrack") {

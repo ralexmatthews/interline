@@ -65,6 +65,22 @@ describe("createGame", () => {
     expect(rules.speedCosts).not.toBe(DEFAULT_RULES.speedCosts);
   });
 
+  it.each([0.123456789, Math.PI / 4, NaN, Infinity, 2 ** 53])(
+    "refuses the seed %s",
+    (seed) => {
+      expect(() => createGame({ seed, players: seats(2) })).toThrow(RangeError);
+    },
+  );
+
+  it("keeps the default for an undefined override", () => {
+    const state = createGame({
+      seed: 1,
+      players: seats(2),
+      rules: { toll: undefined, speeds: undefined, landGrant: 0 },
+    });
+    expect(state.rules).toStrictEqual({ ...DEFAULT_RULES, landGrant: 0 });
+  });
+
   it.each([1, 7])("refuses %i players", (count) => {
     expect(() => createGame({ seed: 1, players: seats(count) })).toThrow(
       RangeError,

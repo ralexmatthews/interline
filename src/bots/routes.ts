@@ -6,8 +6,10 @@ import {
 } from "../data/railMap.ts";
 import {
   boardOf,
+  buildsPerTurn,
   hasRail,
   ownerOf,
+  trackCost,
   type GameState,
   type PlayerId,
 } from "../engine/index.ts";
@@ -107,21 +109,22 @@ function usableLegs(
   const positions = cityPositions(board);
   const player = state.players.find((p) => p.id === playerId)!;
   const costShare = trackCostShare(state, style, mode);
-  const builds = player.hasCrew ? rules.buildsWithCrew : rules.buildsPerTurn;
+  const builds = buildsPerTurn(rules, player);
   // The first train's speed, whichever train is asking, as in the simulator.
   const wait = (player.trains[0]!.speed * BUILD_WAIT) / builds;
 
   return [...board.cities.keys()].map((from) => {
     const legs: Leg[] = [];
     for (const track of board.tracksAt.get(from)!) {
-      const { spaces } = board.tracks.get(track)!;
-      const to = otherEnd(board.tracks.get(track)!, from);
+      const info = board.tracks.get(track)!;
+      const { spaces } = info;
+      const to = otherEnd(info, from);
       const owner = ownerOf(state, track);
       let time = spaces;
       let value = 0;
       let cash = 0;
       if (owner === null) {
-        cash = rules.trackCostPerSpace * spaces;
+        cash = trackCost(rules, info);
         if (mode === "noBuild" || cash > player.cash + EXPECTED_CASH) continue;
         value = cash * costShare - (hasRail(state, to) ? 0 : rules.landGrant);
         time += wait;

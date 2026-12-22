@@ -1,7 +1,8 @@
 import { checkAction, upgradePrice } from "./check.ts";
 import { legalActions } from "./legal.ts";
 import { otherEnd } from "../data/railMap.ts";
-import { allSettled, boardOf, hasRail, ownerOf } from "./network.ts";
+import { allSettled, boardOf, grantFor, ownerOf } from "./network.ts";
+import { buildsPerTurn, trackCost } from "./rules.ts";
 import { winnersOf } from "./scoring.ts";
 import { newTrain, starterPlayer } from "./setup.ts";
 import { drawTicket, findOffer } from "./tickets.ts";
@@ -17,11 +18,10 @@ type Apply<T extends ActionType> = (
 /** Resets the player's moves and builds. */
 function startTurn(draft: GameState, index: number): void {
   const player = draft.players[index]!;
-  const { rules } = draft;
   draft.current = index;
   draft.phase = {
     kind: "turn",
-    buildsLeft: player.hasCrew ? rules.buildsWithCrew : rules.buildsPerTurn,
+    buildsLeft: buildsPerTurn(draft.rules, player),
     upgraded: false,
   };
   for (const train of player.trains) train.movesLeft = train.speed;
@@ -49,8 +49,7 @@ const chooseHome: Apply<"chooseHome"> = (draft, { city }) => {
 
 const placeStarter: Apply<"placeStarter"> = (draft, { track }) => {
   const player = draft.players[draft.current]!;
-  const cost =
-    boardOf(draft).tracks.get(track)!.spaces * draft.rules.trackCostPerSpace;
+  const cost = trackCost(draft.rules, boardOf(draft).tracks.get(track)!);
   player.cash -= cost;
   player.ledger.track += cost;
   draft.owners[track] = player.id;
@@ -123,11 +122,8 @@ const claim: Apply<"claim"> = (draft, action) => {
 const build: Apply<"build"> = (draft, action) => {
   const player = draft.players[draft.current]!;
   const track = boardOf(draft).tracks.get(action.track)!;
-  const cost = track.spaces * draft.rules.trackCostPerSpace;
-  const newCities = [track.from, track.to].filter(
-    (city) => !hasRail(draft, city),
-  ).length;
-  const grant = newCities * draft.rules.landGrant;
+  const cost = trackCost(draft.rules, track);
+  const grant = grantFor(draft, track.id);
   player.cash += grant - cost;
   player.ledger.track += cost;
   player.ledger.grants += grant;

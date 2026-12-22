@@ -33,7 +33,7 @@
 1. Deal 6 tickets face up in each region in play.
 2. Each player gets $2,000.
 3. In turn order, each player picks a different home city and puts a train there.
-4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3), paying normal cost. The first touches home; later ones connect to your network. Setup builds earn no land grants, but the cities they touch count as having rail.
+4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3), paying normal cost. The first touches home; later ones connect to your network. Setup builds earn no land grants, but the cities they touch count as having rail. A starter pick is skipped if there is no legal track you can afford. A starter track may join two cities already in your network.
 
 ## Your turn
 
@@ -45,9 +45,11 @@ Do these in any order, and mix them freely during movement:
 - **Build 1 track** for $200 per space. It must touch your network or a city one of your trains is in. You can build in the middle of a move and use the track right away.
 - **Upgrade** once per turn, with a train in any capital.
 
+A train with no moves left can still claim a ticket or buy an upgrade.
+
 **Tolls:** entering a rival's track costs $100 per track, whatever its length, paid to the owner. You cannot enter if you cannot pay.
 
-**Land grants:** when your track brings rail to a city that has none, you get $300 from the bank. A track can earn this for both ends.
+**Land grants:** when your track brings rail to a city that has none, you get $300 from the bank. A track can earn this for both ends. You need the full price in cash to build. A land grant is paid after, so it cannot help pay for its own track.
 
 **Blocking:** buying up the tracks around a city to keep rivals from connecting a region is allowed on purpose. They can still ride those tracks for the toll.
 
@@ -61,9 +63,12 @@ Do these in any order, and mix them freely during movement:
 | Second construction crew (build 2 tracks per turn) | $1,000 | The player |
 | Second train (max 2; starts at home, basic speed, 2 slots) | $3,500 | The player |
 
+A speed upgrade or second crew takes effect next turn. A third slot or second train works right away.
+
 ## Ending: the Golden Spike
 
 - A region is **settled** when its capital and at least 3 of its other cities are on the main connected rail network, no matter who owns the track.
+- Before everything is linked, the main network is the piece with the most capitals, then the most cities.
 - When every region in play is settled on **one connected network**, the Golden Spike is driven.
 - Finish the current round, then play one more full round. Everyone gets the same number of turns.
 - If it never happens, the game ends after round 20.
@@ -74,6 +79,7 @@ Do these in any order, and mix them freely during movement:
 - 1 point per $250 cash left (round down)
 - 5 points per region connected: your **own** tracks link all 6 of its cities. The route may pass through other regions. More than one player can score the same region.
 - Tracks, upgrades, and undelivered tickets are worth nothing.
+- Ties go to most regions connected, then most tickets delivered, then a shared win.
 
 ## All tunable numbers
 
@@ -89,6 +95,10 @@ Do these in any order, and mix them freely during movement:
 | Ticket slots | 2, up to 3 |
 | Face-up tickets per region | 6 |
 | Local share of tickets | 75% |
+| Capital weight for tickets | 3 |
+| Starter tracks | 3 |
+| Builds per turn | 1 (2 with a crew) |
+| Most trains | 2 |
 | Cities needed to settle a region | 4, including the capital |
 | Cash per point | 250 |
 | Points per connected region | 5 |
@@ -98,7 +108,6 @@ Do these in any order, and mix them freely during movement:
 ## Not decided yet
 
 - **Ticket decks.** Random for now. Whether to use a fixed deck per region, and what is in it, comes later.
-- **Tie-breaker.** Suggested: most regions connected, then most tickets delivered.
 - **What is public.** Suggested: show cash and settled regions, and let players work out the rest.
 - **Can you drop a ticket?** The simulator never does.
 - **Final city list.** Alex still wants to review the 72 cities.

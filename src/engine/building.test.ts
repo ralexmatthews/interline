@@ -312,3 +312,30 @@ describe("legalActions with builds and upgrades", () => {
       expect(actions).toContainEqual(upgrade(state, name));
   });
 });
+
+describe("messages", () => {
+  const messageOf = (state: GameState, action: Action) =>
+    applyAction(state, action).error?.message;
+
+  it("gives the price of a track and when grants are paid", () => {
+    const state = inTurn(["Kansas City", "Dallas"], { cash: [399, 2000] });
+    expect(messageOf(state, build(state, "Kansas City", "Omaha"))).toBe(
+      "You need $400 in cash. Land grants are paid after you build.",
+    );
+  });
+
+  it.each([
+    ["speed", "That train is already at top speed."],
+    ["slot", "That train already has every ticket slot."],
+    ["crew", "You already have a second crew."],
+    ["train", "You already have the most trains allowed."],
+  ] as const)("names the %s limit", (name, message) => {
+    const state = inTurn(["Kansas City", "Dallas"], { cash: [9999, 0] });
+    const owner = state.players[0]!;
+    owner.hasCrew = true;
+    owner.trains[0]!.speed = 10;
+    owner.trains[0]!.slots = 3;
+    owner.trains.push(newTrain(state.rules, "Kansas City"));
+    expect(messageOf(state, upgrade(state, name))).toBe(message);
+  });
+});

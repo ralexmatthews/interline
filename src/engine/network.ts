@@ -63,15 +63,43 @@ function pieces(
   return labels;
 }
 
-/** As if `extraTrack` were also built. */
-export function allSettled(state: GameState, extraTrack?: TrackId): boolean {
+/** 0 to 2 land grants, for a track not built yet. */
+export function grantFor(state: GameState, track: TrackId): number {
+  const { from, to } = boardOf(state).tracks.get(track)!;
+  const newCities = [from, to].filter((city) => !hasRail(state, city));
+  return newCities.length * state.rules.landGrant;
+}
+
+/**
+ * Label of the piece with the most capitals, then the most cities, then the
+ * first in board order.
+ */
+function mainPiece(board: Board, labels: Map<CityId, CityId>): CityId {
+  const sizes = new Map<CityId, { capitals: number; cities: number }>();
+  for (const [city, label] of labels) {
+    const size = sizes.get(label) ?? { capitals: 0, cities: 0 };
+    size.capitals += Number(board.cities.get(city)!.isCapital);
+    size.cities++;
+    sizes.set(label, size);
+  }
+  const [first] = [...sizes].toSorted(
+    ([, a], [, b]) => b.capitals - a.capitals || b.cities - a.cities,
+  );
+  return first![0];
+}
+
+/** Regions settled on the main network, as if `extraTrack` were also built. */
+export function settledRegions(
+  state: GameState,
+  extraTrack?: TrackId,
+): RegionId[] {
   const board = boardOf(state);
   const labels = pieces(
     board,
     (track) => track === extraTrack || ownerOf(state, track) !== null,
   );
-  const main = labels.get(board.citiesByRegion.get(board.regions[0]!)![0]!);
-  return board.regions.every((region) => {
+  const main = mainPiece(board, labels);
+  return board.regions.filter((region) => {
     const cities = board.citiesByRegion.get(region)!;
     const linked = cities.filter((city) => labels.get(city) === main);
     return (
@@ -79,6 +107,12 @@ export function allSettled(state: GameState, extraTrack?: TrackId): boolean {
       linked.length >= state.rules.settledCities
     );
   });
+}
+
+/** As if `extraTrack` were also built. */
+export function allSettled(state: GameState, extraTrack?: TrackId): boolean {
+  const settled = settledRegions(state, extraTrack);
+  return settled.length === boardOf(state).regions.length;
 }
 
 /** Regions whose cities the player's own track links. */

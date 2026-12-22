@@ -2,7 +2,7 @@
 
 From roughly 200,000 games in the C simulator. These are bots, so trust them for broken math, not for whether the game is fun.
 
-## With the current rules
+## C simulator results, with the old free move
 
 | Players | Middle game length | Range (10th to 90th percentile) | Hit the round cap | Goober win rate | Fair share |
 |---|---|---|---|---|---|
@@ -74,7 +74,7 @@ The results above came from the C simulator and are kept as history. These are f
 
 Score, tickets, tracks and regions are per player. 100 games are too few to compare styles with 6 players.
 
-The C simulator drew a slightly higher share of local tickets than its 75% setting (about 77% with 2 players, 74% with 4). The engine uses exactly 75%, so expect ticket counts to differ from C by about 3%.
+C's local share drifted from its 75% setting: about 77% with 2 players and 74% with 4. The engine uses exactly 75%, so expect ticket counts to differ from C by about 3%.
 
 ## The C simulator
 
