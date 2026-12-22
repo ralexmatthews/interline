@@ -1,17 +1,11 @@
 import { useState } from "react";
-import { STYLES, type BotStyle } from "../bots/styles.ts";
+import type { BotStyle } from "../bots/styles.ts";
+import { BOT_NAMES, newBot } from "../app/newBot.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import { playerColor } from "./colors.ts";
 
 const MIN_SEATS = 2;
 const MAX_SEATS = 6;
-const STYLE_NAMES: Record<BotStyle, string> = {
-  balanced: "Balanced",
-  compact: "Compact",
-  sprawler: "Sprawler",
-  longHauler: "Long hauler",
-  localLooper: "Local looper",
-};
 
 type Seat = { key: number; name: string; bot: BotStyle | null };
 
@@ -25,8 +19,18 @@ export function Menu() {
   const { newGame, resume } = gameStore.getState();
   const change = (key: number, part: Partial<Seat>) =>
     setSeats(seats.map((s) => (s.key === key ? { ...s, ...part } : s)));
-  const defaultName = ({ bot }: Seat, i: number) =>
-    bot === null ? `Player ${i + 1}` : `${STYLE_NAMES[bot]} ${i + 1}`;
+  const botFor = () => newBot(seats.map(({ name }) => name));
+  /** A name someone typed stays. */
+  const switchTo = (seat: Seat, who: string) => {
+    if (who === "bot") {
+      const { name, bot } = botFor();
+      change(seat.key, { name: seat.name.trim() || name, bot });
+    } else {
+      const name = BOT_NAMES.includes(seat.name) ? "" : seat.name;
+      change(seat.key, { name, bot: null });
+    }
+  };
+  const defaultName = (i: number) => `Player ${i + 1}`;
 
   return (
     <main className="menu">
@@ -56,25 +60,17 @@ export function Menu() {
               <input
                 aria-label={`Name of seat ${i + 1}`}
                 value={seat.name}
-                placeholder={defaultName(seat, i)}
+                placeholder={defaultName(i)}
                 maxLength={14}
                 onChange={(e) => change(seat.key, { name: e.target.value })}
               />
               <select
                 aria-label={`Who plays seat ${i + 1}`}
-                value={seat.bot ?? "person"}
-                onChange={(e) => {
-                  const { value } = e.target;
-                  const bot = value === "person" ? null : (value as BotStyle);
-                  change(seat.key, { bot });
-                }}
+                value={seat.bot ? "bot" : "person"}
+                onChange={(e) => switchTo(seat, e.target.value)}
               >
                 <option value="person">Person</option>
-                {(Object.keys(STYLES) as BotStyle[]).map((style) => (
-                  <option key={style} value={style}>
-                    Bot: {STYLE_NAMES[style]}
-                  </option>
-                ))}
+                <option value="bot">Bot</option>
               </select>
               <button
                 aria-label={`Remove seat ${i + 1}`}
@@ -91,7 +87,7 @@ export function Menu() {
             disabled={seats.length >= MAX_SEATS}
             onClick={() => {
               const key = Math.max(...seats.map((s) => s.key)) + 1;
-              setSeats([...seats, { key, name: "", bot: "balanced" }]);
+              setSeats([...seats, { key, ...botFor() }]);
             }}
           >
             Add a seat
@@ -101,7 +97,7 @@ export function Menu() {
             onClick={() =>
               newGame(
                 seats.map((seat, i) => ({
-                  name: seat.name.trim() || defaultName(seat, i),
+                  name: seat.name.trim() || defaultName(i),
                   bot: seat.bot,
                 })),
               )
