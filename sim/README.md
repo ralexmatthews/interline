@@ -13,4 +13,4 @@ A key to `rail-sim.c` for porting its bots to TypeScript. Port the behavior, not
 | `noBuild`, `desp` | Route modes: no new track; desperate |
 | `rf()`, `ri(n)` | Random numbers: use `BotMemory.rng` |
 
-Leave out the free move for stuck trains (the block commented `wagon toward something useful`), `force`, `fixedend`, `seat` and all statistics.
+Leave out the free move for stuck trains (the block commented `wagon toward something useful`), the goober, `force`, `fixedend`, `seat` and all statistics.

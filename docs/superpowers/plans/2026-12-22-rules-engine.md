@@ -50,10 +50,10 @@
 | `src/engine/scoring.ts` | Scores and winners |
 | `src/engine/index.ts` | The public API; bots import only from here and `src/data/railMap.ts` |
 | `src/engine/testUtils.ts` | Test helpers |
-| `src/bots/styles.ts` | The six styles as data |
+| `src/bots/styles.ts` | The five styles as data |
 | `src/bots/routes.ts` | Cheapest routes for one player |
 | `src/bots/planner.ts` | Which ticket or city a train goes for next |
-| `src/bots/builds.ts` | Extra builds, including the goober's |
+| `src/bots/builds.ts` | Extra builds after the trains have moved |
 | `src/bots/opening.ts` | Home city and starter tracks |
 | `src/bots/decide.ts` | One state in, one action out |
 | `src/bots/play.ts` | Plays one full game |
@@ -455,7 +455,7 @@ const SPIKE: [CityId, CityId][] = [
 
 ```ts
 // styles.ts
-export type BotStyle = "balanced" | "compact" | "sprawler" | "longHauler" | "localLooper" | "goober";
+export type BotStyle = "balanced" | "compact" | "sprawler" | "longHauler" | "localLooper";
 export type StyleTraits = {
   trackValue: number;       // C asset()
   regionValue: number;      // C rw
@@ -483,7 +483,6 @@ export function planTrain(state: GameState, train: number, style: BotStyle, last
 | sprawler | 0.75 | 1.25 | 300 | 1 / 1 | crew 8, train 6, speed7 6 |
 | longHauler | 0.6 | 0.9 | 300 | 1.15 / 0.5 | speed7 4, speed10 5 |
 | localLooper | 0.4 | 1.1 | 500 | 0.35 / 1.2 | slot 5 |
-| goober | 0.5 | 0 | 300 | 1 / 1 | crew 0 |
 
 - [ ] **Step 2: Write failing route tests**
   - Own track costs no cash and takes its number of spaces. A rival's track adds the $100 toll to `cash`.
@@ -522,7 +521,6 @@ export function decide(state: GameState, memory: BotMemory): { action: Action; m
 // builds.ts
 export function givesAwayTheWin(state: GameState, player: PlayerId, track: TrackId): boolean;
 export function extraBuild(state: GameState, player: PlayerId, style: BotStyle, targets: (CityId | null)[]): TrackId | null;
-export function gooberBuild(state: GameState, player: PlayerId): { track: TrackId | null; goTo: CityId | null };
 // opening.ts
 export function pickHome(state: GameState, style: BotStyle, rng: RngState): [CityId, RngState];
 export function pickStarter(state: GameState, rng: RngState): [TrackId, RngState];
@@ -530,10 +528,9 @@ export function pickStarter(state: GameState, rng: RngState): [TrackId, RngState
 
 `decide` is called again after each action, so it returns the first of these that applies:
 
-1. Goober, before the spike: `gooberBuild` if a build is left and affordable.
-2. For each train in order: continue along its track if it has moves; buy the style's next upgrade if in a capital (order: crew, train, speed7, slot, speed10; keep $300 back); claim the planned ticket if already in its city; build the plan's first track if it is unbuilt and a build is left; otherwise move along it. When `gooberBuild` gives a `goTo` city, a goober with over $800 heads there instead of following its plan.
-3. `extraBuild`, if a build is left.
-4. `endTurn`.
+1. For each train in order: continue along its track if it has moves; buy the style's next upgrade if in a capital (order: crew, train, speed7, slot, speed10; keep $300 back); claim the planned ticket if already in its city; build the plan's first track if it is unbuilt and a build is left; otherwise move along it.
+2. `extraBuild`, if a build is left.
+3. `endTurn`.
 
 - [ ] **Step 1: Write failing tests**
   - For each style and player count from 2 to 6, one full game where every action returned by `decide` is in `legalActions(state)`. The game ends by round 21.
@@ -541,9 +538,8 @@ export function pickStarter(state: GameState, rng: RngState): [TrackId, RngState
   - `givesAwayTheWin` is true for the track that would drive the spike while the player is behind, and false when they are strictly ahead, after the spike, or in round 20. A balanced bot who is behind never builds that track.
   - A bot one track short of connecting a region, with cash to spare, builds it.
   - In a capital with $1,300 in round 2, a compact bot buys speed. With $1,299 it does not.
-  - A goober offered a track that would drive the spike builds it even when behind.
 - [ ] **Step 2: Run `pnpm test`.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Sources in C: `turn` for the order; `upgrade` for purchases; `doBuild`'s `refuse` line for `givesAwayTheWin`; the `leftover builds` loop with `finishCost` for `extraBuild`, in its order (along the planned route, finish a region, earn a grant, end the game while ahead); `goobEdge` for `gooberBuild`; the start of `game` for `opening.ts`.
+- [ ] **Step 3: Implement.** Sources in C: `turn` for the order; `upgrade` for purchases; `doBuild`'s `refuse` line for `givesAwayTheWin`; the `leftover builds` loop with `finishCost` for `extraBuild`, in its order (along the planned route, finish a region, earn a grant, end the game while ahead); the start of `game` for `opening.ts`.
 - [ ] **Step 4: Run `pnpm check`.** Expected: all pass, in under 60 seconds.
 - [ ] **Step 5: Commit** `Add bots that play full games`
 
@@ -575,8 +571,8 @@ export function summarize(records: GameRecord[]): Summary;
 
 - [ ] **Step 1: Write failing tests.** Two mixed-style games per player count: `expectSound` after every action, all `turns` equal, round at most 21, and the recorded actions replay to the same final state. `summarize` on three hand-made final states gives hand-checked numbers.
 - [ ] **Step 2: Implement `play.ts` and `stats.ts`.** An illegal bot action throws with the seed, style and action. `winVsFair` shares a win evenly among players tied on score alone, ignoring the tie-breakers, because the C simulator does.
-- [ ] **Step 3: Implement `simCli.ts`.** Usage: `pnpm sim players=4 games=200 seed=1 mode=mix`, where `mix` gives each seat a random non-goober style and `goober` puts one goober in a random seat. Any `Rules` number can be overridden by name (`landGrant=400`). An unknown name prints the valid ones and exits with code 1. It prints the summary and the time taken.
-- [ ] **Step 4: Compare with C.** Run the 2-player (600 games), 4-player (400) and 6-player (100) mixes and both goober runs at the same time, each in the background. Expected, from C with the free move turned off:
+- [ ] **Step 3: Implement `simCli.ts`.** Usage: `pnpm sim players=4 games=200 seed=1`. Each seat gets a random style. Any `Rules` number can be overridden by name (`landGrant=400`). An unknown name prints the valid ones and exits with code 1. It prints the summary and the time taken.
+- [ ] **Step 4: Compare with C.** Run the 2-player (600 games), 4-player (400) and 6-player (100) games at the same time, each in the background. Expected, from C with the free move turned off:
 
 | | 2 players | 4 players | 6 players |
 |---|---|---|---|
@@ -590,9 +586,8 @@ export function summarize(records: GameRecord[]): Summary;
 | Sprawler | 1.09 | 1.10 | 1.0 |
 | Long hauler | 0.80 | 0.96 | 1.0 |
 | Local looper | 0.90 | 0.51 | 0.23 |
-| Goober wins | 8% | under 1% | |
 
-  Passing for 2 and 4 players: median round within 1; score, tickets and tracks within 8%; regions within 0.15; each style within 0.25; goober wins under 13% and under 4%. The 6-player run is too small to judge styles; check only its median round, score, tickets and tracks, within 12%.
+  Passing for 2 and 4 players: median round within 1; score, tickets and tracks within 8%; regions within 0.15; each style within 0.25. The 6-player run is too small to judge styles; check only its median round, score, tickets and tracks, within 12%.
 
   If a number misses, find the cause with the C trace (`trace=1`) before changing anything. A wrong port gets fixed. A real rule difference gets reported with its reason. Never widen the ranges to pass.
 - [ ] **Step 5: Update the docs.** In `BALANCE.md`, add `pnpm sim` with its measured results and say balancing now happens there. In `CLAUDE.md`, list `pnpm check`, `pnpm test` and `pnpm sim`.

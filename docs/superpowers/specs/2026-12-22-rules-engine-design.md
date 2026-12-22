@@ -38,7 +38,7 @@ The board, saving to disk, pass-and-play, sound, art, multiplayer. The board is 
 - Deliveries pay automatically on arrival.
 - Movement is one track at a time. A train partway along a track can only continue forward.
 - Ties: most regions connected, then most tickets delivered, then a shared win.
-- Bots are the simulator's five styles plus the goober.
+- Bots are the simulator's five styles. No bot tries to end the game early just to end it; the simulator's "goober" was only a balance check.
 
 ## Filled in from the simulator
 

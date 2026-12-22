@@ -12,7 +12,7 @@ From roughly 200,000 simulated games. These are bots, so trust them for broken m
 | 5 | 15 | 11-21 | 6% | 0.4% | 20% |
 | 6 | 16 | 12-21 | 8% | 0% | 17% |
 
-A "goober" is a player who only tries to end the game early. Every rule change should be checked against him.
+A "goober" is a player who only tries to end the game early. He is a balance check, not a bot in the game. Check rule changes against him with the C simulator (`mode=goober`).
 
 Win rate compared with a fair share (1.00 = fair), in games with a random mix of styles:
 
