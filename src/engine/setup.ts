@@ -1,9 +1,27 @@
-import { boardFor } from "../data/railMap.ts";
+import { boardFor, type CityId } from "../data/railMap.ts";
 import { DEFAULT_RULES, type Rules } from "./rules.ts";
 import { drawTicket } from "./tickets.ts";
-import type { GameState, Player, Ticket } from "./types.ts";
+import type { GameState, Player, Ticket, Train } from "./types.ts";
 
 export type PlayerSetup = { name: string; bot: string | null };
+
+/** A basic train standing in `city`. */
+export function newTrain(rules: Rules, city: CityId): Train {
+  const speed = rules.speeds[0]!;
+  return {
+    position: { at: "city", city },
+    speed,
+    slots: rules.startingSlots,
+    tickets: [],
+    movesLeft: speed,
+  };
+}
+
+/** Snake order: forward, back, forward. */
+export function starterPlayer(pick: number, players: number): number {
+  const seat = pick % players;
+  return Math.floor(pick / players) % 2 === 0 ? seat : players - 1 - seat;
+}
 
 export function createGame(options: {
   seed: number;
