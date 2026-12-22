@@ -1,11 +1,13 @@
 import { checkAction } from "./check.ts";
 import { boardOf } from "./network.ts";
-import type { Action, GameState, Phase, PlayerId } from "./types.ts";
+import type { Action, GameState, Phase, PlayerId, Upgrade } from "./types.ts";
+
+const upgrades: Upgrade[] = ["speed", "slot", "crew", "train"];
 
 type Candidates = (state: GameState, player: PlayerId) => Action[];
 
 function turnActions(state: GameState, player: PlayerId): Action[] {
-  const { tracksAt } = boardOf(state);
+  const { tracks: allTracks, tracksAt } = boardOf(state);
   const offers = Object.values(state.offers).flat();
   const actions: Action[] = [];
   state.players[state.current]!.trains.forEach(({ position }, train) => {
@@ -15,7 +17,11 @@ function turnActions(state: GameState, player: PlayerId): Action[] {
       actions.push({ type: "move", player, train, track });
     for (const { id } of offers)
       actions.push({ type: "claim", player, train, ticket: id });
+    for (const upgrade of upgrades)
+      actions.push({ type: "upgrade", player, train, upgrade });
   });
+  for (const track of allTracks.keys())
+    actions.push({ type: "build", player, track });
   actions.push({ type: "endTurn", player });
   return actions;
 }

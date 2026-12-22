@@ -316,6 +316,12 @@ describe("legalActions in a turn", () => {
       seen.add(actions[0]!.type);
       state = must(state, actions[0]!);
     }
-    expect([...seen].sort()).toEqual(["claim", "endTurn", "move"]);
+    expect([...seen].sort()).toEqual([
+      "build",
+      "claim",
+      "endTurn",
+      "move",
+      "upgrade",
+    ]);
   });
 });

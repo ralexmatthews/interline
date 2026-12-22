@@ -190,13 +190,6 @@ describe("legalActions", () => {
     }
     const player = state.players[0]!.id;
     expect(legalActions(state)).toContainEqual({ type: "endTurn", player });
-    const track = trackId("Dallas", "Houston");
-    expect(errorOf(state, { type: "build", player, track })).toBe(
-      "not-allowed",
-    );
-    expect(
-      errorOf(state, { type: "upgrade", player, train: 0, upgrade: "speed" }),
-    ).toBe("not-allowed");
   });
 
   it("offers nothing when the game is over", () => {

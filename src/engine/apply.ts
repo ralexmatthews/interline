@@ -1,7 +1,7 @@
-import { checkAction } from "./check.ts";
+import { checkAction, upgradePrice } from "./check.ts";
 import { legalActions } from "./legal.ts";
 import { otherEnd } from "../data/railMap.ts";
-import { boardOf, ownerOf } from "./network.ts";
+import { boardOf, hasRail, ownerOf } from "./network.ts";
 import { newTrain, starterPlayer } from "./setup.ts";
 import { drawTicket } from "./tickets.ts";
 import type { Action, ApplyResult, GameState, Player, Train } from "./types.ts";
@@ -125,17 +125,59 @@ const claim: Apply<"claim"> = (draft, action) => {
   }
 };
 
+const build: Apply<"build"> = (draft, action) => {
+  const player = draft.players[draft.current]!;
+  const track = boardOf(draft).tracks.get(action.track)!;
+  const cost = track.spaces * draft.rules.trackCostPerSpace;
+  const newCities = [track.from, track.to].filter(
+    (city) => !hasRail(draft, city),
+  ).length;
+  const grant = newCities * draft.rules.landGrant;
+  player.cash += grant - cost;
+  player.ledger.track += cost;
+  player.ledger.grants += grant;
+  draft.owners[track.id] = player.id;
+  if (draft.phase.kind === "turn") draft.phase.buildsLeft--;
+};
+
+const upgrade: Apply<"upgrade"> = (draft, action) => {
+  const player = draft.players[draft.current]!;
+  const train = player.trains[action.train]!;
+  const { rules } = draft;
+  const price = upgradePrice(rules, player, train, action.upgrade)!;
+  player.cash -= price;
+  player.ledger.upgrades += price;
+  if (draft.phase.kind === "turn") draft.phase.upgraded = true;
+
+  switch (action.upgrade) {
+    case "speed":
+      train.speed = rules.speeds[rules.speeds.indexOf(train.speed) + 1]!;
+      break;
+    case "slot":
+      train.slots++;
+      break;
+    case "crew":
+      player.hasCrew = true;
+      break;
+    case "train":
+      player.trains.push(newTrain(rules, player.home!));
+      break;
+  }
+};
+
 const endTurn: Apply<"endTurn"> = (draft) => {
   const next = (draft.current + 1) % draft.players.length;
   if (next === 0) draft.round++;
   startTurn(draft, next);
 };
 
-const appliers: { [T in ActionType]?: Apply<T> } = {
+const appliers: { [T in ActionType]: Apply<T> } = {
   chooseHome,
   placeStarter,
   move,
   claim,
+  build,
+  upgrade,
   endTurn,
 };
 

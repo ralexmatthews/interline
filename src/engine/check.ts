@@ -1,4 +1,5 @@
 import { boardOf, networkOf, ownerOf } from "./network.ts";
+import type { Rules } from "./rules.ts";
 import type {
   Action,
   ErrorCode,
@@ -7,6 +8,7 @@ import type {
   Phase,
   Player,
   Train,
+  Upgrade,
 } from "./types.ts";
 
 type ActionType = Action["type"];
@@ -83,6 +85,75 @@ const claim: Check<"claim"> = (state, player, action) => {
   return null;
 };
 
+const build: Check<"build"> = (state, player, action) => {
+  const track = boardOf(state).tracks.get(action.track);
+  if (!track) return fail("invalid-target", "That track is not on the board.");
+  if (ownerOf(state, track.id) !== null)
+    return fail("invalid-target", "That track is already built.");
+  if (state.phase.kind === "turn" && state.phase.buildsLeft <= 0)
+    return fail("not-allowed", "You have no builds left this turn.");
+  const reach = networkOf(state, player.id);
+  for (const { position } of player.trains)
+    if (position.at === "city") reach.add(position.city);
+  if (!reach.has(track.from) && !reach.has(track.to))
+    return fail(
+      "not-allowed",
+      "A track must touch your network or one of your trains.",
+    );
+  if (player.cash < track.spaces * state.rules.trackCostPerSpace)
+    return fail("cannot-afford", "You cannot afford that track.");
+  return null;
+};
+
+type UpgradePrice = (
+  rules: Rules,
+  player: Player,
+  train: Train,
+) => number | null;
+
+const upgradePrices: Record<Upgrade, UpgradePrice> = {
+  speed: (rules, _player, train) => {
+    const step = rules.speeds.indexOf(train.speed);
+    return rules.speedCosts[step] ?? null;
+  },
+  slot: (rules, _player, train) =>
+    train.slots < rules.maxSlots ? rules.slotCost : null,
+  crew: (rules, player) => (player.hasCrew ? null : rules.crewCost),
+  train: (rules, player) =>
+    player.trains.length < rules.maxTrains ? rules.secondTrainCost : null,
+};
+
+/** Null when there is nothing left to buy. */
+export function upgradePrice(
+  rules: Rules,
+  player: Player,
+  train: Train,
+  upgrade: Upgrade,
+): number | null {
+  return upgradePrices[upgrade](rules, player, train);
+}
+
+const upgrade: Check<"upgrade"> = (state, player, action) => {
+  const train = trainAt(player, action.train);
+  if (!train) return fail("invalid-target", "You do not have that train.");
+  if (!Object.hasOwn(upgradePrices, action.upgrade))
+    return fail("invalid-target", "There is no such upgrade.");
+  if (state.phase.kind === "turn" && state.phase.upgraded)
+    return fail("not-allowed", "You have already upgraded this turn.");
+  const { position } = train;
+  if (
+    position.at !== "city" ||
+    !boardOf(state).cities.get(position.city)!.isCapital
+  )
+    return fail("not-allowed", "That train is not in a capital.");
+  const price = upgradePrice(state.rules, player, train, action.upgrade);
+  if (price === null)
+    return fail("not-allowed", "You cannot buy any more of that.");
+  if (player.cash < price)
+    return fail("cannot-afford", "You cannot afford that upgrade.");
+  return null;
+};
+
 const endTurn: Check<"endTurn"> = () => null;
 
 const phaseFor: Record<ActionType, Phase["kind"]> = {
@@ -95,11 +166,13 @@ const phaseFor: Record<ActionType, Phase["kind"]> = {
   endTurn: "turn",
 };
 
-const checks: { [T in ActionType]?: Check<T> } = {
+const checks: { [T in ActionType]: Check<T> } = {
   chooseHome,
   placeStarter,
   move,
   claim,
+  build,
+  upgrade,
   endTurn,
 };
 
@@ -117,7 +190,6 @@ export function checkAction(
     return fail("not-allowed", "Unknown action.");
   if (phaseFor[action.type] !== state.phase.kind)
     return fail("wrong-phase", "You cannot do that now.");
-  const check = checks[action.type] as Check<ActionType> | undefined;
-  if (!check) return fail("not-allowed", "You cannot do that yet.");
+  const check = checks[action.type] as Check<ActionType>;
   return check(state, player, action);
 }
