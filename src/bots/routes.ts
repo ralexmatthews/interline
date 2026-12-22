@@ -60,7 +60,7 @@ export function turnsLeft(state: GameState): number {
 }
 
 /** Share of a track's cost the bot counts as lost. */
-function trackCostShare(
+export function trackCostShare(
   state: GameState,
   style: BotStyle,
   mode: RouteMode,

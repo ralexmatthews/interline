@@ -1,0 +1,615 @@
+import { describe, expect, it } from "vitest";
+import type { CityId } from "../data/railMap.ts";
+import {
+  allSettled,
+  boardOf,
+  connectedRegions,
+  createGame,
+  legalActions,
+  newTrain,
+  scoreOf,
+  type Action,
+  type GameState,
+} from "../engine/index.ts";
+import { inTurn, must, trackId, withOffer } from "../engine/testUtils.ts";
+import { extraBuild, givesAwayTheWin } from "./builds.ts";
+import { decide, newMemory, type BotMemory } from "./decide.ts";
+import { pickHome, pickStarter } from "./opening.ts";
+import { STYLES, type BotStyle } from "./styles.ts";
+
+type Pair = [CityId, CityId];
+
+const styles = Object.keys(STYLES) as BotStyle[];
+const homes = ["Kansas City", "Dallas"];
+
+/** One track short of the spike, which takes 15 tracks. */
+const NEARLY_SETTLED: Pair[] = [
+  ["Kansas City", "St. Louis"],
+  ["Kansas City", "Omaha"],
+  ["Kansas City", "Des Moines"],
+  ["Des Moines", "Chicago"],
+  ["Chicago", "Milwaukee"],
+  ["Chicago", "Grand Rapids"],
+  ["Chicago", "Indianapolis"],
+  ["Kansas City", "Tulsa"],
+  ["Oklahoma City", "Tulsa"],
+  ["Dallas", "Oklahoma City"],
+  ["Dallas", "Houston"],
+  ["Houston", "New Orleans"],
+  ["New Orleans", "Mobile"],
+  ["New Orleans", "Jackson"],
+];
+const lastTrack = trackId("Memphis", "Jackson");
+
+const upgrade = (kind: string) => ({ type: "upgrade", upgrade: kind });
+
+/** Player 0's turn, with a bot in every seat and nothing on offer. */
+function scene(
+  options: Parameters<typeof inTurn>[1] & {
+    home?: CityId;
+    style?: BotStyle;
+    held?: Pair[];
+  } = {},
+): GameState {
+  let state = inTurn([options.home ?? homes[0]!, homes[1]!], options);
+  const held = (options.held ?? []).map(([from, to]) => {
+    const made = withOffer(state, from, to);
+    state = made.state;
+    return made.ticket;
+  });
+  state.players[0]!.trains[0]!.tickets = held;
+  for (const player of state.players) player.bot = options.style ?? "balanced";
+  for (const region of Object.keys(state.offers)) state.offers[region] = [];
+  return state;
+}
+
+/** Everything the current player does, up to the end of the turn. */
+function playTurn(start: GameState, from: BotMemory = newMemory(1)) {
+  let state = start;
+  let memory = from;
+  const actions: Action[] = [];
+  while (state.phase.kind === "turn" && state.current === start.current) {
+    const decision = decide(state, memory);
+    actions.push(decision.action);
+    state = must(state, decision.action);
+    memory = decision.memory;
+    expect(actions.length).toBeLessThan(60);
+  }
+  return { state, memory, actions };
+}
+
+function playBots(players: BotStyle[], seed: number) {
+  let state = createGame({
+    seed,
+    players: players.map((bot, i) => ({ name: `P${i}`, bot })),
+  });
+  const memories = players.map((_, i) => newMemory(seed + i));
+  const illegal: Action[] = [];
+  while (state.phase.kind !== "gameOver") {
+    const seat = state.current;
+    const { action, memory } = decide(state, memories[seat]!);
+    const wanted = JSON.stringify(action, Object.keys(action).toSorted());
+    const isLegal = legalActions(state).some(
+      (a) => JSON.stringify(a, Object.keys(a).toSorted()) === wanted,
+    );
+    if (!isLegal) illegal.push(action);
+    state = must(state, action);
+    memories[seat] = memory;
+  }
+  return { state, illegal };
+}
+
+describe("full bot games", () => {
+  it.each(
+    styles.flatMap((style) =>
+      [2, 3, 4, 5, 6].map((players) => ({ style, players })),
+    ),
+  )("$style with $players players makes only legal moves", (table) => {
+    const { style, players } = table;
+    const { state, illegal } = playBots(
+      Array.from({ length: players }, () => style),
+      players,
+    );
+    expect(illegal).toStrictEqual([]);
+    expect(state.round).toBeLessThanOrEqual(21);
+    expect(state.players.some((p) => p.delivered > 0)).toBe(true);
+  });
+});
+
+describe("decide", () => {
+  /** States and memories from the middle of a real game. */
+  function* midGame() {
+    let state = createGame({
+      seed: 5,
+      players: styles.slice(0, 3).map((bot) => ({ name: bot, bot })),
+    });
+    const memories = state.players.map((_, i) => newMemory(i));
+    while (state.round < 9) {
+      const seat = state.current;
+      yield { state, memory: memories[seat]! };
+      const { action, memory } = decide(state, memories[seat]!);
+      state = must(state, action);
+      memories[seat] = memory;
+    }
+  }
+
+  it("depends only on the state and memory, and changes neither", () => {
+    for (const { state, memory } of midGame()) {
+      const before = JSON.stringify([state, memory]);
+      const first = decide(state, memory);
+      expect(JSON.stringify([state, memory])).toBe(before);
+      const [savedState, savedMemory] = JSON.parse(before) as [
+        GameState,
+        BotMemory,
+      ];
+      expect(decide(savedState, savedMemory)).toStrictEqual(first);
+      expect(JSON.parse(JSON.stringify(first.memory))).toStrictEqual(
+        first.memory,
+      );
+    }
+  });
+
+  it("copes with memory that is fresh or the wrong length", () => {
+    const { rng } = newMemory(9);
+    for (const { state } of midGame()) {
+      if (state.phase.kind !== "turn") continue;
+      const trains = state.players[state.current]!.trains.length;
+      for (const targets of [[], ["Chicago", null, "Dallas"]]) {
+        const { action, memory } = decide(state, { rng, targets });
+        expect(legalActions(state)).toContainEqual(action);
+        expect(memory.targets).toHaveLength(trains);
+      }
+    }
+  });
+
+  it.each([null, "goober", "constructor"])(
+    "plays as balanced when the style is %s",
+    (bot) => {
+      // Of the styles, only balanced and sprawler buy a second train.
+      const state = scene({ cash: [3800] });
+      state.players[0]!.bot = bot;
+      expect(decide(state, newMemory(1)).action).toMatchObject(
+        upgrade("train"),
+      );
+    },
+  );
+
+  it("refuses to play on after the game", () => {
+    const state = scene();
+    state.phase = { kind: "gameOver", winners: ["p0"] };
+    expect(() => decide(state, newMemory(1))).toThrow("over");
+  });
+
+  it("remembers a target, and forgets it once the ticket is claimed", () => {
+    const own: Pair[][] = [
+      [
+        ["Kansas City", "St. Louis"],
+        ["St. Louis", "Chicago"],
+      ],
+    ];
+    const away = withOffer(scene({ own, cash: [500] }), "Chicago", "St. Louis");
+    const going = decide(away.state, newMemory(1));
+    expect(going.action).toMatchObject({
+      type: "move",
+      track: trackId("Kansas City", "St. Louis"),
+    });
+    expect(going.memory.targets).toStrictEqual(["Chicago"]);
+
+    const here = withOffer(
+      scene({ own, cash: [500] }),
+      "Kansas City",
+      "Chicago",
+    );
+    const claiming = decide(here.state, { rng: 1, targets: ["Chicago"] });
+    expect(claiming.action).toMatchObject({
+      type: "claim",
+      ticket: here.ticket.id,
+    });
+    expect(claiming.memory.targets).toStrictEqual([null]);
+  });
+
+  it("does not send both trains for the same city's tickets", () => {
+    const made = withOffer(
+      scene({
+        own: [
+          [
+            ["Kansas City", "St. Louis"],
+            ["St. Louis", "Chicago"],
+          ],
+        ],
+        cash: [0],
+      }),
+      "Chicago",
+      "St. Louis",
+    );
+    const { state } = made;
+    state.players[0]!.trains.push(newTrain(state.rules, "Kansas City"));
+    const { state: after } = playTurn(state);
+    const [first, second] = after.players[0]!.trains;
+    expect(first!.position).not.toStrictEqual(second!.position);
+    expect(second!.position).toStrictEqual({ at: "city", city: "Kansas City" });
+  });
+
+  it("carries on along a track, then acts in the city", () => {
+    const state = scene({
+      own: [[["St. Louis", "Chicago"]]],
+      cash: [0],
+      held: [["Kansas City", "Chicago"]],
+    });
+    state.players[0]!.trains[0]!.position = {
+      at: "track",
+      track: trackId("St. Louis", "Chicago"),
+      to: "Chicago",
+      left: 2,
+    };
+    const { actions, state: after } = playTurn(state);
+    expect(actions[0]).toMatchObject({
+      type: "move",
+      track: trackId("St. Louis", "Chicago"),
+    });
+    expect(after.players[0]!.delivered).toBe(1);
+  });
+
+  it("ends the turn when it cannot pay a toll", () => {
+    const at = (cash: number) =>
+      playTurn(
+        scene({
+          own: [[], [["Kansas City", "St. Louis"]]],
+          cash: [cash],
+          held: [["Kansas City", "St. Louis"]],
+        }),
+      ).actions.map((a) => a.type);
+    expect(at(99)).toStrictEqual(["endTurn"]);
+    expect(at(100)).toContain("move");
+  });
+
+  it("lets the second train act when the first is stuck", () => {
+    const state = scene({
+      own: [[["Dallas", "Houston"]]],
+      cash: [0],
+      held: [["Kansas City", "St. Louis"]],
+    });
+    const second = newTrain(state.rules, "Dallas");
+    const made = withOffer(state, "Dallas", "Houston");
+    second.tickets = [made.ticket];
+    state.players[0]!.trains.push(second);
+    const { actions, state: after } = playTurn(state);
+    expect(actions[0]).toMatchObject({ type: "move", train: 1 });
+    expect(after.players[0]!.delivered).toBe(1);
+  });
+});
+
+describe("upgrades", () => {
+  const bought = (options: Parameters<typeof scene>[0]) =>
+    playTurn(scene({ round: 2, ...options })).actions.flatMap((a) =>
+      a.type === "upgrade" ? [a.upgrade] : [],
+    );
+
+  it("keeps $300 back", () => {
+    expect(bought({ style: "compact", cash: [1300] })).toStrictEqual(["speed"]);
+    expect(bought({ style: "compact", cash: [1299] })).toStrictEqual(["slot"]);
+    // Without land grants, which could pay for it later in the turn.
+    const rules = { landGrant: 0 };
+    expect(bought({ style: "compact", cash: [1050], rules })).toStrictEqual([
+      "slot",
+    ]);
+    expect(bought({ style: "compact", cash: [1049], rules })).toStrictEqual([]);
+  });
+
+  it("goes by the prices in the rules", () => {
+    const rules = { speedCosts: [500, 2000] };
+    expect(bought({ style: "compact", cash: [800], rules })).toStrictEqual([
+      "speed",
+    ]);
+  });
+
+  it("buys one a turn, in the style's order", () => {
+    expect(bought({ style: "sprawler", cash: [9000] })).toStrictEqual(["crew"]);
+    expect(bought({ style: "balanced", cash: [9000] })).toStrictEqual([
+      "train",
+    ]);
+    expect(bought({ style: "longHauler", cash: [9000] })).toStrictEqual([
+      "speed",
+    ]);
+    expect(bought({ style: "localLooper", cash: [9000] })).toStrictEqual([
+      "slot",
+    ]);
+  });
+
+  it("buys the faster speed only when the style wants it", () => {
+    const next = (style: BotStyle) => {
+      const state = scene({ style, cash: [2300], round: 2 });
+      state.players[0]!.trains[0]!.speed = 7;
+      state.players[0]!.trains[0]!.slots = 3;
+      return decide(state, newMemory(1)).action;
+    };
+    expect(next("longHauler")).toMatchObject(upgrade("speed"));
+    expect(next("compact").type).not.toBe("upgrade");
+  });
+
+  it("stops when too few turns are left", () => {
+    // 2 players: 5 turns left in round 8, 4 in round 9.
+    const late = (round: number) =>
+      bought({ style: "compact", cash: [1300], round });
+    expect(late(8)).toStrictEqual(["speed"]);
+    expect(late(9)).toStrictEqual([]);
+  });
+
+  it("needs a capital", () => {
+    expect(
+      bought({ style: "compact", cash: [9000], home: "St. Louis" }),
+    ).toStrictEqual([]);
+  });
+});
+
+describe("givesAwayTheWin", () => {
+  const nearly = (cash: number[], round = 5) =>
+    scene({ own: [NEARLY_SETTLED], cash, round });
+
+  it("is true for the last track unless strictly ahead", () => {
+    const against = (cash: number) =>
+      givesAwayTheWin(nearly([1000, cash]), "p0", lastTrack);
+    expect(against(9000)).toBe(true);
+    expect(against(1000)).toBe(true);
+    expect(against(999)).toBe(false);
+  });
+
+  it("is false for a track that does not drive the spike", () => {
+    const other = trackId("Kansas City", "Wichita");
+    expect(givesAwayTheWin(nearly([1000, 9000]), "p0", other)).toBe(false);
+  });
+
+  it("is false after the spike and in the last round", () => {
+    const driven = nearly([1000, 9000]);
+    driven.finalRound = 6;
+    expect(givesAwayTheWin(driven, "p0", lastTrack)).toBe(false);
+    const at = (round: number) =>
+      givesAwayTheWin(nearly([1000, 9000], round), "p0", lastTrack);
+    expect(at(19)).toBe(true);
+    expect(at(20)).toBe(false);
+  });
+
+  it.each(["on the way", "as an extra build"])(
+    "keeps a balanced bot from the last track %s",
+    (when) => {
+      const buildsLast = (rivalCash: number) => {
+        const state = scene({
+          own: [NEARLY_SETTLED],
+          home: "Jackson",
+          cash: [1000, rivalCash],
+          round: 5,
+          held: [["Jackson", "Memphis"]],
+        });
+        if (when === "as an extra build")
+          state.players[0]!.trains[0]!.movesLeft = 0;
+        const { state: after, actions } = playTurn(state);
+        const built = actions.flatMap((a) =>
+          a.type === "build" ? [a.track] : [],
+        );
+        expect(built.includes(lastTrack)).toBe(after.finalRound !== null);
+        return after.finalRound !== null;
+      };
+      expect(scoreOf(scene({ cash: [1000] }), "p0")).toBe(4);
+      expect(buildsLast(0)).toBe(true);
+      expect(buildsLast(9000)).toBe(false);
+    },
+  );
+});
+
+describe("extraBuild", () => {
+  const GULF: Pair[] = [
+    ["New Orleans", "Mobile"],
+    ["New Orleans", "Jackson"],
+    ["Memphis", "Jackson"],
+    ["Memphis", "Little Rock"],
+  ];
+
+  it.each(styles)("finishes a region as %s", (style) => {
+    const state = scene({
+      style,
+      own: [GULF],
+      home: "New Orleans",
+      cash: [3000],
+      round: 9,
+    });
+    const { state: after } = playTurn(state);
+    expect(connectedRegions(state, "p0")).toStrictEqual([]);
+    expect(connectedRegions(after, "p0")).toStrictEqual(["Gulf"]);
+  });
+
+  it("builds the next track toward a train's target first", () => {
+    const state = scene({ own: [GULF], home: "New Orleans", cash: [3000] });
+    expect(extraBuild(state, "p0", "balanced", ["Houston"])).toBe(
+      trackId("Houston", "New Orleans"),
+    );
+    expect(extraBuild(state, "p0", "balanced", [null])).not.toBe(
+      trackId("Houston", "New Orleans"),
+    );
+  });
+
+  it("keeps $100 back when building toward a target", () => {
+    const at = (cash: number) =>
+      extraBuild(
+        scene({ own: [GULF], home: "New Orleans", cash: [cash] }),
+        "p0",
+        "balanced",
+        ["Houston"],
+      );
+    expect(at(700)).toBe(trackId("Houston", "New Orleans"));
+    expect(at(699)).not.toBe(trackId("Houston", "New Orleans"));
+  });
+
+  it("can build from a train's city outside the network", () => {
+    const state = scene({ own: [GULF], home: "New Orleans" });
+    state.players[0]!.trains[0]!.position = { at: "city", city: "Springfield" };
+    expect(extraBuild(state, "p0", "balanced", ["Kansas City"])).toBe(
+      trackId("Kansas City", "Springfield"),
+    );
+  });
+
+  it("starts on a region only with the time and cash to finish it", () => {
+    // Birmingham costs $400 more and Little Rock $200.
+    const at = (missing: number, turns: number, cash: number) => {
+      const state = scene({
+        own: [GULF.slice(0, 5 - missing)],
+        home: "New Orleans",
+        cash: [cash],
+        round: 9,
+        rules: { landGrant: 0 },
+      });
+      if (turns < 3) state.finalRound = 8 + turns;
+      return extraBuild(state, "p0", "balanced", [null]) !== null;
+    };
+    expect(at(2, 1, 3000)).toBe(false);
+    expect(at(2, 2, 3000)).toBe(true);
+    // Counts on $350 more by the next turn.
+    expect(at(2, 2, 250)).toBe(true);
+    expect(at(2, 2, 249)).toBe(false);
+    // Keeps $200 back until the last two turns.
+    expect(at(1, 4, 599)).toBe(false);
+    expect(at(1, 4, 600)).toBe(true);
+    expect(at(1, 2, 400)).toBe(true);
+  });
+
+  it("looks ahead from the city a moving train will reach", () => {
+    const state = scene({ own: [GULF], home: "New Orleans", cash: [3000] });
+    state.players[0]!.trains[0]!.position = {
+      at: "track",
+      track: trackId("Memphis", "Jackson"),
+      to: "Memphis",
+      left: 1,
+    };
+    expect(extraBuild(state, "p0", "balanced", ["Springfield"])).toBe(
+      trackId("Springfield", "Memphis"),
+    );
+  });
+
+  it("builds for a land grant, keeping the style's reserve", () => {
+    const at = (style: BotStyle, cash: number) => {
+      // Little Rock-Memphis costs $200 and earns $300.
+      const state = scene({ style, home: "Memphis", cash: [cash], round: 12 });
+      return extraBuild(state, "p0", style, [null]);
+    };
+    expect(at("balanced", 500)).toBe(trackId("Memphis", "Little Rock"));
+    expect(at("balanced", 499)).toBeNull();
+    expect(at("compact", 699)).toBeNull();
+    expect(at("compact", 700)).toBe(trackId("Memphis", "Little Rock"));
+  });
+
+  it("drives the spike when the lead outlasts the cost", () => {
+    const at = (rivalCash: number) => {
+      const state = scene({
+        own: [NEARLY_SETTLED],
+        cash: [2000, rivalCash],
+        round: 12,
+      });
+      // Nothing else is worth building.
+      state.rules.landGrant = 0;
+      state.rules.pointsPerRegion = 0;
+      const track = extraBuild(state, "p0", "balanced", [null]);
+      return track !== null && allSettled(state, track);
+    };
+    // 8 points now, 6.4 after paying $400.
+    expect(at(1500)).toBe(true);
+    expect(at(1750)).toBe(false);
+  });
+
+  it("moves on to the next idea when the first gives away the win", () => {
+    const state = scene({
+      own: [NEARLY_SETTLED],
+      cash: [3000, 9000],
+      round: 5,
+    });
+    const track = extraBuild(state, "p0", "balanced", ["Memphis"]);
+    expect(track).not.toBeNull();
+    expect(givesAwayTheWin(state, "p0", track!)).toBe(false);
+  });
+});
+
+describe("opening", () => {
+  const fresh = (seed: number) =>
+    createGame({
+      seed,
+      players: homes.map((name) => ({ name, bot: "balanced" })),
+    });
+
+  it("picks a free home city, using only its own random numbers", () => {
+    let state = fresh(3);
+    const [first, rng] = pickHome(state, "balanced", 7);
+    expect(pickHome(state, "balanced", 7)).toStrictEqual([first, rng]);
+    expect(rng).not.toBe(7);
+    state = must(state, { type: "chooseHome", player: "p0", city: first });
+    for (let seed = 0; seed < 50; seed++)
+      expect(pickHome(state, "balanced", seed)[0]).not.toBe(first);
+  });
+
+  it("does not count long tickets when a local looper picks a home", () => {
+    const state = scene();
+    state.phase = { kind: "chooseHome" };
+    for (const player of state.players) player.home = null;
+    const { state: offered } = withOffer(state, "Amarillo", "Mobile");
+    offered.offers["Texas/Oklahoma"]![0]!.payout = 1500;
+    const seeds = Array.from({ length: 400 }, (_, i) => i);
+    const picks = (style: BotStyle) =>
+      seeds.filter((s) => pickHome(offered, style, s)[0] === "Amarillo").length;
+    expect(picks("balanced")).toBeGreaterThan(picks("localLooper"));
+  });
+
+  it("prefers a home away from rivals", () => {
+    const inGreatLakes = (rivalHome: CityId) => {
+      const state = scene();
+      state.phase = { kind: "chooseHome" };
+      state.players[0]!.home = rivalHome;
+      state.players[1]!.home = null;
+      const { cities } = boardOf(state);
+      return Array.from({ length: 200 }, (_, seed) =>
+        pickHome(state, "balanced", seed),
+      ).filter(([city]) => cities.get(city)!.region === "Great Lakes").length;
+    };
+    expect(inGreatLakes("Chicago")).toBeLessThan(inGreatLakes("Dallas") / 2);
+  });
+
+  it("prefers starter track in the home region", () => {
+    const state = scene({ home: "Little Rock" });
+    state.phase = { kind: "starterTrack", pick: 0 };
+    const { cities, tracks } = boardOf(state);
+    const local = Array.from({ length: 200 }, (_, seed) =>
+      tracks.get(pickStarter(state, seed)[0]),
+    ).filter((track) =>
+      [track!.from, track!.to].every(
+        (city) => cities.get(city)!.region === "Gulf",
+      ),
+    );
+    expect(local.length).toBeGreaterThan(150);
+  });
+
+  it("adds a city to the network with a track it can pay for", () => {
+    const state = scene({ home: "Chicago", cash: [200] });
+    state.phase = { kind: "starterTrack", pick: 0 };
+    const affordable = [
+      trackId("Chicago", "Milwaukee"),
+      trackId("Chicago", "Grand Rapids"),
+    ];
+    for (let seed = 0; seed < 50; seed++)
+      expect(affordable).toContain(pickStarter(state, seed)[0]);
+  });
+
+  it("still picks when every track it can pay for is inside its network", () => {
+    const state = scene({
+      home: "Chicago",
+      cash: [200],
+      own: [
+        [
+          ["Chicago", "Milwaukee"],
+          ["Chicago", "Grand Rapids"],
+        ],
+        [
+          ["Milwaukee", "Green Bay"],
+          ["Detroit", "Grand Rapids"],
+        ],
+      ],
+    });
+    state.phase = { kind: "starterTrack", pick: 4 };
+    expect(pickStarter(state, 1)[0]).toBe(trackId("Milwaukee", "Grand Rapids"));
+  });
+});

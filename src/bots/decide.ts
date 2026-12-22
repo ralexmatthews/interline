@@ -1,0 +1,172 @@
+import type { CityId } from "../data/railMap.ts";
+import {
+  boardOf,
+  ownerOf,
+  upgradePrice,
+  type Action,
+  type GameState,
+  type Player,
+  type RngState,
+  type Rules,
+  type Train,
+  type Upgrade,
+} from "../engine/index.ts";
+import { extraBuild, givesAwayTheWin } from "./builds.ts";
+import { pickHome, pickStarter } from "./opening.ts";
+import { planTrain } from "./planner.ts";
+import { turnsLeft } from "./routes.ts";
+import { STYLES, type BotStyle, type StyleTraits } from "./styles.ts";
+
+/** One player's. Only the opening uses `rng`. */
+export type BotMemory = {
+  rng: RngState;
+  /** Where each train was heading. */
+  targets: (CityId | null)[];
+};
+
+/** Cash kept back when buying an upgrade. */
+const UPGRADE_RESERVE = 300;
+
+type Purchase = {
+  wish: keyof StyleTraits["upgrades"];
+  upgrade: Upgrade;
+  /** Which step of `speeds` the train must be on. */
+  speedStep?: number;
+};
+/** The first one wanted and affordable is bought. */
+const PURCHASES: Purchase[] = [
+  { wish: "crew", upgrade: "crew" },
+  { wish: "train", upgrade: "train" },
+  { wish: "speed7", upgrade: "speed", speedStep: 0 },
+  { wish: "slot", upgrade: "slot" },
+  { wish: "speed10", upgrade: "speed", speedStep: 1 },
+];
+
+export function newMemory(seed: number): BotMemory {
+  return { rng: seed >>> 0, targets: [] };
+}
+
+function styleOf({ bot }: Player): BotStyle {
+  return bot !== null && Object.hasOwn(STYLES, bot)
+    ? (bot as BotStyle)
+    : "balanced";
+}
+
+function nextUpgrade(
+  rules: Rules,
+  player: Player,
+  train: Train,
+  style: BotStyle,
+  turns: number,
+): Upgrade | null {
+  const wishes = STYLES[style].upgrades;
+  const step = rules.speeds.indexOf(train.speed);
+  const purchase = PURCHASES.find(({ wish, upgrade, speedStep }) => {
+    if (turns < (wishes[wish] ?? Infinity)) return false;
+    if (speedStep !== undefined && speedStep !== step) return false;
+    const price = upgradePrice(rules, player, train, upgrade);
+    return price !== null && player.cash >= price + UPGRADE_RESERVE;
+  });
+  return purchase?.upgrade ?? null;
+}
+
+/** Null when the train is done for now. Updates its entry in `targets`. */
+function trainAction(
+  state: GameState,
+  index: number,
+  style: BotStyle,
+  targets: (CityId | null)[],
+): Action | null {
+  if (state.phase.kind !== "turn") return null;
+  const { buildsLeft, upgraded } = state.phase;
+  const { rules } = state;
+  const board = boardOf(state);
+  const player = state.players[state.current]!;
+  const train = player.trains[index]!;
+  const { position, movesLeft } = train;
+  const move = (track: number): Action | null =>
+    movesLeft > 0
+      ? { type: "move", player: player.id, train: index, track }
+      : null;
+  if (position.at === "track") return move(position.track);
+
+  if (!upgraded && board.cities.get(position.city)!.isCapital) {
+    const turns = turnsLeft(state);
+    const upgrade = nextUpgrade(rules, player, train, style, turns);
+    if (upgrade)
+      return { type: "upgrade", player: player.id, train: index, upgrade };
+  }
+
+  const otherTarget = targets.find((_, i) => i !== index) ?? null;
+  const plan = planTrain(state, index, style, targets[index]!, otherTarget);
+  if (!plan) return null;
+  targets[index] = plan.target;
+  if (plan.pickup !== null && plan.target === position.city) {
+    targets[index] = null;
+    const ticket = plan.pickup;
+    return { type: "claim", player: player.id, train: index, ticket };
+  }
+
+  const track = plan.route.firstTrack;
+  if (track === null || movesLeft <= 0) return null;
+  const owner = ownerOf(state, track);
+  if (owner === null) {
+    const cost = board.tracks.get(track)!.spaces * rules.trackCostPerSpace;
+    const canBuild =
+      buildsLeft > 0 &&
+      player.cash >= cost &&
+      !givesAwayTheWin(state, player.id, track);
+    return canBuild ? { type: "build", player: player.id, track } : null;
+  }
+  if (owner !== player.id && player.cash < rules.toll) return null;
+  return move(track);
+}
+
+function turnAction(
+  state: GameState,
+  style: BotStyle,
+  targets: (CityId | null)[],
+): Action {
+  const player = state.players[state.current]!;
+  for (const index of player.trains.keys()) {
+    const action = trainAction(state, index, style, targets);
+    if (action) return action;
+  }
+  if (state.phase.kind === "turn" && state.phase.buildsLeft > 0) {
+    const track = extraBuild(state, player.id, style, targets);
+    if (track !== null) return { type: "build", player: player.id, track };
+  }
+  return { type: "endTurn", player: player.id };
+}
+
+/** The current player's next action. Call again after applying it. */
+export function decide(
+  state: GameState,
+  memory: BotMemory,
+): { action: Action; memory: BotMemory } {
+  const player = state.players[state.current]!;
+  const style = styleOf(player);
+  switch (state.phase.kind) {
+    case "chooseHome": {
+      const [city, rng] = pickHome(state, style, memory.rng);
+      return {
+        action: { type: "chooseHome", player: player.id, city },
+        memory: { ...memory, rng },
+      };
+    }
+    case "starterTrack": {
+      const [track, rng] = pickStarter(state, memory.rng);
+      return {
+        action: { type: "placeStarter", player: player.id, track },
+        memory: { ...memory, rng },
+      };
+    }
+    case "turn": {
+      const targets = player.trains.map((_, i) => memory.targets[i] ?? null);
+      const action = turnAction(state, style, targets);
+      return { action, memory: { ...memory, targets } };
+    }
+    case "gameOver":
+      throw new Error("The game is over");
+  }
+}
