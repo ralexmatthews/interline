@@ -1,5 +1,6 @@
 import { boardOf, networkOf, ownerOf } from "./network.ts";
 import type { Rules } from "./rules.ts";
+import { findOffer } from "./tickets.ts";
 import type {
   Action,
   ErrorCode,
@@ -72,9 +73,7 @@ const move: Check<"move"> = (state, player, action) => {
 const claim: Check<"claim"> = (state, player, action) => {
   const train = trainAt(player, action.train);
   if (!train) return fail("invalid-target", "You do not have that train.");
-  const ticket = Object.values(state.offers)
-    .flat()
-    .find((t) => t.id === action.ticket);
+  const ticket = findOffer(state, action.ticket)?.ticket;
   if (!ticket)
     return fail("invalid-target", "That ticket is no longer on offer.");
   const { position } = train;
@@ -122,6 +121,8 @@ const upgradePrices: Record<Upgrade, UpgradePrice> = {
   train: (rules, player) =>
     player.trains.length < rules.maxTrains ? rules.secondTrainCost : null,
 };
+
+export const UPGRADES = Object.keys(upgradePrices) as Upgrade[];
 
 /** Null when there is nothing left to buy. */
 export function upgradePrice(

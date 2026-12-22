@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { CityId } from "../data/railMap.ts";
+import { otherEnd, type CityId } from "../data/railMap.ts";
 import { applyAction } from "./apply.ts";
 import { legalActions } from "./legal.ts";
-import { allSettled, connectedRegions } from "./network.ts";
+import { allSettled, boardOf, connectedRegions } from "./network.ts";
 import { scoreOf, winnersOf } from "./scoring.ts";
 import { inTurn, must, trackId } from "./testUtils.ts";
 import type { Action, GameState } from "./types.ts";
@@ -99,6 +99,76 @@ describe("allSettled", () => {
     );
     expect(allSettled(split(tracks))).toBe(false);
   });
+});
+
+describe("allSettled and capitals", () => {
+  it("needs the capital, however many other cities are linked", () => {
+    // Gulf is reached from Springfield and never through New Orleans.
+    const state = split([
+      ...SPIKE.filter((pair) => !pair.includes("New Orleans")),
+      ["Kansas City", "Springfield"],
+      ["Springfield", "Memphis"],
+      ["Memphis", "Little Rock"],
+      ["Memphis", "Birmingham"],
+    ]);
+    expect(allSettled(state)).toBe(false);
+    expect(allSettled(state, trackId("New Orleans", "Jackson"))).toBe(true);
+  });
+});
+
+describe("turns after a spike in the last round", () => {
+  /** Plays from round 1 and drives in `round`, on `seat`'s turn. */
+  function driveAt(
+    start: GameState,
+    seat: number,
+    round: number,
+    drive: (state: GameState) => Action,
+  ) {
+    let state = start;
+    const turns: Record<string, number> = {};
+    while (state.round < round || state.current !== seat) {
+      turns[current(state)] = (turns[current(state)] ?? 0) + 1;
+      state = endTurn(state);
+    }
+    state = must(state, drive(state));
+    expect(state.spikeBy).toBe(`p${seat}`);
+    const rest = playOut(state);
+    for (const [player, count] of Object.entries(rest.turns))
+      turns[player] = (turns[player] ?? 0) + count;
+    return { state: rest.state, turns };
+  }
+
+  it.each([0, 1])("gives both players 21 when seat %i drives it", (seat) => {
+    const own = seat === 0 ? [ALL_BUT_LAST] : [[], ALL_BUT_LAST];
+    const { state, turns } = driveAt(board(own), seat, 20, (s) =>
+      build(s, LAST),
+    );
+    expect(state.round).toBe(21);
+    expect(turns).toEqual({ p0: 21, p1: 21 });
+  });
+
+  it.each([0, 1, 2])(
+    "gives all 3 players 21 when seat %i drives it",
+    (seat) => {
+      const start = inTurn(["Kansas City", "Dallas", "Chicago"]);
+      const { tracks, tracksAt } = boardOf(start);
+      // Everything is built except the tracks into Atlanta, a capital.
+      const missing = tracksAt.get("Atlanta")!;
+      for (const id of tracks.keys())
+        if (!missing.includes(id)) start.owners[id] = "p0";
+      const last = missing[0]!;
+      const neighbor = otherEnd(tracks.get(last)!, "Atlanta");
+      start.players[seat]!.trains[0]!.position = { at: "city", city: neighbor };
+
+      const { state, turns } = driveAt(start, seat, 20, (s) => ({
+        type: "build",
+        player: current(s),
+        track: last,
+      }));
+      expect(state.round).toBe(21);
+      expect(turns).toEqual({ p0: 21, p1: 21, p2: 21 });
+    },
+  );
 });
 
 describe("the Golden Spike", () => {

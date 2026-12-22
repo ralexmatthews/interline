@@ -4,7 +4,7 @@ import { otherEnd } from "../data/railMap.ts";
 import { allSettled, boardOf, hasRail, ownerOf } from "./network.ts";
 import { winnersOf } from "./scoring.ts";
 import { newTrain, starterPlayer } from "./setup.ts";
-import { drawTicket } from "./tickets.ts";
+import { drawTicket, findOffer } from "./tickets.ts";
 import type { Action, ApplyResult, GameState, Player, Train } from "./types.ts";
 
 type ActionType = Action["type"];
@@ -107,23 +107,17 @@ const move: Apply<"move"> = (draft, action) => {
 
 const claim: Apply<"claim"> = (draft, action) => {
   const train = draft.players[draft.current]!.trains[action.train]!;
-  const board = boardOf(draft);
-  for (const region of board.regions) {
-    const offers = draft.offers[region]!;
-    const slot = offers.findIndex((t) => t.id === action.ticket);
-    if (slot < 0) continue;
-    train.tickets.push(offers[slot]!);
-    const [ticket, rng] = drawTicket(
-      draft.rules,
-      board,
-      region,
-      draft.nextTicketId++,
-      draft.rng,
-    );
-    offers[slot] = ticket;
-    draft.rng = rng;
-    return;
-  }
+  const { region, slot, ticket } = findOffer(draft, action.ticket)!;
+  train.tickets.push(ticket);
+  const [dealt, rng] = drawTicket(
+    draft.rules,
+    boardOf(draft),
+    region,
+    draft.nextTicketId++,
+    draft.rng,
+  );
+  draft.offers[region]![slot] = dealt;
+  draft.rng = rng;
 };
 
 const build: Apply<"build"> = (draft, action) => {

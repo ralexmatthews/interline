@@ -13,13 +13,13 @@ export type City = {
 };
 export type Track = { id: TrackId; from: CityId; to: CityId; spaces: number };
 export type Board = {
-  regions: RegionId[];
+  regions: readonly RegionId[];
   cities: ReadonlyMap<CityId, City>;
   /** Capital first. */
-  citiesByRegion: ReadonlyMap<RegionId, CityId[]>;
+  citiesByRegion: ReadonlyMap<RegionId, readonly CityId[]>;
   /** Only tracks in play. */
   tracks: ReadonlyMap<TrackId, Track>;
-  tracksAt: ReadonlyMap<CityId, TrackId[]>;
+  tracksAt: ReadonlyMap<CityId, readonly TrackId[]>;
 };
 
 type MapData = {

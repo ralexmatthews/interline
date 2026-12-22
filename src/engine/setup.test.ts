@@ -31,6 +31,13 @@ describe.each([2, 3, 4, 5, 6])("createGame for %i players", (count) => {
     expect(ids.every((id) => id < state.nextTicketId)).toBe(true);
   });
 
+  it("files every offer under the region it starts in", () => {
+    const { regions, cities } = boardFor(count);
+    for (const region of regions)
+      for (const { from } of state.offers[region]!)
+        expect(cities.get(from)!.region).toBe(region);
+  });
+
   it("is plain JSON", () => {
     expect(JSON.parse(JSON.stringify(state))).toStrictEqual(state);
   });

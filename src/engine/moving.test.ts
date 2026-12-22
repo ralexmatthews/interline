@@ -224,6 +224,20 @@ describe("delivery", () => {
     expect(train(state).tickets).toEqual([]);
   });
 
+  it("pays on the turn that finishes a partway track", () => {
+    const held = holding(onLine(), "Kansas City", "Jackson");
+    let state = held.state;
+    for (const [a, b] of line) state = must(state, move(state, a, b));
+    expect(train(state).position).toMatchObject({ at: "track", left: 1 });
+    expect(state.players[0]!.delivered).toBe(0);
+
+    state = pass(state);
+    state = must(state, move(state, "Memphis", "Jackson"));
+    expect(train(state).position).toEqual({ at: "city", city: "Jackson" });
+    expect(state.players[0]!.ledger.tickets).toBe(held.ticket.payout);
+    expect(train(state).tickets).toEqual([]);
+  });
+
   it("pays every ticket for the city and keeps the others", () => {
     const first = holding(onLine(), "Kansas City", "St. Louis");
     let state = holding(first.state, "Kansas City", "St. Louis").state;

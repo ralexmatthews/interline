@@ -63,6 +63,28 @@ describe("drawTicket", () => {
     expect(Math.abs(capital - 3 / 8)).toBeLessThan(0.02);
   });
 
+  it("spreads local destinations evenly over the other 5 cities", () => {
+    const cities = board.citiesByRegion.get("Heartland")!;
+    for (const from of cities) {
+      const local = draws.filter(
+        (t) => t.from === from && regionOf(t.to) === "Heartland",
+      );
+      for (const to of cities.filter((city) => city !== from)) {
+        const part = share(local, (t) => t.to === to);
+        expect(Math.abs(part - 1 / 5)).toBeLessThan(0.05);
+      }
+    }
+  });
+
+  it("spreads out-of-region tickets evenly over the other regions", () => {
+    const away = draws.filter((t) => regionOf(t.to) !== "Heartland");
+    const others = board.regions.filter((r) => r !== "Heartland");
+    for (const region of others) {
+      const part = share(away, (t) => regionOf(t.to) === region);
+      expect(Math.abs(part - 1 / others.length)).toBeLessThan(0.02);
+    }
+  });
+
   it("weights the capital of another region as the destination", () => {
     const northeast = draws.filter((t) => regionOf(t.to) === "Northeast");
     const capital = share(northeast, (t) => t.to === "New York");

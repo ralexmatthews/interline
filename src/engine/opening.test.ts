@@ -87,6 +87,18 @@ describe("starter tracks", () => {
     expect(state.phase).toEqual({ kind: "starterTrack", pick: 1 });
   });
 
+  it("allows a track with both ends already in the network", () => {
+    const picks = [
+      ["Kansas City", "Omaha"],
+      ["Dallas", "Houston"],
+      ["Dallas", "Tulsa"],
+      ["Kansas City", "Des Moines"],
+      ["Omaha", "Des Moines"],
+    ] as const;
+    const state = picks.reduce((s, [a, b]) => starter(s, a, b), started());
+    expect(ownerOf(state, trackId("Omaha", "Des Moines"))).toBe("p0");
+  });
+
   it("refuses bad tracks", () => {
     const state = started();
     const place = (track: number, player = "p0") =>

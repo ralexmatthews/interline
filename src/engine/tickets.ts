@@ -6,7 +6,7 @@ import {
 } from "../data/railMap.ts";
 import { nextFloat, nextInt, type RngState } from "./rng.ts";
 import type { Rules } from "./rules.ts";
-import type { Ticket, TicketId } from "./types.ts";
+import type { GameState, Ticket, TicketId } from "./types.ts";
 
 export function makeTicket(
   rules: Rules,
@@ -61,4 +61,16 @@ export function drawTicket(
     [to, next] = drawCity(rules, board, away[index]!, afterRegion);
   }
   return [makeTicket(rules, board, id, from, to), next];
+}
+
+/** Where a face-up ticket sits. */
+export function findOffer(
+  state: GameState,
+  id: TicketId,
+): { region: RegionId; slot: number; ticket: Ticket } | undefined {
+  for (const [region, offers] of Object.entries(state.offers)) {
+    const slot = offers.findIndex((t) => t.id === id);
+    if (slot >= 0) return { region, slot, ticket: offers[slot]! };
+  }
+  return undefined;
 }

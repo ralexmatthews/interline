@@ -93,6 +93,13 @@ describe("building", () => {
     expect(player(state).cash).toBe(600);
   });
 
+  it("counts home as network, even with no track", () => {
+    const state = atHome();
+    train(state).position = { at: "city", city: "Memphis" };
+    const built = must(state, build(state, "Kansas City", "Omaha"));
+    expect(ownerOf(built, trackId("Kansas City", "Omaha"))).toBe("p0");
+  });
+
   it("may touch the network or a city a train stands in", () => {
     const network = atHome(undefined, [[["Kansas City", "St. Louis"]]]);
     must(network, build(network, "St. Louis", "Memphis"));
@@ -100,7 +107,6 @@ describe("building", () => {
     const away = atHome();
     train(away).position = { at: "city", city: "Memphis" };
     must(away, build(away, "Memphis", "Jackson"));
-    must(away, build(away, "Kansas City", "Omaha"));
     expect(errorOf(away, build(away, "Chicago", "Milwaukee"))).toBe(
       "not-allowed",
     );
@@ -150,6 +156,17 @@ describe("building", () => {
     expect(errorOf(state, build(state, "Kansas City", "Wichita"))).toBe(
       "not-allowed",
     );
+  });
+
+  it("works in the middle of a move, which then carries on", () => {
+    let state = atHome(undefined, [[], [["Kansas City", "St. Louis"]]]);
+    state = must(state, move(state, "Kansas City", "St. Louis"));
+    expect(train(state).movesLeft).toBe(3);
+    state = must(state, build(state, "St. Louis", "Memphis"));
+    state = must(state, move(state, "St. Louis", "Memphis"));
+    expect(train(state).position).toEqual({ at: "city", city: "Memphis" });
+    expect(train(state).movesLeft).toBe(1);
+    expect(player(state).ledger.tollsPaid).toBe(100);
   });
 
   it("can be used by a train right away", () => {

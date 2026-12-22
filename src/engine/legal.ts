@@ -1,8 +1,6 @@
-import { checkAction } from "./check.ts";
+import { checkAction, UPGRADES } from "./check.ts";
 import { boardOf } from "./network.ts";
-import type { Action, GameState, Phase, PlayerId, Upgrade } from "./types.ts";
-
-const upgrades: Upgrade[] = ["speed", "slot", "crew", "train"];
+import type { Action, GameState, Phase, PlayerId } from "./types.ts";
 
 type Candidates = (state: GameState, player: PlayerId) => Action[];
 
@@ -17,7 +15,7 @@ function turnActions(state: GameState, player: PlayerId): Action[] {
       actions.push({ type: "move", player, train, track });
     for (const { id } of offers)
       actions.push({ type: "claim", player, train, ticket: id });
-    for (const upgrade of upgrades)
+    for (const upgrade of UPGRADES)
       actions.push({ type: "upgrade", player, train, upgrade });
   });
   for (const track of allTracks.keys())
