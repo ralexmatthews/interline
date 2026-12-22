@@ -128,7 +128,7 @@ export function trainSpots(
     trains.map(({ position }) => trainSpot(board, position)),
   );
   const all = spots.flat();
-  const same = (a: Point) => (b: Point) => a.x === b.x && a.y === b.y;
+  const same = (a: Point) => (b: Point) => Math.hypot(a.x - b.x, a.y - b.y) < 1;
   return spots.map((row) =>
     row.map((spot) => {
       const here = all.filter(same(spot));

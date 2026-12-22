@@ -53,6 +53,7 @@ function aboutTrip(
   const here = position.at === "city" ? position.city : null;
   if (pickup && here === pickup.from)
     return `${pickup.from} to ${pickup.to} pays ${money(pickup.payout)}. Tap the ticket to claim it.`;
+  if (!pickup && here === stops.at(-1)) return aboutCity(game, here);
   const facts = aboutRoute(choices[choice]);
   return pickup
     ? `${pickup.from} to ${pickup.to} pays ${money(pickup.payout)}. In all, ${facts}`

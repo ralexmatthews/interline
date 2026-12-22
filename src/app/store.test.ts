@@ -263,6 +263,25 @@ describe("sheets", () => {
     expect(other.getState().sheet).toBeNull();
   });
 
+  it("stay open for one person when their own turn comes round", () => {
+    const game = inTurn(["Dallas", "Chicago"]);
+    game.players[1]!.bot = "balanced";
+    const { store } = resuming(game);
+    store.getState().act({ type: "endTurn", player: "p0" });
+    store.getState().openSheet("tickets");
+    store.getState().skipBots();
+    expect(store.getState().game!.current).toBe(0);
+    expect(store.getState().sheet).toBe("tickets");
+  });
+
+  it("are closed after a trip to the menu", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    store.getState().openSheet("info");
+    store.getState().leave();
+    store.getState().resume();
+    expect(store.getState().sheet).toBeNull();
+  });
+
   it("close the workshop after buying, which happens once a turn", () => {
     const { store } = resuming(inTurn(["Dallas", "Chicago"]));
     store.getState().openSheet("workshop");

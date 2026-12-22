@@ -114,7 +114,10 @@ export function Trains(props: {
   const spots = useMemo(() => trainSpots(board, game.players), [board, game]);
   return game.players.flatMap((player, seat) =>
     player.trains.map(({ position }, index) => {
-      const playing = game.phase.kind === "turn" && seat === game.current;
+      const playing =
+        game.phase.kind === "turn" &&
+        seat === game.current &&
+        player.bot === null;
       return (
         <Train
           key={`${player.id} ${index}`}

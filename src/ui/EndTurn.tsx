@@ -1,11 +1,8 @@
-import { useEffect, useState } from "react";
 import { gameStore } from "../app/useGame.ts";
 import type { PlayerId, Train } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
 import { Icon } from "./Icon.tsx";
-
-/** So a double click cannot end two people's turns. */
-const PAUSE = 600;
+import { usePause } from "./usePause.ts";
 
 /** Give it a new `key` each turn. */
 export function EndTurn(props: {
@@ -18,11 +15,7 @@ export function EndTurn(props: {
   left: string;
 }) {
   const { player, train, buildsLeft, done, left } = props;
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setReady(true), PAUSE);
-    return () => clearTimeout(timer);
-  }, []);
+  const ready = usePause();
   const hammers = Math.max(1, buildsLeft);
   return (
     <button

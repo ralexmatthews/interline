@@ -107,8 +107,9 @@ describe("money that floats up", () => {
   it("shows the cost and grant on a new track", () => {
     const before = inTurn(["Dallas", "Chicago"]);
     const track = trackId("Dallas", "Houston");
-    const after = must(before, { type: "build", player: "p0", track });
-    expect(floatsBetween(before, after)).toEqual([
+    const action = { type: "build", player: "p0", track } as const;
+    const after = must(before, action);
+    expect(floatsBetween(before, after, action)).toEqual([
       {
         at: {
           x: (at("Dallas").x + at("Houston").x) / 2,
@@ -128,32 +129,35 @@ describe("money that floats up", () => {
     );
     state.players[0]!.trains[0]!.tickets = [ticket];
     const track = trackId("Dallas", "Houston");
-    const after = must(state, { type: "move", player: "p0", train: 0, track });
-    expect(floatsBetween(state, after)).toEqual([
+    const action = { type: "move", player: "p0", train: 0, track } as const;
+    const after = must(state, action);
+    expect(floatsBetween(state, after, action)).toEqual([
       { at: at("Dallas"), text: "−$100 toll", player: "p0" },
       { at: at("Houston"), text: "+$200", player: "p0" },
     ]);
   });
 
-  it("shows an upgrade in the capital it was bought in", () => {
-    const before = inTurn(["Houston", "Chicago"]);
+  it("shows an upgrade beside the train that bought it", () => {
+    const before = inTurn(["Kansas City", "Chicago"]);
     const { trains } = before.players[0]!;
     trains.push(structuredClone(trains[0]!));
     trains[1]!.position = { at: "city", city: "Dallas" };
-    const after = must(before, {
+    const action = {
       type: "upgrade",
       player: "p0",
       train: 1,
       upgrade: "crew",
-    });
-    expect(floatsBetween(before, after)).toEqual([
+    } as const;
+    const after = must(before, action);
+    expect(floatsBetween(before, after, action)).toEqual([
       { at: at("Dallas"), text: "−$1,000", player: "p0" },
     ]);
   });
 
   it("stays quiet when no money moves", () => {
     const before = inTurn(["Dallas", "Chicago"]);
-    const after = must(before, { type: "endTurn", player: "p0" });
-    expect(floatsBetween(before, after)).toEqual([]);
+    const action = { type: "endTurn", player: "p0" } as const;
+    const after = must(before, action);
+    expect(floatsBetween(before, after, action)).toEqual([]);
   });
 });

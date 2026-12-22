@@ -10,12 +10,15 @@ function Row(props: { game: GameState; ticket: Ticket; onOffer: boolean }) {
   const { cities } = boardOf(game);
   const viewer = viewerOf(game);
   const flagged = useGame((s) => s.flags[viewer] === ticket.id);
+  const selected = useGame((s) => (viewer === game.current ? s.train : 0));
   const { select, flag, openSheet } = gameStore.getState();
   const show = () => {
     if (onOffer) flag(ticket.id);
     if (viewer === game.current) select({ kind: "ticket", ticket: ticket.id });
     openSheet(null);
-    const { position } = game.players[viewer]!.trains[0]!;
+    const { trains } = game.players[viewer]!;
+    const carrying = trains.find((t) => t.tickets.includes(ticket));
+    const { position } = carrying ?? trains[selected] ?? trains[0]!;
     const train = cities.get(
       position.at === "city" ? position.city : position.to,
     )!;

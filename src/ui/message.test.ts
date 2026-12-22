@@ -63,6 +63,13 @@ describe("the message bar", () => {
     );
   });
 
+  it("describes the city a train is already in", () => {
+    const game = inTurn(["Dallas", "Chicago"]);
+    expect(message(game, { kind: "city", city: "Dallas" })).toBe(
+      "Dallas is the capital of Texas/Oklahoma.",
+    );
+  });
+
   it("says to claim a ticket where it starts", () => {
     const { state, ticket } = withOffer(
       inTurn(["Dallas", "Chicago"]),

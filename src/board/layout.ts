@@ -98,10 +98,12 @@ export function layoutPins(
   train: Point | null,
   toScreen: (point: Point) => Point,
   screen: Screen,
+  /** What is drawn on top of the board. */
+  plates: readonly Rect[] = [],
 ): Map<string, Placed> {
   const { width, height } = screen;
   const placed = new Map<string, Placed>();
-  const taken: Rect[] = [];
+  const taken: Rect[] = [...plates];
   const put = (pin: Pin, { x, y }: Point, turn = 0, shown = true) => {
     placed.set(pin.key, { x, y, turn, shown });
     if (shown) taken.push(boxAt(pin, { x, y }));
@@ -149,6 +151,12 @@ export function layoutPins(
       const y = middle.y + reach * Math.sin(turn);
       put(pin, { x, y }, turn);
     });
+    taken.push({
+      x0: middle.x + TRAIN.x0,
+      x1: middle.x + TRAIN.x1,
+      y0: middle.y + TRAIN.y0,
+      y1: middle.y + TRAIN.y1,
+    });
     const box = SIZES.stub;
     const wide = box.x1 - box.x0 + GAP;
     const tall = box.y1 - box.y0 + GAP;
@@ -158,13 +166,8 @@ export function layoutPins(
       const row = Math.floor(i / perRow);
       const inRow = Math.min(perRow, stubs.length - row * perRow);
       const x = middle.x + ((i % perRow) - (inRow - 1) / 2) * wide;
-      put(pin, { x, y: top + row * tall });
-    });
-    taken.push({
-      x0: middle.x + TRAIN.x0,
-      x1: middle.x + TRAIN.x1,
-      y0: middle.y + TRAIN.y0,
-      y1: middle.y + TRAIN.y1,
+      const spot = { x, y: top + row * tall };
+      put(pin, onScreen(middle) ? settle(pin, spot, taken, screen) : spot);
     });
   }
 

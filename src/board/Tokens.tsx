@@ -9,7 +9,7 @@ import type { GameState, Ticket, TripRoute } from "../engine/index.ts";
 import { playerColor } from "../ui/colors.ts";
 import { money, plural, trackName } from "../ui/describe.ts";
 import { Icon } from "../ui/Icon.tsx";
-import { endsOf, trainSpots, type Point } from "./geometry.ts";
+import { endsOf, trainSpots, type Point, type Rect } from "./geometry.ts";
 import { layoutPins, type Pin, type Screen } from "./layout.ts";
 import { lookAt } from "./look.ts";
 import { toWorld } from "./space.ts";
@@ -153,7 +153,11 @@ function itemFor(token: Token, board: Board, game: GameState): Item {
       const { at, choice, shown, stop, route } = token;
       const way = shown ? "Ride" : `Show the ${choice} way`;
       return {
-        pin: { key: `ride ${choice} ${at}`, kind: "ride", at: cityAt(at) },
+        pin: {
+          key: `ride ${choice} ${shown} ${at}`,
+          kind: "ride",
+          at: cityAt(at),
+        },
         className: `disc ${shown ? "mine" : ""}${faded(stop)}`,
         label: `${way} to ${at}, ${plural(route.turns, "turn")}`,
         press: () => (shown ? startGo() : chooseRoute(choice)),
@@ -183,6 +187,21 @@ function pointersTo(goals: Goal[], flagged: Ticket | null, board: Board) {
   });
 }
 
+/** The parts of the board under a plate or message. */
+function platesOver(layer: HTMLElement): Rect[] {
+  const { left, top } = layer.getBoundingClientRect();
+  const plates = layer.closest(".game")!.querySelectorAll(".plate:not(.sheet)");
+  return [...plates].map((plate) => {
+    const box = plate.getBoundingClientRect();
+    return {
+      x0: box.left - left,
+      x1: box.right - left,
+      y0: box.top - top,
+      y1: box.bottom - top,
+    };
+  });
+}
+
 /** Everything to press on the board, and money rising from it. */
 export function Tokens(props: {
   board: Board;
@@ -197,6 +216,8 @@ export function Tokens(props: {
   const train = useGame((s) => s.train);
   const going = useGame((s) => s.going);
   const floats = useGame((s) => s.floats);
+  // A notice changes how much room there is.
+  useGame((s) => s.notice);
   const layer = useRef<HTMLDivElement>(null);
   const items = [
     ...(going ? [] : tokens.map((token) => itemFor(token, board, game))),
@@ -214,6 +235,7 @@ export function Tokens(props: {
         spot,
         toScreen,
         screen,
+        platesOver(layer.current!),
       );
       for (const el of layer.current!.children as Iterable<HTMLElement>) {
         const { pin, float } = el.dataset;

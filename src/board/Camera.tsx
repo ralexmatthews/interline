@@ -3,7 +3,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { MathUtils, Vector3 } from "three";
 import type { Board } from "../data/railMap.ts";
-import { frame, TILT } from "./frame.ts";
+import { closeUp, frame, inSight, readableFrom, TILT } from "./frame.ts";
 import { boundsOf, type Point } from "./geometry.ts";
 import { looks } from "./look.ts";
 import { toWorld } from "./space.ts";
@@ -11,8 +11,6 @@ import { toWorld } from "./space.ts";
 /** Bigger is faster. */
 const GLIDE = 6;
 const NEAREST = 16;
-/** A new turn never starts from further away than this. */
-const TURN_DISTANCE = 50;
 
 type View = { target: Vector3; distance: number };
 
@@ -24,10 +22,17 @@ export function Camera(props: {
   /** Names the person and turn. Null leaves the camera alone. */
   turn: string | null;
   start: readonly Point[];
+  /** The train to keep in view as it moves. */
+  follow: Point | null;
 }) {
-  const { board, turn, start } = props;
+  const { board, turn, start, follow } = props;
   const controls = useRef<ComponentRef<typeof MapControls>>(null);
   const goal = useRef<View | null>(null);
+  /** The turn last shown. Null until the camera is first placed. */
+  const placed = useRef<string | null>(null);
+  const pressed = useRef(false);
+  /** The camera is being moved from here, not by the player. */
+  const gliding = useRef(false);
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
@@ -40,26 +45,53 @@ export function Camera(props: {
         distance * Math.cos(TILT),
         target.z + distance * Math.sin(TILT),
       );
+      gliding.current = true;
       controls.current!.update();
+      gliding.current = false;
       invalidate();
     },
     [camera, invalidate],
+  );
+
+  const glideTo = useCallback(
+    (view: View) => {
+      if (calm()) move(view);
+      else goal.current = view;
+      invalidate();
+    },
+    [move, invalidate],
   );
 
   const show = useCallback(
     (points: readonly Point[], keepZoom: boolean) => {
       const { center, distance } = frame(points, size);
       const now = camera.position.distanceTo(controls.current!.target);
-      const view = {
+      glideTo({
         target: new Vector3(...toWorld(center)),
-        distance: keepZoom ? Math.min(now, TURN_DISTANCE) : distance,
-      };
-      if (calm()) move(view);
-      else goal.current = view;
-      invalidate();
+        distance: keepZoom ? Math.min(now, closeUp(size)) : distance,
+      });
     },
-    [camera, move, invalidate, size],
+    [camera, glideTo, size],
   );
+
+  const followX = follow?.x;
+  const followY = follow?.y;
+  useEffect(() => {
+    if (followX === undefined || followY === undefined) return;
+    if (placed.current === null || pressed.current) return;
+    const spot = new Vector3(...toWorld({ x: followX, y: followY }));
+    camera.updateMatrixWorld();
+    const { x, y } = spot.clone().project(camera);
+    const onScreen = {
+      x: ((x + 1) / 2) * size.width,
+      y: ((1 - y) / 2) * size.height,
+    };
+    if (inSight(onScreen, size)) return;
+    const distance =
+      goal.current?.distance ??
+      camera.position.distanceTo(controls.current!.target);
+    glideTo({ target: spot, distance });
+  }, [followX, followY, camera, glideTo, size]);
 
   useEffect(() => {
     const corners = boundsOf(board);
@@ -70,12 +102,14 @@ export function Camera(props: {
     controls.current!.maxDistance = frame(all, size).distance * 1.2;
   }, [board, size]);
 
-  const placed = useRef<string | null>(null);
   useEffect(() => {
     if (placed.current === (turn ?? "")) return;
     if (placed.current === null) {
       const { center, distance } = frame(start, size);
-      move({ target: new Vector3(...toWorld(center)), distance });
+      move({
+        target: new Vector3(...toWorld(center)),
+        distance: Math.min(distance, readableFrom(size)),
+      });
     } else if (turn !== null) show(start, start.length === 1);
     if (turn !== null || placed.current === null) placed.current = turn ?? "";
   }, [turn, start, size, move, show]);
@@ -104,8 +138,16 @@ export function Camera(props: {
     );
   }, -2);
 
-  /** Keeps the middle of the view on the board. */
-  const stayOnBoard = () => {
+  // These must not change between draws: new ones reset the controls mid-drag.
+  const press = useCallback(() => {
+    pressed.current = true;
+  }, []);
+  const release = useCallback(() => {
+    pressed.current = false;
+  }, []);
+  const change = useCallback(() => {
+    if (pressed.current && !gliding.current) goal.current = null;
+    // Keeps the middle of the view on the board.
     const { target, object } = controls.current!;
     const { x0, y0, x1, y1 } = boundsOf(board);
     const [left, , top] = toWorld({ x: x0, y: y0 });
@@ -116,7 +158,7 @@ export function Camera(props: {
     object.position.z += z - target.z;
     target.x = x;
     target.z = z;
-  };
+  }, [board]);
 
   return (
     <MapControls
@@ -125,10 +167,9 @@ export function Camera(props: {
       enableRotate={false}
       minDistance={NEAREST}
       zoomToCursor
-      onStart={() => {
-        goal.current = null;
-      }}
-      onChange={stayOnBoard}
+      onStart={press}
+      onEnd={release}
+      onChange={change}
     />
   );
 }

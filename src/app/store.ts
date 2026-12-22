@@ -101,7 +101,10 @@ function viewAfter(
   const view = { selection, train, routeChoice, going, sheet };
   const settingUp = before.phase.kind !== "turn";
   const newSeat = before.current !== after.current;
-  if (settingUp || (newSeat && !isBotTurn(after))) return NOTHING_SELECTED;
+  if (settingUp || (newSeat && !isBotTurn(after))) {
+    const samePerson = viewerOf(before) === viewerOf(after);
+    return { ...NOTHING_SELECTED, sheet: samePerson ? sheet : null };
+  }
   if (selection?.kind === "ticket") {
     const found = findTicket(after, selection.ticket);
     if (!found) return { ...view, selection: null, going: false };
@@ -141,7 +144,7 @@ export function createGameStore(options: {
       }
       const { log, flags, floats } = get();
       let floatId = (floats.at(-1)?.id ?? -1) + 1;
-      const money = floatsBetween(game, state).map((float) => ({
+      const money = floatsBetween(game, state, action).map((float) => ({
         ...float,
         id: floatId++,
       }));
@@ -207,9 +210,13 @@ export function createGameStore(options: {
           saveFailed: !writeGame(storage, { state, bots, log: [], flags }),
         });
       },
-      leave: () => set({ screen: "menu", going: false, floats: [] }),
+      leave: () =>
+        set({ screen: "menu", going: false, floats: [], sheet: null }),
       resume: () => {
-        if (get().game) set({ screen: "game" });
+        const { game } = get();
+        if (!game) return;
+        const over = game.phase.kind === "gameOver";
+        set({ screen: "game", sheet: over ? "score" : null });
       },
 
       act: (action) => {

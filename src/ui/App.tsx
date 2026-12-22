@@ -1,5 +1,6 @@
-import { useEffect } from "react";
+import { useEffect, type MouseEvent } from "react";
 import { BoardView } from "../board/BoardView.tsx";
+import { doubleTapFilter } from "../app/doubleTap.ts";
 import { gameStore, useAutoplay, useGame } from "../app/useGame.ts";
 import { Players, Satchel, TurnPlate } from "./Corners.tsx";
 import { FinalScore } from "./FinalScore.tsx";
@@ -9,6 +10,15 @@ import { Message } from "./Message.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Tickets } from "./Tickets.tsx";
 import { Workshop } from "./Workshop.tsx";
+
+const ignoreTap = doubleTapFilter();
+
+function dropDoubleTap(event: MouseEvent) {
+  const onButton = (event.target as Element).closest("button") !== null;
+  if (!ignoreTap(event.timeStamp, onButton)) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
 
 export function App() {
   const game = useGame((s) => s.game);
@@ -26,7 +36,7 @@ export function App() {
   }, []);
   if (!playing || !game) return <Menu />;
   return (
-    <div className="game">
+    <div className="game" onClickCapture={dropDoubleTap}>
       <BoardView game={game} />
       <Players game={game} />
       <Satchel game={game} />

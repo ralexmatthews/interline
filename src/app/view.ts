@@ -3,6 +3,7 @@ import { distance, type CityId, type TrackId } from "../data/railMap.ts";
 import {
   boardOf,
   changesBetween,
+  type Action,
   type GameChange,
   type GameState,
   type PlayerId,
@@ -80,7 +81,11 @@ export function nearestFirst(
 /** Money shown rising from the board. */
 export type Float = { at: Point; text: string; player: PlayerId };
 
-export function floatsBetween(before: GameState, after: GameState): Float[] {
+export function floatsBetween(
+  before: GameState,
+  after: GameState,
+  action: Action,
+): Float[] {
   const board = boardOf(after);
   const { trains } = before.players[before.current]!;
   const cityAt = (id: CityId): Point => {
@@ -92,22 +97,9 @@ export function floatsBetween(before: GameState, after: GameState): Float[] {
     const [a, b] = [cityAt(from), cityAt(to)];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   };
-  const cityOf = (index: number): CityId | null => {
-    const position = trains[index]?.position;
-    return position?.at === "city" ? position.city : null;
-  };
-  const movedFrom = (): CityId | null =>
-    cityOf(
-      trains.findIndex(
-        ({ movesLeft }, i) =>
-          movesLeft !== after.players[before.current]!.trains[i]!.movesLeft,
-      ),
-    );
-  const workshop = (): CityId | null =>
-    [...trains.keys()]
-      .map(cityOf)
-      .find((city) => city !== null && board.cities.get(city)!.isCapital) ??
-    null;
+  /** Where the train that acted was. */
+  const position = "train" in action ? trains[action.train]?.position : null;
+  const city = position?.at === "city" ? position.city : null;
 
   const floatFor = (change: GameChange): Float[] => {
     switch (change.kind) {
@@ -128,12 +120,10 @@ export function floatsBetween(before: GameState, after: GameState): Float[] {
         return [{ at: cityAt(ticket.to), text, player }];
       }
       case "toll": {
-        const city = movedFrom();
         const text = `−${money(change.amount)} toll`;
         return city ? [{ at: cityAt(city), text, player: change.from }] : [];
       }
       case "upgraded": {
-        const city = workshop();
         const text = `−${money(change.cost)}`;
         return city ? [{ at: cityAt(city), text, player: change.player }] : [];
       }

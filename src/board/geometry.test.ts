@@ -138,6 +138,29 @@ describe("drawing", () => {
     expect(c).toEqual({ x: houston.x, y: houston.y });
   });
 
+  it.each(BOARDS)("keeps trains apart when they pass, %i players", (_n, b) => {
+    for (const { id, from, to, spaces } of b.tracks.values())
+      for (let left = 1; left < spaces; left++) {
+        const on = (end: string, rest: number) => ({
+          trains: [
+            {
+              position: {
+                at: "track",
+                track: id,
+                to: end,
+                left: rest,
+              } as const,
+            },
+          ],
+        });
+        const [[p], [q]] = trainSpots(b, [
+          on(to, left),
+          on(from, spaces - left),
+        ]) as [Point[], Point[]];
+        expect(Math.hypot(p!.x - q!.x, p!.y - q!.y)).toBeGreaterThan(10);
+      }
+  });
+
   it.each(BOARDS)("wraps each region's cities in its patch, %i", (_n, b) => {
     for (const region of b.regions) {
       const cities = b.citiesByRegion

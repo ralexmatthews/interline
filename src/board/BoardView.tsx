@@ -99,6 +99,9 @@ export function BoardView({ game }: { game: GameState }) {
   );
   const turn = turnName(game);
   const start = startOf(game);
+  const playing = game.phase.kind === "turn" && !isBotTurn(game);
+  const played = playing ? game.players[game.current]!.trains[train] : null;
+  const follow = played ? trainSpot(board, played.position) : null;
 
   const tap = (event: ThreeEvent<MouseEvent>) => {
     if (event.delta > DRAG_PX) return;
@@ -153,7 +156,7 @@ export function BoardView({ game }: { game: GameState }) {
           viewer={game.players[viewer]!.id}
         />
         <Trains board={board} game={game} selected={train} />
-        <Camera board={board} turn={turn} start={start} />
+        <Camera board={board} turn={turn} start={start} follow={follow} />
         <TokenDriver drawRef={drawRef} />
       </Canvas>
       <Tokens
