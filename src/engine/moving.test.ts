@@ -257,6 +257,15 @@ describe("delivery", () => {
 });
 
 describe("ending turns", () => {
+  it.each([null, undefined, { type: ["endTurn"], player: "p0" }])(
+    "refuses %j as an action",
+    (action) => {
+      expect(errorOf(onLine(), action as unknown as Action)).toBe(
+        "not-allowed",
+      );
+    },
+  );
+
   it("lets a broke player among rival tracks end the turn", () => {
     const state = inTurn(["St. Louis", "Dallas"], { cash: [0] });
     for (const id of boardOf(state).tracksAt.get("St. Louis")!)

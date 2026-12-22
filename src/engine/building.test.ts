@@ -270,6 +270,12 @@ describe("upgrades", () => {
     );
   });
 
+  it("refuses an upgrade name wrapped in a list, charging nothing", () => {
+    const state = atHome(5000);
+    const wrapped = ["speed"] as unknown as Upgrade;
+    expect(errorOf(state, upgrade(state, wrapped))).toBe("invalid-target");
+  });
+
   it.each(["warp", "constructor", "__proto__"])("refuses %s", (name) => {
     const state = atHome(5000);
     expect(errorOf(state, upgrade(state, name as Upgrade))).toBe(

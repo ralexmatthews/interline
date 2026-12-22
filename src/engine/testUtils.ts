@@ -1,3 +1,4 @@
+import { expect } from "vitest";
 import {
   boardFor,
   trackBetween,
@@ -77,4 +78,45 @@ export function withOffer(
   const ticket = makeTicket(next.rules, board, next.nextTicketId++, from, to);
   next.offers[board.cities.get(from)!.region]![0] = ticket;
   return { state: next, ticket };
+}
+
+/** Rules that must hold after any action. */
+export function expectSound(state: GameState): void {
+  const { rules, players } = state;
+  const board = boardOf(state);
+  let paid = 0;
+  let received = 0;
+  for (const { id, cash, ledger, trains } of players) {
+    const audit =
+      rules.startingCash +
+      ledger.tickets +
+      ledger.grants +
+      ledger.tollsReceived -
+      ledger.tollsPaid -
+      ledger.track -
+      ledger.upgrades;
+    expect({ id, cash }).toStrictEqual({ id, cash: audit });
+    expect(cash).toBeGreaterThanOrEqual(0);
+    paid += ledger.tollsPaid;
+    received += ledger.tollsReceived;
+    expect(trains.length).toBeLessThanOrEqual(rules.maxTrains);
+    for (const train of trains) {
+      expect(train.tickets.length).toBeLessThanOrEqual(train.slots);
+      expect(train.slots).toBeLessThanOrEqual(rules.maxSlots);
+      expect(train.movesLeft).toBeGreaterThanOrEqual(0);
+    }
+  }
+  expect(paid).toBe(received);
+
+  const ids = players.map((p) => p.id);
+  for (const [track, owner] of Object.entries(state.owners)) {
+    expect(ids, `owner of track ${track}`).toContain(owner);
+    expect(board.tracks.has(Number(track)), `track ${track} in play`).toBe(
+      true,
+    );
+  }
+
+  expect(Object.keys(state.offers)).toStrictEqual(board.regions);
+  for (const region of board.regions)
+    expect(state.offers[region]).toHaveLength(rules.ticketsPerRegion);
 }

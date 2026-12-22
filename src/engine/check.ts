@@ -136,7 +136,10 @@ export function upgradePrice(
 const upgrade: Check<"upgrade"> = (state, player, action) => {
   const train = trainAt(player, action.train);
   if (!train) return fail("invalid-target", "You do not have that train.");
-  if (!Object.hasOwn(upgradePrices, action.upgrade))
+  if (
+    typeof action.upgrade !== "string" ||
+    !Object.hasOwn(upgradePrices, action.upgrade)
+  )
     return fail("invalid-target", "There is no such upgrade.");
   if (state.phase.kind === "turn" && state.phase.upgraded)
     return fail("not-allowed", "You have already upgraded this turn.");
@@ -184,9 +187,12 @@ export function checkAction(
   if (state.phase.kind === "gameOver")
     return fail("game-over", "The game is over.");
   const player = state.players[state.current]!;
+  // Actions can come from outside, so the types are not guaranteed.
+  if (typeof action !== "object" || action === null)
+    return fail("not-allowed", "Unknown action.");
   if (action.player !== player.id)
     return fail("not-your-turn", "It is not your turn.");
-  if (!Object.hasOwn(phaseFor, action.type))
+  if (typeof action.type !== "string" || !Object.hasOwn(phaseFor, action.type))
     return fail("not-allowed", "Unknown action.");
   if (phaseFor[action.type] !== state.phase.kind)
     return fail("wrong-phase", "You cannot do that now.");
