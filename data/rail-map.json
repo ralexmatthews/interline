@@ -1,0 +1,1360 @@
+{
+ "regions": {
+  "Northwest": {
+   "capital": "Seattle",
+   "cities": {
+    "Seattle": {
+     "lat": 47.61,
+     "lon": -122.33,
+     "x": 72.0,
+     "y": 0.0
+    },
+    "Portland": {
+     "lat": 45.52,
+     "lon": -122.68,
+     "x": 51.0,
+     "y": 50.3
+    },
+    "Spokane": {
+     "lat": 47.66,
+     "lon": -117.43,
+     "x": 155.9,
+     "y": 20.2
+    },
+    "Boise": {
+     "lat": 43.62,
+     "lon": -116.2,
+     "x": 154.9,
+     "y": 127.4
+    },
+    "Medford": {
+     "lat": 42.33,
+     "lon": -122.87,
+     "x": 24.5,
+     "y": 129.1
+    },
+    "Missoula": {
+     "lat": 46.87,
+     "lon": -113.99,
+     "x": 211.3,
+     "y": 52.7
+    }
+   }
+  },
+  "California/Nevada": {
+   "capital": "Los Angeles",
+   "cities": {
+    "Los Angeles": {
+     "lat": 34.05,
+     "lon": -118.24,
+     "x": 59.6,
+     "y": 362.7
+    },
+    "San Francisco": {
+     "lat": 37.77,
+     "lon": -122.42,
+     "x": 0.0,
+     "y": 246.4
+    },
+    "Sacramento": {
+     "lat": 38.58,
+     "lon": -121.49,
+     "x": 23.8,
+     "y": 231.0
+    },
+    "San Diego": {
+     "lat": 32.72,
+     "lon": -117.16,
+     "x": 74.4,
+     "y": 401.8
+    },
+    "Fresno": {
+     "lat": 36.74,
+     "lon": -119.78,
+     "x": 45.1,
+     "y": 286.5
+    },
+    "Reno": {
+     "lat": 39.53,
+     "lon": -119.81,
+     "x": 62.6,
+     "y": 215.5
+    }
+   }
+  },
+  "Southwest": {
+   "capital": "Phoenix",
+   "cities": {
+    "Phoenix": {
+     "lat": 33.45,
+     "lon": -112.07,
+     "x": 186.0,
+     "y": 404.5
+    },
+    "Las Vegas": {
+     "lat": 36.17,
+     "lon": -115.14,
+     "x": 135.3,
+     "y": 322.6
+    },
+    "Albuquerque": {
+     "lat": 35.08,
+     "lon": -106.65,
+     "x": 306.2,
+     "y": 378.5
+    },
+    "El Paso": {
+     "lat": 31.76,
+     "lon": -106.49,
+     "x": 300.0,
+     "y": 465.1
+    },
+    "Tucson": {
+     "lat": 32.22,
+     "lon": -110.97,
+     "x": 204.3,
+     "y": 440.1
+    },
+    "Flagstaff": {
+     "lat": 35.2,
+     "lon": -111.65,
+     "x": 202.4,
+     "y": 360.8
+    }
+   }
+  },
+  "Mountain": {
+   "capital": "Denver",
+   "cities": {
+    "Denver": {
+     "lat": 39.74,
+     "lon": -104.99,
+     "x": 352.5,
+     "y": 260.5
+    },
+    "Salt Lake City": {
+     "lat": 40.76,
+     "lon": -111.89,
+     "x": 221.7,
+     "y": 216.3
+    },
+    "Cheyenne": {
+     "lat": 41.14,
+     "lon": -104.82,
+     "x": 359.3,
+     "y": 224.3
+    },
+    "Billings": {
+     "lat": 45.78,
+     "lon": -108.5,
+     "x": 304.2,
+     "y": 96.3
+    },
+    "Grand Junction": {
+     "lat": 39.06,
+     "lon": -108.55,
+     "x": 280.2,
+     "y": 270.2
+    },
+    "Idaho Falls": {
+     "lat": 43.49,
+     "lon": -112.04,
+     "x": 230.8,
+     "y": 145.5
+    }
+   }
+  },
+  "North Plains": {
+   "capital": "Minneapolis",
+   "cities": {
+    "Minneapolis": {
+     "lat": 44.98,
+     "lon": -93.27,
+     "x": 580.2,
+     "y": 131.3
+    },
+    "Fargo": {
+     "lat": 46.88,
+     "lon": -96.79,
+     "x": 516.0,
+     "y": 82.7
+    },
+    "Sioux Falls": {
+     "lat": 43.54,
+     "lon": -96.73,
+     "x": 516.4,
+     "y": 169.4
+    },
+    "Rapid City": {
+     "lat": 44.08,
+     "lon": -103.23,
+     "x": 395.8,
+     "y": 150.3
+    },
+    "Bismarck": {
+     "lat": 46.81,
+     "lon": -100.78,
+     "x": 444.8,
+     "y": 82.4
+    },
+    "Duluth": {
+     "lat": 46.79,
+     "lon": -92.1,
+     "x": 599.7,
+     "y": 83.6
+    }
+   }
+  },
+  "Heartland": {
+   "capital": "Kansas City",
+   "cities": {
+    "Kansas City": {
+     "lat": 39.1,
+     "lon": -94.58,
+     "x": 558.4,
+     "y": 285.4
+    },
+    "St. Louis": {
+     "lat": 38.63,
+     "lon": -90.2,
+     "x": 646.5,
+     "y": 294.4
+    },
+    "Des Moines": {
+     "lat": 41.59,
+     "lon": -93.62,
+     "x": 575.9,
+     "y": 219.9
+    },
+    "Omaha": {
+     "lat": 41.26,
+     "lon": -95.93,
+     "x": 531.4,
+     "y": 229.1
+    },
+    "Wichita": {
+     "lat": 37.69,
+     "lon": -97.34,
+     "x": 502.8,
+     "y": 322.4
+    },
+    "Springfield": {
+     "lat": 37.21,
+     "lon": -93.29,
+     "x": 585.6,
+     "y": 334.4
+    }
+   }
+  },
+  "Texas/Oklahoma": {
+   "capital": "Dallas",
+   "cities": {
+    "Dallas": {
+     "lat": 32.78,
+     "lon": -96.8,
+     "x": 512.7,
+     "y": 451.1
+    },
+    "Houston": {
+     "lat": 29.76,
+     "lon": -95.37,
+     "x": 544.3,
+     "y": 529.8
+    },
+    "San Antonio": {
+     "lat": 29.42,
+     "lon": -98.49,
+     "x": 473.8,
+     "y": 538.0
+    },
+    "Oklahoma City": {
+     "lat": 35.47,
+     "lon": -97.52,
+     "x": 498.2,
+     "y": 380.6
+    },
+    "Tulsa": {
+     "lat": 36.15,
+     "lon": -95.99,
+     "x": 530.3,
+     "y": 363.0
+    },
+    "Amarillo": {
+     "lat": 35.19,
+     "lon": -101.85,
+     "x": 407.1,
+     "y": 384.4
+    }
+   }
+  },
+  "Gulf": {
+   "capital": "New Orleans",
+   "cities": {
+    "New Orleans": {
+     "lat": 29.95,
+     "lon": -90.07,
+     "x": 663.3,
+     "y": 520.8
+    },
+    "Memphis": {
+     "lat": 35.15,
+     "lon": -90.05,
+     "x": 655.2,
+     "y": 385.3
+    },
+    "Little Rock": {
+     "lat": 34.75,
+     "lon": -92.29,
+     "x": 608.6,
+     "y": 398.1
+    },
+    "Birmingham": {
+     "lat": 33.52,
+     "lon": -86.8,
+     "x": 727.5,
+     "y": 422.3
+    },
+    "Jackson": {
+     "lat": 32.3,
+     "lon": -90.18,
+     "x": 657.1,
+     "y": 459.8
+    },
+    "Mobile": {
+     "lat": 30.69,
+     "lon": -88.04,
+     "x": 707.2,
+     "y": 498.3
+    }
+   }
+  },
+  "Great Lakes": {
+   "capital": "Chicago",
+   "cities": {
+    "Chicago": {
+     "lat": 41.88,
+     "lon": -87.63,
+     "x": 690.5,
+     "y": 205.8
+    },
+    "Milwaukee": {
+     "lat": 43.04,
+     "lon": -87.91,
+     "x": 682.6,
+     "y": 176.0
+    },
+    "Detroit": {
+     "lat": 42.33,
+     "lon": -83.05,
+     "x": 776.3,
+     "y": 184.3
+    },
+    "Indianapolis": {
+     "lat": 39.77,
+     "lon": -86.16,
+     "x": 724.3,
+     "y": 258.0
+    },
+    "Green Bay": {
+     "lat": 44.51,
+     "lon": -88.01,
+     "x": 677.5,
+     "y": 138.0
+    },
+    "Grand Rapids": {
+     "lat": 42.96,
+     "lon": -85.67,
+     "x": 724.9,
+     "y": 174.0
+    }
+   }
+  },
+  "Ohio Valley": {
+   "capital": "Pittsburgh",
+   "cities": {
+    "Pittsburgh": {
+     "lat": 40.44,
+     "lon": -79.99,
+     "x": 842.2,
+     "y": 224.2
+    },
+    "Cleveland": {
+     "lat": 41.5,
+     "lon": -81.69,
+     "x": 805.2,
+     "y": 202.0
+    },
+    "Cincinnati": {
+     "lat": 39.1,
+     "lon": -84.51,
+     "x": 758.8,
+     "y": 271.8
+    },
+    "Louisville": {
+     "lat": 38.25,
+     "lon": -85.76,
+     "x": 736.5,
+     "y": 296.8
+    },
+    "Nashville": {
+     "lat": 36.16,
+     "lon": -86.78,
+     "x": 721.3,
+     "y": 353.5
+    },
+    "Columbus": {
+     "lat": 39.96,
+     "lon": -83.0,
+     "x": 785.7,
+     "y": 245.6
+    }
+   }
+  },
+  "Southeast": {
+   "capital": "Atlanta",
+   "cities": {
+    "Atlanta": {
+     "lat": 33.75,
+     "lon": -84.39,
+     "x": 778.3,
+     "y": 410.7
+    },
+    "Charlotte": {
+     "lat": 35.23,
+     "lon": -80.84,
+     "x": 847.5,
+     "y": 361.7
+    },
+    "Jacksonville": {
+     "lat": 30.33,
+     "lon": -81.66,
+     "x": 849.7,
+     "y": 490.9
+    },
+    "Miami": {
+     "lat": 25.76,
+     "lon": -80.19,
+     "x": 901.7,
+     "y": 602.3
+    },
+    "Tampa": {
+     "lat": 27.95,
+     "lon": -82.46,
+     "x": 840.7,
+     "y": 554.6
+    },
+    "Raleigh": {
+     "lat": 35.78,
+     "lon": -78.64,
+     "x": 890.4,
+     "y": 339.7
+    }
+   }
+  },
+  "Northeast": {
+   "capital": "New York",
+   "cities": {
+    "New York": {
+     "lat": 40.71,
+     "lon": -74.01,
+     "x": 955.4,
+     "y": 194.1
+    },
+    "Boston": {
+     "lat": 42.36,
+     "lon": -71.06,
+     "x": 1000.0,
+     "y": 138.3
+    },
+    "Philadelphia": {
+     "lat": 39.95,
+     "lon": -75.17,
+     "x": 937.6,
+     "y": 218.5
+    },
+    "Washington": {
+     "lat": 38.91,
+     "lon": -77.04,
+     "x": 907.0,
+     "y": 252.9
+    },
+    "Buffalo": {
+     "lat": 42.89,
+     "lon": -78.88,
+     "x": 852.1,
+     "y": 157.4
+    },
+    "Albany": {
+     "lat": 42.65,
+     "lon": -73.75,
+     "x": 948.5,
+     "y": 143.5
+    }
+   }
+  }
+ },
+ "tracks": [
+  {
+   "from": "Albuquerque",
+   "to": "Amarillo",
+   "spaces": 3
+  },
+  {
+   "from": "Albuquerque",
+   "to": "Denver",
+   "spaces": 3
+  },
+  {
+   "from": "Albuquerque",
+   "to": "El Paso",
+   "spaces": 2
+  },
+  {
+   "from": "Albuquerque",
+   "to": "Flagstaff",
+   "spaces": 3
+  },
+  {
+   "from": "Albuquerque",
+   "to": "Grand Junction",
+   "spaces": 3
+  },
+  {
+   "from": "Albuquerque",
+   "to": "Tucson",
+   "spaces": 3
+  },
+  {
+   "from": "Atlanta",
+   "to": "Charlotte",
+   "spaces": 2
+  },
+  {
+   "from": "Atlanta",
+   "to": "Jacksonville",
+   "spaces": 3
+  },
+  {
+   "from": "Billings",
+   "to": "Bismarck",
+   "spaces": 4
+  },
+  {
+   "from": "Billings",
+   "to": "Idaho Falls",
+   "spaces": 2
+  },
+  {
+   "from": "Billings",
+   "to": "Rapid City",
+   "spaces": 3
+  },
+  {
+   "from": "Birmingham",
+   "to": "Atlanta",
+   "spaces": 1
+  },
+  {
+   "from": "Birmingham",
+   "to": "Jackson",
+   "spaces": 2
+  },
+  {
+   "from": "Birmingham",
+   "to": "Mobile",
+   "spaces": 2
+  },
+  {
+   "from": "Birmingham",
+   "to": "Nashville",
+   "spaces": 2
+  },
+  {
+   "from": "Boise",
+   "to": "Medford",
+   "spaces": 3
+  },
+  {
+   "from": "Boise",
+   "to": "Missoula",
+   "spaces": 2
+  },
+  {
+   "from": "Boise",
+   "to": "Reno",
+   "spaces": 3
+  },
+  {
+   "from": "Boise",
+   "to": "Salt Lake City",
+   "spaces": 3
+  },
+  {
+   "from": "Boston",
+   "to": "Albany",
+   "spaces": 1
+  },
+  {
+   "from": "Buffalo",
+   "to": "Albany",
+   "spaces": 3
+  },
+  {
+   "from": "Charlotte",
+   "to": "Jacksonville",
+   "spaces": 3
+  },
+  {
+   "from": "Charlotte",
+   "to": "Raleigh",
+   "spaces": 1
+  },
+  {
+   "from": "Cheyenne",
+   "to": "Billings",
+   "spaces": 4
+  },
+  {
+   "from": "Cheyenne",
+   "to": "Idaho Falls",
+   "spaces": 4
+  },
+  {
+   "from": "Cheyenne",
+   "to": "Omaha",
+   "spaces": 5
+  },
+  {
+   "from": "Cheyenne",
+   "to": "Rapid City",
+   "spaces": 2
+  },
+  {
+   "from": "Chicago",
+   "to": "Grand Rapids",
+   "spaces": 1
+  },
+  {
+   "from": "Chicago",
+   "to": "Indianapolis",
+   "spaces": 2
+  },
+  {
+   "from": "Chicago",
+   "to": "Milwaukee",
+   "spaces": 1
+  },
+  {
+   "from": "Cincinnati",
+   "to": "Charlotte",
+   "spaces": 3
+  },
+  {
+   "from": "Cincinnati",
+   "to": "Columbus",
+   "spaces": 1
+  },
+  {
+   "from": "Cincinnati",
+   "to": "Louisville",
+   "spaces": 1
+  },
+  {
+   "from": "Cleveland",
+   "to": "Buffalo",
+   "spaces": 2
+  },
+  {
+   "from": "Cleveland",
+   "to": "Columbus",
+   "spaces": 1
+  },
+  {
+   "from": "Dallas",
+   "to": "Amarillo",
+   "spaces": 3
+  },
+  {
+   "from": "Dallas",
+   "to": "Houston",
+   "spaces": 2
+  },
+  {
+   "from": "Dallas",
+   "to": "Jackson",
+   "spaces": 4
+  },
+  {
+   "from": "Dallas",
+   "to": "Little Rock",
+   "spaces": 3
+  },
+  {
+   "from": "Dallas",
+   "to": "Oklahoma City",
+   "spaces": 2
+  },
+  {
+   "from": "Dallas",
+   "to": "San Antonio",
+   "spaces": 3
+  },
+  {
+   "from": "Dallas",
+   "to": "Tulsa",
+   "spaces": 2
+  },
+  {
+   "from": "Denver",
+   "to": "Amarillo",
+   "spaces": 4
+  },
+  {
+   "from": "Denver",
+   "to": "Cheyenne",
+   "spaces": 1
+  },
+  {
+   "from": "Denver",
+   "to": "Grand Junction",
+   "spaces": 2
+  },
+  {
+   "from": "Denver",
+   "to": "Wichita",
+   "spaces": 4
+  },
+  {
+   "from": "Des Moines",
+   "to": "Chicago",
+   "spaces": 3
+  },
+  {
+   "from": "Des Moines",
+   "to": "Milwaukee",
+   "spaces": 3
+  },
+  {
+   "from": "Des Moines",
+   "to": "Omaha",
+   "spaces": 1
+  },
+  {
+   "from": "Detroit",
+   "to": "Cleveland",
+   "spaces": 1
+  },
+  {
+   "from": "Detroit",
+   "to": "Columbus",
+   "spaces": 2
+  },
+  {
+   "from": "Detroit",
+   "to": "Grand Rapids",
+   "spaces": 1
+  },
+  {
+   "from": "Detroit",
+   "to": "Indianapolis",
+   "spaces": 2
+  },
+  {
+   "from": "Duluth",
+   "to": "Green Bay",
+   "spaces": 3
+  },
+  {
+   "from": "El Paso",
+   "to": "Amarillo",
+   "spaces": 4
+  },
+  {
+   "from": "El Paso",
+   "to": "San Antonio",
+   "spaces": 5
+  },
+  {
+   "from": "El Paso",
+   "to": "Tucson",
+   "spaces": 3
+  },
+  {
+   "from": "Fargo",
+   "to": "Bismarck",
+   "spaces": 2
+  },
+  {
+   "from": "Fargo",
+   "to": "Duluth",
+   "spaces": 2
+  },
+  {
+   "from": "Fargo",
+   "to": "Sioux Falls",
+   "spaces": 2
+  },
+  {
+   "from": "Flagstaff",
+   "to": "Salt Lake City",
+   "spaces": 4
+  },
+  {
+   "from": "Fresno",
+   "to": "Las Vegas",
+   "spaces": 3
+  },
+  {
+   "from": "Green Bay",
+   "to": "Grand Rapids",
+   "spaces": 2
+  },
+  {
+   "from": "Houston",
+   "to": "New Orleans",
+   "spaces": 3
+  },
+  {
+   "from": "Houston",
+   "to": "San Antonio",
+   "spaces": 2
+  },
+  {
+   "from": "Indianapolis",
+   "to": "Cincinnati",
+   "spaces": 1
+  },
+  {
+   "from": "Indianapolis",
+   "to": "Columbus",
+   "spaces": 2
+  },
+  {
+   "from": "Indianapolis",
+   "to": "Grand Rapids",
+   "spaces": 2
+  },
+  {
+   "from": "Jackson",
+   "to": "Mobile",
+   "spaces": 2
+  },
+  {
+   "from": "Jacksonville",
+   "to": "Miami",
+   "spaces": 3
+  },
+  {
+   "from": "Jacksonville",
+   "to": "Raleigh",
+   "spaces": 4
+  },
+  {
+   "from": "Jacksonville",
+   "to": "Tampa",
+   "spaces": 2
+  },
+  {
+   "from": "Kansas City",
+   "to": "Des Moines",
+   "spaces": 2
+  },
+  {
+   "from": "Kansas City",
+   "to": "Omaha",
+   "spaces": 2
+  },
+  {
+   "from": "Kansas City",
+   "to": "Springfield",
+   "spaces": 1
+  },
+  {
+   "from": "Kansas City",
+   "to": "St. Louis",
+   "spaces": 2
+  },
+  {
+   "from": "Kansas City",
+   "to": "Tulsa",
+   "spaces": 2
+  },
+  {
+   "from": "Kansas City",
+   "to": "Wichita",
+   "spaces": 2
+  },
+  {
+   "from": "Las Vegas",
+   "to": "Flagstaff",
+   "spaces": 2
+  },
+  {
+   "from": "Las Vegas",
+   "to": "Salt Lake City",
+   "spaces": 4
+  },
+  {
+   "from": "Little Rock",
+   "to": "Jackson",
+   "spaces": 2
+  },
+  {
+   "from": "Los Angeles",
+   "to": "Fresno",
+   "spaces": 2
+  },
+  {
+   "from": "Los Angeles",
+   "to": "Las Vegas",
+   "spaces": 2
+  },
+  {
+   "from": "Los Angeles",
+   "to": "San Diego",
+   "spaces": 1
+  },
+  {
+   "from": "Louisville",
+   "to": "Nashville",
+   "spaces": 2
+  },
+  {
+   "from": "Medford",
+   "to": "Sacramento",
+   "spaces": 3
+  },
+  {
+   "from": "Medford",
+   "to": "San Francisco",
+   "spaces": 3
+  },
+  {
+   "from": "Memphis",
+   "to": "Birmingham",
+   "spaces": 2
+  },
+  {
+   "from": "Memphis",
+   "to": "Jackson",
+   "spaces": 2
+  },
+  {
+   "from": "Memphis",
+   "to": "Little Rock",
+   "spaces": 1
+  },
+  {
+   "from": "Memphis",
+   "to": "Nashville",
+   "spaces": 2
+  },
+  {
+   "from": "Miami",
+   "to": "Tampa",
+   "spaces": 2
+  },
+  {
+   "from": "Milwaukee",
+   "to": "Grand Rapids",
+   "spaces": 1
+  },
+  {
+   "from": "Milwaukee",
+   "to": "Green Bay",
+   "spaces": 1
+  },
+  {
+   "from": "Minneapolis",
+   "to": "Des Moines",
+   "spaces": 2
+  },
+  {
+   "from": "Minneapolis",
+   "to": "Duluth",
+   "spaces": 1
+  },
+  {
+   "from": "Minneapolis",
+   "to": "Fargo",
+   "spaces": 2
+  },
+  {
+   "from": "Minneapolis",
+   "to": "Milwaukee",
+   "spaces": 3
+  },
+  {
+   "from": "Minneapolis",
+   "to": "Sioux Falls",
+   "spaces": 2
+  },
+  {
+   "from": "Missoula",
+   "to": "Billings",
+   "spaces": 3
+  },
+  {
+   "from": "Missoula",
+   "to": "Idaho Falls",
+   "spaces": 3
+  },
+  {
+   "from": "Mobile",
+   "to": "Jacksonville",
+   "spaces": 4
+  },
+  {
+   "from": "Nashville",
+   "to": "Atlanta",
+   "spaces": 2
+  },
+  {
+   "from": "Nashville",
+   "to": "Charlotte",
+   "spaces": 3
+  },
+  {
+   "from": "New Orleans",
+   "to": "Jackson",
+   "spaces": 2
+  },
+  {
+   "from": "New Orleans",
+   "to": "Mobile",
+   "spaces": 1
+  },
+  {
+   "from": "New Orleans",
+   "to": "Tampa",
+   "spaces": 5
+  },
+  {
+   "from": "New York",
+   "to": "Albany",
+   "spaces": 1
+  },
+  {
+   "from": "New York",
+   "to": "Boston",
+   "spaces": 2
+  },
+  {
+   "from": "New York",
+   "to": "Buffalo",
+   "spaces": 3
+  },
+  {
+   "from": "New York",
+   "to": "Philadelphia",
+   "spaces": 1
+  },
+  {
+   "from": "Oklahoma City",
+   "to": "Amarillo",
+   "spaces": 2
+  },
+  {
+   "from": "Oklahoma City",
+   "to": "Tulsa",
+   "spaces": 1
+  },
+  {
+   "from": "Philadelphia",
+   "to": "Washington",
+   "spaces": 1
+  },
+  {
+   "from": "Phoenix",
+   "to": "Flagstaff",
+   "spaces": 1
+  },
+  {
+   "from": "Phoenix",
+   "to": "Las Vegas",
+   "spaces": 3
+  },
+  {
+   "from": "Phoenix",
+   "to": "Tucson",
+   "spaces": 1
+  },
+  {
+   "from": "Pittsburgh",
+   "to": "Buffalo",
+   "spaces": 2
+  },
+  {
+   "from": "Pittsburgh",
+   "to": "Charlotte",
+   "spaces": 4
+  },
+  {
+   "from": "Pittsburgh",
+   "to": "Cleveland",
+   "spaces": 1
+  },
+  {
+   "from": "Pittsburgh",
+   "to": "Columbus",
+   "spaces": 2
+  },
+  {
+   "from": "Pittsburgh",
+   "to": "Philadelphia",
+   "spaces": 3
+  },
+  {
+   "from": "Pittsburgh",
+   "to": "Raleigh",
+   "spaces": 3
+  },
+  {
+   "from": "Pittsburgh",
+   "to": "Washington",
+   "spaces": 2
+  },
+  {
+   "from": "Portland",
+   "to": "Boise",
+   "spaces": 3
+  },
+  {
+   "from": "Portland",
+   "to": "Medford",
+   "spaces": 2
+  },
+  {
+   "from": "Raleigh",
+   "to": "Washington",
+   "spaces": 2
+  },
+  {
+   "from": "Rapid City",
+   "to": "Bismarck",
+   "spaces": 2
+  },
+  {
+   "from": "Rapid City",
+   "to": "Omaha",
+   "spaces": 4
+  },
+  {
+   "from": "Reno",
+   "to": "Las Vegas",
+   "spaces": 3
+  },
+  {
+   "from": "Reno",
+   "to": "Salt Lake City",
+   "spaces": 4
+  },
+  {
+   "from": "Sacramento",
+   "to": "Fresno",
+   "spaces": 2
+  },
+  {
+   "from": "Sacramento",
+   "to": "Reno",
+   "spaces": 1
+  },
+  {
+   "from": "Salt Lake City",
+   "to": "Grand Junction",
+   "spaces": 2
+  },
+  {
+   "from": "Salt Lake City",
+   "to": "Idaho Falls",
+   "spaces": 2
+  },
+  {
+   "from": "San Diego",
+   "to": "Phoenix",
+   "spaces": 3
+  },
+  {
+   "from": "San Diego",
+   "to": "Tucson",
+   "spaces": 4
+  },
+  {
+   "from": "San Francisco",
+   "to": "Fresno",
+   "spaces": 2
+  },
+  {
+   "from": "San Francisco",
+   "to": "Sacramento",
+   "spaces": 1
+  },
+  {
+   "from": "Seattle",
+   "to": "Portland",
+   "spaces": 1
+  },
+  {
+   "from": "Seattle",
+   "to": "Spokane",
+   "spaces": 2
+  },
+  {
+   "from": "Sioux Falls",
+   "to": "Des Moines",
+   "spaces": 2
+  },
+  {
+   "from": "Sioux Falls",
+   "to": "Omaha",
+   "spaces": 2
+  },
+  {
+   "from": "Sioux Falls",
+   "to": "Rapid City",
+   "spaces": 3
+  },
+  {
+   "from": "Spokane",
+   "to": "Boise",
+   "spaces": 3
+  },
+  {
+   "from": "Spokane",
+   "to": "Missoula",
+   "spaces": 2
+  },
+  {
+   "from": "Springfield",
+   "to": "Little Rock",
+   "spaces": 2
+  },
+  {
+   "from": "Springfield",
+   "to": "Memphis",
+   "spaces": 2
+  },
+  {
+   "from": "Springfield",
+   "to": "Tulsa",
+   "spaces": 2
+  },
+  {
+   "from": "St. Louis",
+   "to": "Chicago",
+   "spaces": 3
+  },
+  {
+   "from": "St. Louis",
+   "to": "Des Moines",
+   "spaces": 3
+  },
+  {
+   "from": "St. Louis",
+   "to": "Indianapolis",
+   "spaces": 2
+  },
+  {
+   "from": "St. Louis",
+   "to": "Louisville",
+   "spaces": 2
+  },
+  {
+   "from": "St. Louis",
+   "to": "Memphis",
+   "spaces": 2
+  },
+  {
+   "from": "St. Louis",
+   "to": "Nashville",
+   "spaces": 3
+  },
+  {
+   "from": "St. Louis",
+   "to": "Springfield",
+   "spaces": 2
+  },
+  {
+   "from": "Wichita",
+   "to": "Amarillo",
+   "spaces": 3
+  },
+  {
+   "from": "Wichita",
+   "to": "Oklahoma City",
+   "spaces": 2
+  },
+  {
+   "from": "Seattle",
+   "to": "Boise",
+   "spaces": 4
+  },
+  {
+   "from": "Denver",
+   "to": "Kansas City",
+   "spaces": 6
+  },
+  {
+   "from": "New Orleans",
+   "to": "Miami",
+   "spaces": 7
+  },
+  {
+   "from": "New York",
+   "to": "Pittsburgh",
+   "spaces": 3
+  }
+ ],
+ "boards": {
+  "2": [
+   "Heartland",
+   "Great Lakes",
+   "Texas/Oklahoma",
+   "Gulf"
+  ],
+  "3": [
+   "Heartland",
+   "Great Lakes",
+   "Texas/Oklahoma",
+   "Gulf",
+   "Ohio Valley",
+   "Southeast"
+  ],
+  "4": [
+   "Heartland",
+   "Great Lakes",
+   "Texas/Oklahoma",
+   "Gulf",
+   "Ohio Valley",
+   "Southeast",
+   "North Plains",
+   "Northeast"
+  ],
+  "5": [
+   "Heartland",
+   "Great Lakes",
+   "Texas/Oklahoma",
+   "Gulf",
+   "Ohio Valley",
+   "Southeast",
+   "North Plains",
+   "Northeast",
+   "Mountain",
+   "Southwest"
+  ],
+  "6": [
+   "Heartland",
+   "Great Lakes",
+   "Texas/Oklahoma",
+   "Gulf",
+   "Ohio Valley",
+   "Southeast",
+   "North Plains",
+   "Northeast",
+   "Mountain",
+   "Southwest",
+   "Northwest",
+   "California/Nevada"
+  ]
+ }
+}

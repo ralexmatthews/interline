@@ -1,0 +1,62 @@
+# Rail game (working title)
+
+A train-themed board game built as a video game. Inspired by Rail Baron / Boxcars, but it must feel distinctly its own, and clearly different from Rail Baron and Ticket to Ride. The rules were designed and balance-tested in an earlier Claude chat; this repo starts from that result.
+
+Read `docs/RULES.md` before touching game logic. It is the source of truth. If code and rules disagree, ask.
+
+## What the game should feel like
+
+- The fun is building a railroad network and finding clever routes: picking up tickets "on the way" and weighing a rival's quick track against your own slower track.
+- Competition should be strategic, not rushed or mean. Nobody can wreck your network.
+- Different strategies should be viable: compact vs. sprawling, one train vs. two.
+- Avoid Rail Baron's problems: 3-hour games, and a late game that plays itself.
+
+## What is in this folder
+
+- `docs/RULES.md`: full rules, open questions, ideas on hold
+- `docs/BALANCE.md`: what the bot simulations showed, and what is still off
+- `docs/map.png`, `docs/player-scaling.png`: reference pictures of the board
+- `data/rail-map.json`: the board. 12 regions, 72 cities, 162 tracks. Load it; never retype it.
+  - `regions[name] = { capital, cities: { [city]: { lat, lon, x, y } } }`. `x`/`y` are ready-to-draw map coordinates: x runs 0-1000, y runs down from 0 to about 600.
+  - `tracks[] = { from, to, spaces }`. Undirected. Each pair appears once.
+  - `boards["2".."6"]` = the regions in play for that player count
+- `sim/`: the C simulator used for balancing. A working reference for rules and bot logic, not code to ship.
+
+## Tech
+
+- Vite + React + TypeScript + three.js (React Three Fiber), confirmed by Alex
+- `~/projects/boxcars` is Alex's earlier train game on the same stack. Use it as a reference for structure and tooling; its rules are different
+- Suggested, not confirmed: iPhone build later with Capacitor
+- Online multiplayer only if the game is ever released
+
+Hard requirements, whatever the stack:
+
+- **The rules engine is a pure module.** No rendering, timers, or storage. State is plain JSON data. `applyAction(state, action)` returns a new state or a typed error, and `legalActions(state)` lists what is allowed.
+- **Randomness is seeded and lives in the state,** so any game can be replayed.
+- **Every tunable number lives in one config object** (see the table in RULES.md). They will change.
+- **Save after every action.** Games can last over an hour and must survive the app being closed.
+- **Bots use the same `legalActions` / `applyAction` as people.**
+
+## Working with Alex
+
+- Full-stack developer, strong in TypeScript and React. The project is 100% vibe-coded, so favor simple, well-documented tools over clever ones.
+- In TypeScript, use `type`, not `interface`.
+- Mostly a solo project for personal use, so bots matter. Local pass-and-play is useful. Public release is a maybe.
+
+## Build order
+
+1. Rules engine with tests, including full bot-vs-bot games run without a screen
+2. Flat 2D board (SVG is fine): pan/zoom, tap a city to see its tickets, tap a ticket to highlight the best route and its tolls
+3. Pass-and-play for 2 players on the 4-region board, start to finish
+4. Bots to play against
+5. Play it, tune the numbers, and only then do 3D and iOS
+
+The goal of the first prototype is to learn whether the game is fun. Do not spend time on art before step 5.
+
+## Tests worth having
+
+- The map loads with 72 cities, 162 tracks, and 387 total spaces, and all five boards are fully connected
+- Money audit after every action: cash = seed + tickets + grants + tolls received - tolls paid - track - upgrades. Never negative.
+- A track can never have two owners
+- All players get the same number of turns in every finished game
+- Full bot games end by round 21 at the latest
