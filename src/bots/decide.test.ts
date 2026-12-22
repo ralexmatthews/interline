@@ -19,7 +19,7 @@ import {
   withOffer,
 } from "../engine/testUtils.ts";
 import { extraBuild, givesAwayTheWin } from "./builds.ts";
-import { decide, newMemory, type BotMemory } from "./decide.ts";
+import { decide, newMemories, newMemory, type BotMemory } from "./decide.ts";
 import { pickHome, pickStarter } from "./opening.ts";
 import { STYLES, type BotStyle } from "./styles.ts";
 
@@ -650,5 +650,15 @@ describe("opening", () => {
     });
     state.phase = { kind: "starterTrack", pick: 4 };
     expect(pickStarter(state, 1)[0]).toBe(trackId("Milwaukee", "Grand Rapids"));
+  });
+});
+
+describe("newMemories", () => {
+  it("gives every seat its own repeatable memory", () => {
+    const memories = newMemories(7, 4);
+    expect(memories).toStrictEqual(newMemories(7, 4));
+    expect(new Set(memories.map((m) => m.rng)).size).toBe(4);
+    expect(memories.every((m) => m.targets.length === 0)).toBe(true);
+    expect(newMemories(8, 4)).not.toStrictEqual(memories);
   });
 });

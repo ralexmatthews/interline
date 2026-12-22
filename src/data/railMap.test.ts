@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { boardFor, distance, otherEnd, trackBetween } from "./railMap.ts";
+import data from "../../data/rail-map.json" with { type: "json" };
+import {
+  boardFor,
+  distance,
+  fingerprint,
+  mapFingerprint,
+  otherEnd,
+  trackBetween,
+} from "./railMap.ts";
 
 const full = boardFor(6);
 
@@ -96,5 +104,34 @@ describe("rail map", () => {
   it("rejects a bad player count", () => {
     expect(() => boardFor(1)).toThrow(RangeError);
     expect(() => boardFor(7)).toThrow(RangeError);
+  });
+});
+
+describe("the map fingerprint", () => {
+  const copy = () => structuredClone(data) as Parameters<typeof fingerprint>[0];
+
+  it("stays the same when a city only moves on screen", () => {
+    const moved = copy();
+    moved.regions["Gulf"]!.cities["Memphis"]!.x += 5;
+    expect(fingerprint(moved)).toBe(mapFingerprint());
+  });
+
+  it("changes with a track, a capital, a city name or a board", () => {
+    const longer = copy();
+    longer.tracks[3]!.spaces++;
+    const reordered = copy();
+    reordered.tracks.reverse();
+    const capital = copy();
+    capital.regions["Gulf"]!.capital = "Memphis";
+    const renamed = copy();
+    const { cities } = renamed.regions["Gulf"]!;
+    cities["Natchez"] = cities["Jackson"]!;
+    delete cities["Jackson"];
+    const boards = copy();
+    boards.boards["2"]!.pop();
+    const prints = [longer, reordered, capital, renamed, boards].map(
+      fingerprint,
+    );
+    expect(new Set([...prints, mapFingerprint()]).size).toBe(6);
   });
 });

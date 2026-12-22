@@ -2,6 +2,7 @@ import type { CityId } from "../data/railMap.ts";
 import {
   boardOf,
   checkSeed,
+  nextInt,
   ownerOf,
   trackCost,
   upgradePrice,
@@ -47,6 +48,19 @@ const PURCHASES: Purchase[] = [
 export function newMemory(seed: number): BotMemory {
   checkSeed(seed);
   return { rng: seed >>> 0, targets: [] };
+}
+
+/** Keeps the bots' random numbers apart from the game's. */
+const BOT_STREAM = 0x5bd1e995;
+
+/** One for each seat, from the game's seed. */
+export function newMemories(seed: number, seats: number): BotMemory[] {
+  let rng: RngState = (seed ^ BOT_STREAM) >>> 0;
+  return Array.from({ length: seats }, () => {
+    const [memorySeed, next] = nextInt(rng, 2 ** 32);
+    rng = next;
+    return newMemory(memorySeed);
+  });
 }
 
 function styleOf({ bot }: Player): BotStyle {

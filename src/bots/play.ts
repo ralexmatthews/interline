@@ -1,13 +1,11 @@
 import {
   applyAction,
   createGame,
-  nextInt,
   type Action,
   type GameState,
-  type RngState,
   type Rules,
 } from "../engine/index.ts";
-import { decide, newMemory } from "./decide.ts";
+import { decide, newMemories } from "./decide.ts";
 import type { BotStyle } from "./styles.ts";
 
 /** `turns` counts the turns each player ended. */
@@ -16,9 +14,6 @@ export type GameRecord = {
   actions: Action[];
   turns: number[];
 };
-
-/** Keeps the bots' random numbers apart from the game's. */
-const BOT_STREAM = 0x5bd1e995;
 
 export function playGame(options: {
   seed: number;
@@ -32,12 +27,7 @@ export function playGame(options: {
     players: styles.map((bot, i) => ({ name: `P${i}`, bot })),
     rules,
   });
-  let rng: RngState = (seed ^ BOT_STREAM) >>> 0;
-  const memories = styles.map(() => {
-    const [memorySeed, next] = nextInt(rng, 2 ** 32);
-    rng = next;
-    return newMemory(memorySeed);
-  });
+  const memories = newMemories(seed, styles.length);
 
   const actions: Action[] = [];
   const turns = styles.map(() => 0);

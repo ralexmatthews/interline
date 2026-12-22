@@ -32,6 +32,31 @@ type MapData = {
 };
 const map: MapData = data;
 
+/** Of everything a saved game depends on. Where cities are drawn is left out. */
+export function fingerprint({ regions, tracks, boards }: MapData): string {
+  const text = JSON.stringify([
+    Object.entries(regions).map(([region, { capital, cities }]) => [
+      region,
+      capital,
+      Object.keys(cities),
+    ]),
+    tracks.map(({ from, to, spaces }) => [from, to, spaces]),
+    boards,
+  ]);
+  // FNV-1a
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++)
+    hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+let ownFingerprint: string | undefined;
+
+/** For the map in this version of the game. */
+export function mapFingerprint(): string {
+  return (ownFingerprint ??= fingerprint(map));
+}
+
 type Distances = Map<CityId, Map<CityId, number>>;
 
 const boards = new Map<number, Board>();
