@@ -1,6 +1,6 @@
 # The board is the interface: design
 
-Approved by Alex in chat on 2026-12-22, with the notes under "Decided by Alex". Replaces the "What players see" part of `2026-12-22-first-board-design.md`. Clickable mockup: `2026-12-22-board-mockup.html`, opened through `pnpm dev` at `/docs/superpowers/specs/2026-12-22-board-mockup.html`. Its rules are faked, and it is thrown away once this is built.
+Approved by Alex in chat on 2026-12-22, with the notes under "Decided by Alex". Replaces the "What players see" part of `2026-12-22-first-board-design.md`. The clickable mockup it came from was removed once this was built.
 
 ## Why
 

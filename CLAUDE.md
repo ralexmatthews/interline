@@ -41,7 +41,9 @@ Hard requirements, whatever the stack:
 
 - `src/engine/`: rules, plus `planRoutes` (full routes) and `changesBetween` (what an action did)
 - `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
-- `src/board/`: the three.js board. `src/ui/`: menu, panels and log. Neither works out a rule.
+- The board is the interface: people play by pressing things on the map, not in side panels. `src/app/tokens.ts` decides what can be pressed; `src/app/view.ts` what a person sees.
+- `src/board/`: the three.js board. `layout.ts` keeps tokens apart and off the corner plates. `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
+- `data/us-outline.json`: the coast and state lines, in the same map units as `rail-map.json`
 - When the shape of a saved game changes, raise `GameState.version` or the save version, so old saves are refused. Map changes are noticed by themselves.
 
 ## Commands
