@@ -1,9 +1,86 @@
+import { useMemo } from "react";
+import {
+  BoxGeometry,
+  CylinderGeometry,
+  Euler,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  Vector3,
+} from "three";
 import type { Board, TrackId } from "../data/railMap.ts";
-import { ownerOf, type GameState } from "../engine/index.ts";
-import { GROUND, INK, playerColor, UNBUILT } from "../ui/colors.ts";
+import type { GameState } from "../engine/index.ts";
+import { ACCENT, PAPER, playerColor, POST, RAIL, TIES } from "../ui/colors.ts";
 import { dotsOf, endsOf } from "./geometry.ts";
-import { Spot, Stroke } from "./shapes.tsx";
-import { LAYER } from "./space.ts";
+import { Many, type Copy } from "./Many.tsx";
+import { Stroke } from "./shapes.tsx";
+import { LAYER, toWorld } from "./space.ts";
+
+const BOX = new BoxGeometry(1, 1, 1);
+const POST_SHAPE = new CylinderGeometry(0.2, 0.2, 0.08, 18);
+const PAINT = new MeshStandardMaterial({ roughness: 0.85 });
+/** Bed and rails stop at the city's disc. */
+const CITY_GAP = 0.45;
+
+const BARE = { every: 0.42, size: [0.1, 0.05, 0.38], height: 0.045 } as const;
+const BUILT = { every: 0.3, size: [0.11, 0.05, 0.6], height: 0.1 } as const;
+
+function layTracks(
+  board: Board,
+  owners: GameState["owners"],
+  open: ReadonlySet<TrackId>,
+) {
+  const flat: Copy[] = [];
+  const raised: Copy[] = [];
+  const posts: Copy[] = [];
+  for (const track of board.tracks.values()) {
+    const [from, to] = endsOf(board, track);
+    const a = new Vector3(...toWorld(from));
+    const b = new Vector3(...toWorld(to));
+    const reach = a.distanceTo(b) - CITY_GAP * 2;
+    const middle = a.clone().lerp(b, 0.5);
+    const turn = new Quaternion().setFromEuler(
+      new Euler(0, -Math.atan2(b.z - a.z, b.x - a.x), 0),
+    );
+    const piece = (
+      at: [number, number, number],
+      size: readonly [number, number, number],
+      color: string,
+    ): Copy => ({
+      matrix: new Matrix4().compose(
+        new Vector3(...at).applyQuaternion(turn).add(middle),
+        turn,
+        new Vector3(...size),
+      ),
+      color,
+    });
+    const owner = owners[track.id] ?? null;
+    const { every, size, height } = owner === null ? BARE : BUILT;
+    const bare = open.has(track.id) ? TIES.open : TIES.bare;
+    const ties = Math.floor(reach / every);
+    for (let i = 0; i < ties; i++) {
+      const along = (i + 0.5 - ties / 2) * every;
+      const color = owner === null ? bare : TIES.built;
+      const list = owner === null ? flat : raised;
+      list.push(piece([along, height, 0], size, color));
+    }
+    if (owner !== null) {
+      raised.push(
+        piece([0, 0.04, 0], [reach, 0.07, 0.86], playerColor(owner)),
+        piece([0, 0.16, -0.19], [reach, 0.07, 0.055], RAIL),
+        piece([0, 0.16, 0.19], [reach, 0.07, 0.055], RAIL),
+      );
+    }
+    for (const dot of dotsOf(board, track))
+      posts.push({
+        matrix: new Matrix4().setPosition(
+          ...toWorld(dot, owner === null ? 0.06 : 0.2),
+        ),
+        color: owner === null ? (open.has(track.id) ? bare : POST) : PAPER,
+      });
+  }
+  return { flat, raised, posts };
+}
 
 export function Tracks(props: {
   board: Board;
@@ -13,37 +90,27 @@ export function Tracks(props: {
   selected: TrackId | null;
 }) {
   const { board, game, open, selected } = props;
-  return [...board.tracks.values()].map((track) => {
-    const [from, to] = endsOf(board, track);
-    const owner = ownerOf(game, track.id);
-    const color =
-      owner !== null ? playerColor(owner) : open.has(track.id) ? INK : UNBUILT;
-    const width = owner !== null ? 5 : open.has(track.id) ? 2.6 : 1.6;
-    return (
-      <group key={track.id}>
-        {track.id === selected && (
-          <Stroke
-            from={from}
-            to={to}
-            width={13}
-            color="#ffffff"
-            height={LAYER.highlight + 0.002}
-          />
-        )}
+  // Every action makes a new `owners`, but few change it.
+  const owners = JSON.stringify(game.owners);
+  const { flat, raised, posts } = useMemo(
+    () => layTracks(board, JSON.parse(owners), open),
+    [board, owners, open],
+  );
+  const chosen = selected === null ? null : board.tracks.get(selected)!;
+  return (
+    <>
+      {chosen && (
         <Stroke
-          from={from}
-          to={to}
-          width={width}
-          color={color}
-          height={LAYER.track}
+          from={endsOf(board, chosen)[0]}
+          to={endsOf(board, chosen)[1]}
+          width={13}
+          color={ACCENT}
+          height={LAYER.highlight}
         />
-        {dotsOf(board, track).map((dot, i) => (
-          <group key={i}>
-            <Spot at={dot} size={3.4} color={color} height={LAYER.dot} />
-            <Spot at={dot} size={2} color={GROUND} height={LAYER.dot + 0.001} />
-          </group>
-        ))}
-      </group>
-    );
-  });
+      )}
+      <Many geometry={BOX} material={PAINT} copies={flat} />
+      <Many geometry={BOX} material={PAINT} copies={raised} castShadow />
+      <Many geometry={POST_SHAPE} material={PAINT} copies={posts} />
+    </>
+  );
 }

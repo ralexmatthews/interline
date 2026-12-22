@@ -12,14 +12,24 @@ import type { TrainPosition } from "../engine/index.ts";
 /** In map units, as in rail-map.json. */
 export type Point = { x: number; y: number };
 export type Rect = { x0: number; y0: number; x1: number; y1: number };
+/** `align` is how the text sits in the rectangle, so that it hugs its city. */
+export type LabelSpot = Rect & { align: "left" | "center" | "right" };
 export type Picked =
   { kind: "city"; city: CityId } | { kind: "track"; track: TrackId };
 
 /** Half the width of a city's dot. */
 export const CITY_SIZE = 5;
+/** The same for a capital, which is drawn bigger. */
+export const CAPITAL_SIZE = 7;
 export const LABEL_HEIGHT = 10;
 const LETTER_WIDTH = 5.6;
-const LABEL_GAP = 6;
+/** Between a city's dot and its name. */
+const LABEL_GAP = 2.5;
+/** A name this close to another city's dot starts to look like that city's. */
+const CLEAR_OF_OTHERS = 12;
+const MAX_PASSES = 20;
+/** For each part of a region's name that is over water. */
+const WET_COST = 60;
 export const REGION_NAME_HEIGHT = 12;
 const REGION_LETTER_WIDTH = 8.6;
 /** Wider at the sides, where city names stick out. */
@@ -106,6 +116,28 @@ export function trainSpot(board: Board, position: TrainPosition): Point {
   return between(from, to, 1 - position.left / track.spaces);
 }
 
+/** Trains sharing a place stand this far apart. */
+const TRAIN_WIDTH = 20;
+
+/** Where each player's trains are drawn, side by side when they meet. */
+export function trainSpots(
+  board: Board,
+  players: readonly { trains: readonly { position: TrainPosition }[] }[],
+): Point[][] {
+  const spots = players.map(({ trains }) =>
+    trains.map(({ position }) => trainSpot(board, position)),
+  );
+  const all = spots.flat();
+  const same = (a: Point) => (b: Point) => a.x === b.x && a.y === b.y;
+  return spots.map((row) =>
+    row.map((spot) => {
+      const here = all.filter(same(spot));
+      const place = here.indexOf(spot) - (here.length - 1) / 2;
+      return { x: spot.x + place * TRAIN_WIDTH, y: spot.y };
+    }),
+  );
+}
+
 /** A smooth outline around a region's cities, in drawing order. */
 export function regionPatch(cities: readonly Point[]): Point[] {
   const points = cities
@@ -136,32 +168,34 @@ const overlap = (a: Rect, b: Rect): number =>
   Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
   Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 
-/** Where the label could go around its city, best looking first. */
-function labelOptions({ id, x, y, isCapital }: City): Rect[] {
+const cityRadius = ({ isCapital }: City): number =>
+  isCapital ? CAPITAL_SIZE : CITY_SIZE;
+
+/** From the edge of a city's dot to a rectangle. */
+const gapToCity = (city: City, { x0, x1, y0, y1 }: Rect): number =>
+  Math.hypot(
+    Math.max(x0 - city.x, 0, city.x - x1),
+    Math.max(y0 - city.y, 0, city.y - y1),
+  ) - cityRadius(city);
+
+/** Where a name could go, always right next to its city, best looking first. */
+function labelOptions(city: City): LabelSpot[] {
+  const { id, x, y, isCapital } = city;
   const w = id.length * LETTER_WIDTH * (isCapital ? 1.12 : 1);
   const h = LABEL_HEIGHT;
-  const near = CITY_SIZE + LABEL_GAP + (isCapital ? 2 : 0);
-  const spots: Rect[] = [];
-  for (const push of [0, 5, 10, 18])
-    for (const [dx, dy] of [
-      [1, 0],
-      [-1, 0],
-      [0, 1],
-      [0, -1],
-      [1, 0.8],
-      [1, -0.8],
-      [-1, 0.8],
-      [-1, -0.8],
-    ] as const) {
-      const cx = x + dx * (near + push + w / 2);
-      const cy = y + dy * (near + push + h / 2);
-      spots.push({
-        x0: cx - w / 2,
-        x1: cx + w / 2,
-        y0: cy - h / 2,
-        y1: cy + h / 2,
-      });
-    }
+  const spots: LabelSpot[] = [];
+  const add = (x0: number, y0: number, align: LabelSpot["align"]) =>
+    spots.push({ x0, y0, x1: x0 + w, y1: y0 + h, align });
+  const away = cityRadius(city) + LABEL_GAP;
+  for (const slide of [0, -3, 3, -6, 6]) {
+    add(x + away, y + slide - h / 2, "left");
+    add(x - away - w, y + slide - h / 2, "right");
+  }
+  for (const y0 of [y - away - h, y + away]) {
+    add(x - CITY_SIZE, y0, "left");
+    add(x + CITY_SIZE - w, y0, "right");
+    add(x - w / 2, y0, "center");
+  }
   return spots;
 }
 
@@ -173,44 +207,83 @@ const cityBlocks = (board: Board): Rect[] =>
     y1: y + CITY_SIZE + 1,
   }));
 
-/** Points along every track, to steer names away from the lines. */
-const linePoints = (board: Board): Point[] =>
-  [...board.tracks.values()].flatMap((track) => {
-    const [a, b] = endsOf(board, track);
-    const count = Math.ceil(gap(a, b) / 4);
-    return Array.from({ length: count + 1 }, (_, i) =>
-      between(a, b, i / count),
-    );
-  });
+type Line = [Point, Point];
+const linesOf = (board: Board): Line[] =>
+  [...board.tracks.values()].map((track) => endsOf(board, track));
 
-/** How bad a spot is for a name. */
-function clutter(spot: Rect, taken: Rect[], line: Point[]): number {
-  const hits = taken.reduce((sum, other) => sum + overlap(spot, other), 0);
-  const crossed = line.filter(
-    ({ x, y }) => x > spot.x0 && x < spot.x1 && y > spot.y0 && y < spot.y1,
-  ).length;
-  return (hits > 0 ? 1000 + hits : 0) + crossed * 3;
+/** How much of a line runs through a rectangle. */
+function crossing({ x0, x1, y0, y1 }: Rect, [a, b]: Line): number {
+  let start = 0;
+  let end = 1;
+  for (const [from, to, low, high] of [
+    [a.x, b.x, x0, x1],
+    [a.y, b.y, y0, y1],
+  ] as const) {
+    if (Math.max(from, to) <= low || Math.min(from, to) >= high) return 0;
+    if (from === to) continue;
+    const [t, u] = [(low - from) / (to - from), (high - from) / (to - from)];
+    start = Math.max(start, Math.min(t, u));
+    end = Math.min(end, Math.max(t, u));
+  }
+  return Math.max(0, end - start) * gap(a, b);
 }
 
-/** One rectangle for each city's name, clear of cities and other names. */
-export function labelSpots(board: Board): Map<CityId, Rect> {
+const collisions = (spot: Rect, taken: Rect[]): number => {
+  const hits = taken.reduce((sum, other) => sum + overlap(spot, other), 0);
+  return hits > 0 ? 1000 + hits : 0;
+};
+
+/** How bad a spot is for a name. */
+const clutter = (spot: Rect, taken: Rect[], lines: Line[]): number =>
+  collisions(spot, taken) +
+  lines.reduce((sum, line) => sum + crossing(spot, line), 0) * 0.75;
+
+/** How easily a name could be read as belonging to another city. */
+const confusion = (city: City, spot: Rect, cities: City[]): number =>
+  cities
+    .filter((other) => other !== city)
+    .reduce(
+      (sum, other) =>
+        sum + Math.max(0, CLEAR_OF_OTHERS - gapToCity(other, spot)) * 3,
+      0,
+    );
+
+/** One spot for each city's name: beside it, clear of cities and other names. */
+export function labelSpots(board: Board): Map<CityId, LabelSpot> {
   const cities = [...board.cities.values()];
   const blocks = cityBlocks(board);
-  const line = linePoints(board);
-  const placed = new Map<CityId, Rect>();
-  const byImportance = cities.toSorted(
-    (a, b) => Number(b.isCapital) - Number(a.isCapital),
+  const lines = linesOf(board);
+  const options = new Map(
+    cities.map((city) => [
+      city.id,
+      labelOptions(city).map((spot, order) => ({
+        spot,
+        cost:
+          clutter(spot, blocks, lines) +
+          confusion(city, spot, cities) +
+          order * 0.4,
+      })),
+    ]),
   );
-  for (const city of byImportance) {
-    let best: Rect | null = null;
+  const placed = new Map<CityId, LabelSpot>();
+  const place = (id: CityId): boolean => {
+    const before = placed.get(id);
+    placed.delete(id);
+    const others = [...placed.values()];
+    let best = before;
     let least = Infinity;
-    labelOptions(city).forEach((spot, order) => {
-      const taken = [...blocks, ...placed.values()];
-      const cost = clutter(spot, taken, line) + order * 0.4;
-      if (cost < least) [best, least] = [spot, cost];
-    });
-    placed.set(city.id, best!);
-  }
+    for (const { spot, cost } of options.get(id)!) {
+      const total = cost + collisions(spot, others);
+      if (total < least) [best, least] = [spot, total];
+    }
+    placed.set(id, best!);
+    return best !== before;
+  };
+  const order = cities
+    .toSorted((a, b) => Number(b.isCapital) - Number(a.isCapital))
+    .map(({ id }) => id);
+  for (let pass = 0; pass < MAX_PASSES; pass++)
+    if (!order.map(place).includes(true)) break;
   return placed;
 }
 
@@ -218,8 +291,9 @@ export function labelSpots(board: Board): Map<CityId, Rect> {
 export function regionNameSpots(
   board: Board,
   labels: ReadonlyMap<CityId, Rect>,
+  onLand: (point: Point) => boolean = () => true,
 ): Map<RegionId, Rect> {
-  const line = linePoints(board);
+  const lines = linesOf(board);
   const taken = [...cityBlocks(board), ...labels.values()];
   const names = new Map<RegionId, Rect>();
   for (const region of board.regions) {
@@ -244,7 +318,13 @@ export function regionNameSpots(
           y0: y - h / 2,
           y1: y + h / 2,
         };
-        const cost = clutter(spot, taken, line) + gap({ x, y }, middle) * 0.15;
+        const wet = [-w / 2, -w / 4, 0, w / 4, w / 2].filter(
+          (dx) => !onLand({ x: x + dx, y }),
+        ).length;
+        const cost =
+          clutter(spot, taken, lines) +
+          gap({ x, y }, middle) * 0.15 +
+          wet * WET_COST;
         if (cost < least) [best, least] = [spot, cost];
       }
     names.set(region, best!);

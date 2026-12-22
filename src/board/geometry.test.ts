@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { boardFor, trackBetween } from "../data/railMap.ts";
+import { boardFor, trackBetween, type City } from "../data/railMap.ts";
 import {
   boundsOf,
+  CAPITAL_SIZE,
   CITY_SIZE,
   dotsOf,
   labelSpots,
   pickAt,
+  type Rect,
   regionNameSpots,
   regionPatch,
   trainSpot,
+  trainSpots,
+  type Point,
 } from "./geometry.ts";
 
 const BOARDS = [2, 3, 4, 5, 6].map((n) => [n, boardFor(n)] as const);
@@ -17,6 +21,11 @@ const dallas = board.cities.get("Dallas")!;
 const houston = board.cities.get("Houston")!;
 const dallasHouston = trackBetween(board, "Dallas", "Houston")!;
 const RADIUS = 14;
+
+/** From the edge of a city's dot to a name. */
+const gapTo = ({ x, y, isCapital }: City, { x0, x1, y0, y1 }: Rect): number =>
+  Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1)) -
+  (isCapital ? CAPITAL_SIZE : CITY_SIZE);
 
 describe("tapping", () => {
   it.each(BOARDS)("finds every city, %i players", (_n, b) => {
@@ -85,6 +94,48 @@ describe("drawing", () => {
       ),
     ]);
     expect(overlaps).toStrictEqual([]);
+  });
+
+  it.each(BOARDS)("puts every name right next to its city, %i", (_n, b) => {
+    const far = [...labelSpots(b)]
+      .map(([id, spot]) => [id, gapTo(b.cities.get(id)!, spot)] as const)
+      .filter(([, away]) => away < 0 || away > 4);
+    expect(far).toStrictEqual([]);
+  });
+
+  it.each(BOARDS)("keeps names twice as far from other cities, %i", (_n, b) => {
+    const unclear = [...labelSpots(b)].flatMap(([id, spot]) => {
+      const own = gapTo(b.cities.get(id)!, spot);
+      return [...b.cities.values()]
+        .filter((other) => other.id !== id && gapTo(other, spot) <= own * 2)
+        .map((other) => `${id} near ${other.id}`);
+    });
+    expect(unclear).toStrictEqual([]);
+  });
+
+  it.each(BOARDS)("aligns names towards their city, %i", (_n, b) => {
+    for (const [id, spot] of labelSpots(b)) {
+      const city = b.cities.get(id)!;
+      const spare = (spot.x1 - spot.x0) * 0.3;
+      const shift = { left: 0, center: spare / 2, right: spare }[spot.align];
+      const x0 = spot.x0 + shift;
+      const narrower = { ...spot, x0, x1: spot.x1 - spare + shift };
+      expect(gapTo(city, narrower)).toBeCloseTo(gapTo(city, spot));
+    }
+  });
+
+  it("stands trains side by side when they meet", () => {
+    const at = (city: string) => ({
+      trains: [{ position: { at: "city", city } as const }],
+    });
+    const [[a], [b], [c]] = trainSpots(board, [
+      at("Dallas"),
+      at("Dallas"),
+      at("Houston"),
+    ]) as [Point[], Point[], Point[]];
+    expect(b!.x - a!.x).toBeGreaterThan(10);
+    expect((a!.x + b!.x) / 2).toBeCloseTo(dallas.x);
+    expect(c).toEqual({ x: houston.x, y: houston.y });
   });
 
   it.each(BOARDS)("wraps each region's cities in its patch, %i", (_n, b) => {

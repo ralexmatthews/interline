@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+import { tripFor, type Selection } from "../app/trip.ts";
+import type { GameState } from "../engine/index.ts";
+import {
+  inTurn,
+  must,
+  newGame,
+  trackId,
+  withOffer,
+} from "../engine/testUtils.ts";
+import { messageFor } from "./message.ts";
+
+function message(game: GameState, selection: Selection | null = null) {
+  const trip = tripFor(game, 0, selection);
+  return messageFor(game, { selection, trip, routeChoice: "fastest", log: [] });
+}
+
+describe("the message bar", () => {
+  it("walks a player through setup", () => {
+    let game = newGame(2);
+    expect(message(game)).toBe("P0: tap a city to make it your home.");
+    expect(message(game, { kind: "city", city: "Dallas" })).toBe(
+      "Dallas is the capital of Texas/Oklahoma.",
+    );
+    expect(message(game, { kind: "city", city: "Houston" })).toBe(
+      "Houston is in Texas/Oklahoma.",
+    );
+    game = must(game, { type: "chooseHome", player: "p0", city: "Dallas" });
+    game = must(game, { type: "chooseHome", player: "p1", city: "Chicago" });
+    expect(message(game)).toBe("P0: place 3 more free tracks. Tap the ties.");
+  });
+
+  it("greets each person, with a hint in the first round", () => {
+    expect(message(inTurn(["Dallas", "Chicago"]))).toBe(
+      "P0's turn. Tap an arrow to ride, or bare ties to build.",
+    );
+    expect(message(inTurn(["Dallas", "Chicago"], { round: 2 }))).toBe(
+      "P0's turn.",
+    );
+  });
+
+  it("is quiet once the turn is under way", () => {
+    const game = inTurn(["Dallas", "Chicago"], { round: 2 });
+    game.players[0]!.trains[0]!.movesLeft = 3;
+    expect(message(game)).toBeNull();
+  });
+
+  it("explains a track that could be built", () => {
+    const game = inTurn(["Dallas", "Chicago"]);
+    const track = trackId("Dallas", "Houston");
+    expect(message(game, { kind: "track", track })).toBe(
+      "Dallas–Houston: 2 spaces for $400, then a $600 land grant.",
+    );
+  });
+
+  it("sums up a trip, with what is in the way", () => {
+    const game = inTurn(["Dallas", "Chicago"], {
+      cash: [500],
+      own: [[], [["Dallas", "Houston"]]],
+    });
+    expect(message(game, { kind: "city", city: "New Orleans" })).toBe(
+      "To New Orleans: 5 spaces, 1 turn, $100 tolls, $600 of track. You are $200 short.",
+    );
+  });
+
+  it("says to claim a ticket where it starts", () => {
+    const { state, ticket } = withOffer(
+      inTurn(["Dallas", "Chicago"]),
+      "Dallas",
+      "Houston",
+    );
+    expect(message(state, { kind: "ticket", ticket: ticket.id })).toBe(
+      "Dallas to Houston pays $200. Tap the ticket to claim it.",
+    );
+  });
+
+  it("tells what a bot just did", () => {
+    const game = inTurn(["Dallas", "Chicago"]);
+    game.players[0]!.bot = "balanced";
+    expect(message(game)).toBe("P0 is playing.");
+    const change = { kind: "home", player: "p0", city: "Dallas" } as const;
+    const log = [{ id: 0, round: 0, change }];
+    expect(
+      messageFor(game, {
+        selection: null,
+        trip: null,
+        routeChoice: "fastest",
+        log,
+      }),
+    ).toBe("P0 starts in Dallas.");
+  });
+});

@@ -1,5 +1,6 @@
 import type { CityId, TrackId } from "../data/railMap.ts";
 import {
+  boardOf,
   checkAction,
   findOffer,
   ownerOf,
@@ -12,11 +13,10 @@ import {
 } from "../engine/index.ts";
 
 export type Selection =
+  /** During a turn, somewhere to ride to. */
   | { kind: "city"; city: CityId }
   | { kind: "track"; track: TrackId }
-  | { kind: "ticket"; ticket: TicketId }
-  /** A route to a city, with no ticket. */
-  | { kind: "trip"; city: CityId };
+  | { kind: "ticket"; ticket: TicketId };
 
 /** `train` is null for a ticket on offer. */
 export type FoundTicket = {
@@ -53,7 +53,7 @@ export function tripFor(
   let train = selectedTrain;
   let pickup: Ticket | null = null;
   let stops: CityId[];
-  if (selection?.kind === "trip") {
+  if (selection?.kind === "city") {
     stops = [selection.city];
   } else if (selection?.kind === "ticket") {
     const found = findTicket(state, selection.ticket);
@@ -69,6 +69,20 @@ export function tripFor(
   } else return null;
   const choices = planRoutes(state, train, stops);
   return choices && { train, stops, pickup, choices };
+}
+
+/** The end of a built track that means riding along it. */
+export function farEnd(
+  state: GameState,
+  train: number,
+  track: TrackId,
+): CityId {
+  const { from, to } = boardOf(state).tracks.get(track)!;
+  const position = state.players[state.current]!.trains[train]?.position;
+  if (position?.at === "track" && position.track === track) return position.to;
+  const away = (city: CityId) =>
+    planRoutes(state, train, [city])?.fastest.spaces ?? 0;
+  return away(from) > away(to) ? from : to;
 }
 
 /** The next move along a route, or why the train has to stop. */

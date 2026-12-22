@@ -22,7 +22,8 @@ function open(storage = memoryStorage()) {
 function resuming(state: GameState) {
   const storage = memoryStorage();
   const bots = newMemories(1, state.players.length);
-  writeGame(storage, { state, bots, log: [] });
+  const flags = state.players.map(() => null);
+  writeGame(storage, { state, bots, log: [], flags });
   return { store: open(storage), storage };
 }
 
@@ -177,6 +178,111 @@ describe("selecting", () => {
   });
 });
 
+describe("tapping track", () => {
+  it("selects the far end of built track, as a place to ride to", () => {
+    const { store } = resuming(
+      inTurn(["Dallas", "Chicago"], {
+        own: [
+          [
+            ["Dallas", "Houston"],
+            ["Houston", "New Orleans"],
+          ],
+        ],
+      }),
+    );
+    const tapped = trackId("Houston", "New Orleans");
+    store.getState().select({ kind: "track", track: tapped });
+    expect(store.getState().selection).toStrictEqual({
+      kind: "city",
+      city: "New Orleans",
+    });
+    store.getState().select({ kind: "track", track: DALLAS_HOUSTON });
+    expect(store.getState().selection).toStrictEqual({
+      kind: "city",
+      city: "Houston",
+    });
+  });
+
+  it("keeps unbuilt track selected until it is built", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    const selection = { kind: "track", track: DALLAS_HOUSTON } as const;
+    store.getState().select(selection);
+    expect(store.getState().selection).toStrictEqual(selection);
+    store
+      .getState()
+      .act({ type: "build", player: "p0", track: DALLAS_HOUSTON });
+    expect(store.getState().selection).toBeNull();
+  });
+});
+
+describe("flags", () => {
+  const start = () =>
+    withOffer(inTurn(["Dallas", "Chicago"]), "Dallas", "Houston");
+
+  it("survive a reload, and belong to one seat", () => {
+    const { state, ticket } = start();
+    const { store, storage } = resuming(state);
+    store.getState().flag(ticket.id);
+    expect(open(storage).getState().flags).toStrictEqual([ticket.id, null]);
+    store.getState().act({ type: "endTurn", player: "p0" });
+    store.getState().flag(ticket.id);
+    store.getState().flag(null);
+    expect(store.getState().flags).toStrictEqual([ticket.id, null]);
+  });
+
+  it("come down when anyone claims the ticket", () => {
+    const { state, ticket } = start();
+    const { store, storage } = resuming(state);
+    store.getState().flag(ticket.id);
+    store
+      .getState()
+      .act({ type: "claim", player: "p0", train: 0, ticket: ticket.id });
+    expect(store.getState().flags).toStrictEqual([null, null]);
+    expect(open(storage).getState().flags).toStrictEqual([null, null]);
+  });
+});
+
+describe("sheets", () => {
+  it("close when the next person's turn begins", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    store.getState().openSheet("tickets");
+    store.getState().act({ type: "endTurn", player: "p0" });
+    expect(store.getState().sheet).toBeNull();
+  });
+
+  it("stay open while a bot plays, except the workshop", () => {
+    const state = inTurn(["Dallas", "Chicago"]);
+    state.players[1]!.bot = "balanced";
+    const { store } = resuming(state);
+    store.getState().openSheet("info");
+    store.getState().act({ type: "endTurn", player: "p0" });
+    expect(store.getState().sheet).toBe("info");
+    const other = resuming(state).store;
+    other.getState().openSheet("workshop");
+    other.getState().act({ type: "endTurn", player: "p0" });
+    expect(other.getState().sheet).toBeNull();
+  });
+
+  it("close the workshop after buying, which happens once a turn", () => {
+    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
+    store.getState().openSheet("workshop");
+    store
+      .getState()
+      .act({ type: "upgrade", player: "p0", train: 0, upgrade: "crew" });
+    expect(store.getState().sheet).toBeNull();
+  });
+
+  it("show the final score at the end, and after a reload", () => {
+    const state = inTurn(["Dallas", "Chicago"], { round: 20 });
+    state.current = 1;
+    const { store, storage } = resuming(state);
+    store.getState().act({ type: "endTurn", player: "p1" });
+    expect(store.getState().game!.phase.kind).toBe("gameOver");
+    expect(store.getState().sheet).toBe("score");
+    expect(open(storage).getState().sheet).toBe("score");
+  });
+});
+
 describe("Go", () => {
   const trainOf = (store: ReturnType<typeof open>) =>
     store.getState().game!.players[0]!.trains[0]!;
@@ -203,7 +309,7 @@ describe("Go", () => {
         ],
       }),
     );
-    store.getState().select({ kind: "trip", city: "Mobile" });
+    store.getState().select({ kind: "city", city: "Mobile" });
     go(store);
     expect(trainOf(store)).toMatchObject({
       position: { at: "city", city: "New Orleans" },
@@ -215,7 +321,7 @@ describe("Go", () => {
     const { store } = resuming(
       inTurn(["Dallas", "Chicago"], { own: [[["Dallas", "Houston"]]] }),
     );
-    store.getState().select({ kind: "trip", city: "New Orleans" });
+    store.getState().select({ kind: "city", city: "New Orleans" });
     store.getState().chooseRoute("cheapest");
     go(store);
     expect(trainOf(store).position).toStrictEqual({
@@ -268,7 +374,7 @@ describe("Go", () => {
         ],
       }),
     );
-    store.getState().select({ kind: "trip", city: "New Orleans" });
+    store.getState().select({ kind: "city", city: "New Orleans" });
     go(store);
     expect(trainOf(store).position).toStrictEqual({
       at: "city",
@@ -301,6 +407,17 @@ describe("bots", () => {
     const { store } = resuming(state);
     expect(store.getState().act({ type: "endTurn", player: "p0" })).toBe(false);
     expect(store.getState().game!.current).toBe(0);
+  });
+
+  it("are not driven by a person's ride", () => {
+    const state = inTurn(["Dallas", "Chicago"], {
+      own: [[["Dallas", "Houston"]]],
+    });
+    state.players[0]!.bot = "balanced";
+    const { store } = resuming(state);
+    store.getState().select({ kind: "city", city: "Houston" });
+    store.getState().startGo();
+    expect(store.getState().going).toBe(false);
   });
 
   it("play on to the next person when skipped", () => {

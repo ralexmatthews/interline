@@ -1,20 +1,17 @@
 import type { Point } from "./geometry.ts";
 
 /** World units per map unit. The board lies flat, with y up. */
-export const SCALE = 0.01;
+export const SCALE = 0.1;
 const CENTER = { x: 500, y: 300 };
 
-/** Heights that keep flat shapes in order. */
+/** Heights that keep flat shapes in order. The board's surface is 0. */
 export const LAYER = {
-  patch: 0.002,
-  regionName: 0.004,
-  highlight: 0.006,
-  track: 0.01,
-  dot: 0.014,
-  ring: 0.016,
-  city: 0.02,
-  label: 0.024,
-  train: 0.03,
+  patch: 0.012,
+  border: 0.03,
+  regionName: 0.035,
+  highlight: 0.05,
+  ring: 0.06,
+  label: 0.24,
 } as const;
 
 export function toWorld({ x, y }: Point, height = 0): [number, number, number] {

@@ -9,7 +9,7 @@ export function Log({ game }: { game: GameState }) {
   if (log.length === 0) return null;
   return (
     <section className="log">
-      <h4>Log</h4>
+      <h3>What happened, newest first</h3>
       <ul>
         {newestFirst(log)
           .slice(0, SHOWN)

@@ -4,10 +4,7 @@ import {
   CircleGeometry,
   PlaneGeometry,
   RingGeometry,
-  Shape,
-  ShapeGeometry,
   SRGBColorSpace,
-  Vector2,
 } from "three";
 import type { Point } from "./geometry.ts";
 import { SCALE, toWorld } from "./space.ts";
@@ -16,20 +13,10 @@ const flat = <T extends { rotateX: (angle: number) => T }>(geometry: T): T =>
   geometry.rotateX(-Math.PI / 2);
 
 const PLANE = flat(new PlaneGeometry(1, 1));
-const DISC = flat(new CircleGeometry(1, 28));
-const RING = flat(new RingGeometry(0.78, 1, 36));
-const STAR = flat(
-  new ShapeGeometry(
-    new Shape(
-      Array.from({ length: 10 }, (_, i) => {
-        const angle = Math.PI / 2 + (i * Math.PI) / 5;
-        const reach = i % 2 === 0 ? 1 : 0.5;
-        return [Math.cos(angle) * reach, Math.sin(angle) * reach] as const;
-      }).map(([x, y]) => new Vector2(x, y)),
-    ),
-  ),
-);
-const SPOTS = { disc: DISC, ring: RING, star: STAR };
+const SPOTS = {
+  disc: flat(new CircleGeometry(1, 36)),
+  ring: flat(new RingGeometry(0.8, 1, 48)),
+};
 
 export function Spot(props: {
   at: Point;
@@ -72,84 +59,77 @@ export function Stroke(props: {
   );
 }
 
-const DASH = 7;
-
-export function Dashes(props: {
-  from: Point;
-  to: Point;
-  width: number;
-  color: string;
-  height: number;
-}) {
-  const { from, to } = props;
-  const length = Math.hypot(to.x - from.x, to.y - from.y);
-  const count = Math.max(1, Math.round(length / (DASH * 2)));
-  const at = (t: number) => ({
-    x: from.x + (to.x - from.x) * t,
-    y: from.y + (to.y - from.y) * t,
-  });
-  return Array.from({ length: count }, (_, i) => (
-    <Stroke
-      key={i}
-      {...props}
-      from={at((i + 0.2) / count)}
-      to={at((i + 0.8) / count)}
-    />
-  ));
-}
-
 const TEXT_PX = 64;
 const FONT = `"Avenir Next", "Segoe UI", system-ui, sans-serif`;
+const PAD = { bare: 12, plate: 18 };
 
-function drawText(text: string, color: string, weight: number, halo: string) {
+type Look = { color: string; weight: number; halo?: string; plate?: string };
+
+function drawText(text: string, { color, weight, halo, plate }: Look) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d")!;
   const font = `${weight} ${TEXT_PX}px ${FONT}`;
+  const pad = plate ? PAD.plate : PAD.bare;
   context.font = font;
-  canvas.width = Math.ceil(context.measureText(text).width) + 24;
+  canvas.width = Math.ceil(context.measureText(text).width) + pad * 2;
   canvas.height = Math.ceil(TEXT_PX * 1.4);
+  const { width, height } = canvas;
   context.font = font;
   context.textBaseline = "middle";
   context.lineJoin = "round";
+  if (plate) {
+    context.fillStyle = plate;
+    context.beginPath();
+    context.roundRect(0, 4, width, height - 8, 14);
+    context.fill();
+  }
   if (halo) {
     context.strokeStyle = halo;
-    context.lineWidth = 12;
-    context.strokeText(text, 12, canvas.height / 2);
+    context.lineWidth = 14;
+    context.strokeText(text, pad, height / 2 + 3);
   }
   context.fillStyle = color;
-  context.fillText(text, 12, canvas.height / 2);
+  context.fillText(text, pad, height / 2 + 3);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
-  return { texture, ratio: canvas.width / canvas.height };
+  // A plate's own edge lines up with the spot; bare text ignores its padding.
+  return { texture, width, height, inset: plate ? 0 : pad };
 }
 
-/** `size` is the height of the line of text, in map units. */
-export function Words(props: {
-  text: string;
-  at: Point;
-  size: number;
-  color: string;
-  height: number;
-  weight?: number;
-  halo?: string;
-}) {
-  const { text, at, size, color, height, weight = 600, halo = "" } = props;
-  const { texture, ratio } = useMemo(
-    () => drawText(text, color, weight, halo),
-    [text, color, weight, halo],
+/** `size` is the height of the letters' line, in map units. */
+export function Words(
+  props: Look & {
+    text: string;
+    at: Point;
+    size: number;
+    height: number;
+    /** The side of the text that `at` marks. */
+    align?: "left" | "center" | "right";
+  },
+) {
+  const { text, at, size, height, align = "center" } = props;
+  const { color, weight, halo, plate } = props;
+  const drawn = useMemo(
+    () => drawText(text, { color, weight, halo, plate }),
+    [text, color, weight, halo, plate],
   );
-  useEffect(() => () => texture.dispose(), [texture]);
-  const tall = size * 1.4 * SCALE;
+  useEffect(() => () => drawn.texture.dispose(), [drawn]);
+  const unit = size / TEXT_PX;
+  const reach = (drawn.width / 2 - drawn.inset) * unit;
+  const shift = align === "center" ? 0 : align === "left" ? reach : -reach;
   return (
     <mesh
       geometry={PLANE}
-      position={toWorld(at, height)}
-      scale={[tall * ratio, 1, tall]}
+      position={toWorld({ x: at.x + shift, y: at.y }, height)}
+      scale={[drawn.width * unit * SCALE, 1, drawn.height * unit * SCALE]}
+      // Names stay readable when a train stands beside them.
+      renderOrder={halo || plate ? 3 : 1}
     >
       <meshBasicMaterial
-        map={texture}
+        map={drawn.texture}
         transparent
+        depthTest={!(halo || plate)}
         depthWrite={false}
         toneMapped={false}
       />

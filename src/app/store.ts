@@ -4,28 +4,47 @@ import {
   applyAction,
   changesBetween,
   createGame,
+  findOffer,
+  ownerOf,
   type Action,
   type GameState,
   type PlayerSetup,
   type RouteChoices,
+  type TicketId,
 } from "../engine/index.ts";
 import { loadGame, writeGame, type LogEntry } from "./save.ts";
-import { findTicket, nextMove, tripFor, type Selection } from "./trip.ts";
+import {
+  farEnd,
+  findTicket,
+  nextMove,
+  tripFor,
+  type Selection,
+} from "./trip.ts";
+import { floatsBetween, viewerOf, type Float } from "./view.ts";
 
 /** Older entries are dropped, so saves stay small. */
 const LOG_LIMIT = 500;
+const FLOAT_LIMIT = 6;
+
+/** Opens over the board. */
+export type Sheet = "tickets" | "info" | "workshop" | "score";
 
 export type GameStore = {
   screen: "menu" | "game";
   game: GameState | null;
   bots: BotMemory[];
   log: LogEntry[];
+  /** The ticket each seat has marked on the board. */
+  flags: (TicketId | null)[];
+  /** The latest money to show rising from the board. */
+  floats: (Float & { id: number })[];
   selection: Selection | null;
   /** The current player's selected train. */
   train: number;
   routeChoice: keyof RouteChoices;
   /** The train is following its route. */
   going: boolean;
+  sheet: Sheet | null;
   /** Why the last tap did nothing. */
   notice: string | null;
   saveFailed: boolean;
@@ -38,7 +57,10 @@ export type GameStore = {
   /** For people. False when refused. */
   act: (action: Action) => boolean;
   select: (selection: Selection | null) => void;
+  openSheet: (sheet: Sheet | null) => void;
   selectTrain: (train: number) => void;
+  /** Marks a ticket on offer for the person looking. */
+  flag: (ticket: TicketId | null) => void;
   chooseRoute: (choice: keyof RouteChoices) => void;
   startGo: () => void;
   goStep: () => void;
@@ -57,17 +79,26 @@ const NOTHING_SELECTED = {
   train: 0,
   routeChoice: "fastest",
   going: false,
+  sheet: null,
 } as const;
 
-type View = Pick<GameStore, "selection" | "train" | "routeChoice" | "going">;
+type View = Pick<
+  GameStore,
+  "selection" | "train" | "routeChoice" | "going" | "sheet"
+>;
 
 /** What stays selected after an action. */
 function viewAfter(
-  { selection, train, routeChoice, going }: View,
+  { selection, train, routeChoice, going, sheet: opened }: View,
   before: GameState,
   after: GameState,
 ): View {
-  const view = { selection, train, routeChoice, going };
+  if (after.phase.kind === "gameOver")
+    return { ...NOTHING_SELECTED, sheet: "score" };
+  const working =
+    !isBotTurn(after) && after.phase.kind === "turn" && !after.phase.upgraded;
+  const sheet = opened === "workshop" && !working ? null : opened;
+  const view = { selection, train, routeChoice, going, sheet };
   const settingUp = before.phase.kind !== "turn";
   const newSeat = before.current !== after.current;
   if (settingUp || (newSeat && !isBotTurn(after))) return NOTHING_SELECTED;
@@ -79,7 +110,9 @@ function viewAfter(
       return { ...view, selection: null, going: false };
     return { ...view, train: found.train! };
   }
-  if (selection?.kind === "trip") {
+  if (selection?.kind === "track" && ownerOf(after, selection.track) !== null)
+    return { ...view, selection: null };
+  if (selection?.kind === "city") {
     const position = after.players[after.current]!.trains[train]?.position;
     if (position?.at === "city" && position.city === selection.city)
       return { ...view, selection: null, going: false };
@@ -106,7 +139,12 @@ export function createGameStore(options: {
         set({ notice: error.message, going: false });
         return false;
       }
-      const { log } = get();
+      const { log, flags, floats } = get();
+      let floatId = (floats.at(-1)?.id ?? -1) + 1;
+      const money = floatsBetween(game, state).map((float) => ({
+        ...float,
+        id: floatId++,
+      }));
       let id = (log.at(-1)?.id ?? -1) + 1;
       const news = changesBetween(game, state).map((change) => ({
         id: id++,
@@ -117,10 +155,14 @@ export function createGameStore(options: {
         game: state,
         bots,
         log: [...log, ...news].slice(-LOG_LIMIT),
+        flags: flags.map((flag) =>
+          flag !== null && findOffer(state, flag) ? flag : null,
+        ),
       };
       set({
         ...next,
         ...viewAfter(get(), game, state),
+        floats: [...floats, ...money].slice(-FLOAT_LIMIT),
         notice: null,
         saveFailed: !writeGame(storage, { ...next, state }),
       });
@@ -139,7 +181,10 @@ export function createGameStore(options: {
       game: saved?.state ?? null,
       bots: saved?.bots ?? [],
       log: saved?.log ?? [],
+      flags: saved?.flags ?? [],
+      floats: [],
       ...NOTHING_SELECTED,
+      sheet: saved?.state.phase.kind === "gameOver" ? "score" : null,
       notice: null,
       saveFailed: false,
       refused: loaded.kind === "refused" ? loaded.message : null,
@@ -148,18 +193,21 @@ export function createGameStore(options: {
         const seed = newSeed();
         const state = createGame({ seed, players });
         const bots = newMemories(seed, players.length);
+        const flags = players.map(() => null);
         set({
           screen: "game",
           game: state,
           bots,
           log: [],
+          flags,
+          floats: [],
           ...NOTHING_SELECTED,
           notice: null,
           refused: null,
-          saveFailed: !writeGame(storage, { state, bots, log: [] }),
+          saveFailed: !writeGame(storage, { state, bots, log: [], flags }),
         });
       },
-      leave: () => set({ screen: "menu", going: false }),
+      leave: () => set({ screen: "menu", going: false, floats: [] }),
       resume: () => {
         if (get().game) set({ screen: "game" });
       },
@@ -170,8 +218,16 @@ export function createGameStore(options: {
         set({ going: false });
         return apply(game, action, bots);
       },
-      select: (selection) => {
+      select: (tapped) => {
         const { game, train } = get();
+        const ridable =
+          game?.phase.kind === "turn" &&
+          !isBotTurn(game) &&
+          tapped?.kind === "track" &&
+          ownerOf(game, tapped.track) !== null;
+        const selection: Selection | null = ridable
+          ? { kind: "city", city: farEnd(game, train, tapped.track) }
+          : tapped;
         const found =
           game && selection?.kind === "ticket"
             ? findTicket(game, selection.ticket)
@@ -184,6 +240,7 @@ export function createGameStore(options: {
           notice: null,
         });
       },
+      openSheet: (sheet) => set({ sheet }),
       selectTrain: (train) => {
         const { game, selection } = get();
         const found =
@@ -198,11 +255,19 @@ export function createGameStore(options: {
           notice: null,
         });
       },
+      flag: (ticket) => {
+        const { game, bots, log, flags: old } = get();
+        if (!game) return;
+        const flags = old.with(viewerOf(game), ticket);
+        const kept = writeGame(storage, { state: game, bots, log, flags });
+        set({ flags, saveFailed: !kept });
+      },
       chooseRoute: (routeChoice) => set({ routeChoice, going: false }),
 
       startGo: () => {
+        const { game, going } = get();
         const move = next();
-        if (!move) return;
+        if (!game || isBotTurn(game) || going || !move) return;
         if (move.action) set({ going: true, notice: null });
         else set({ notice: move.stop });
       },

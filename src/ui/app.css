@@ -1,9 +1,10 @@
 :root {
-  --ink: #17212b;
-  --quiet: #5b6772;
-  --line: #cdd5db;
-  --paper: #ffffff;
-  --ground: #e8ecef;
+  --ink: #1d2a2e;
+  --quiet: #566468;
+  --line: #d9dcd2;
+  --paper: #fbfaf4;
+  --ground: #eef0e4;
+  --accent: #ffd24a;
   --warn: #8a4b00;
   color: var(--ink);
   background: var(--ground);
@@ -63,13 +64,8 @@ button.primary {
   font-weight: 600;
 }
 
-button.end {
-  border: 2px solid var(--ink);
-  font-weight: 600;
-}
-
 :focus-visible {
-  outline: 3px solid #6aa5e8;
+  outline: 3px solid var(--accent);
   outline-offset: 1px;
 }
 
@@ -127,134 +123,469 @@ button.end {
 }
 
 .game {
-  height: 100dvh;
-  display: grid;
-  grid-template:
-    "top top" auto "board panel" minmax(0, 1fr) / minmax(0, 1fr)
-    330px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #8fb0b8;
 }
 
-.topbar {
-  grid-area: top;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  padding: 8px 12px;
+.board,
+.tokens {
+  position: absolute;
+  inset: 0;
+}
+
+.tokens {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+/* Tokens on the board. Hidden while they wait, so a double tap hits nothing. */
+.token {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  touch-action: manipulation;
+  color: var(--ink);
   background: var(--paper);
-  border-bottom: 1px solid var(--line);
+  border: 2.5px solid var(--ink);
+  box-shadow: 0 3px 0 rgb(29 42 46 / 45%);
+  animation: appear 0.16s 0.28s ease-out backwards;
 }
 
-.players {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
+.token[hidden] {
+  display: none;
 }
 
-.players li {
+.token:active {
+  box-shadow: none;
+}
+
+.token.faded {
+  color: #6d777a;
+  border-color: #8b9496;
+}
+
+.token.faded > * {
+  opacity: 0.75;
+}
+
+.disc {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+}
+
+.disc small {
+  position: absolute;
+  bottom: -13px;
+  padding: 0 7px;
+  border-radius: 5px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.turning .icon {
+  rotate: var(--turn);
+}
+
+.disc.build {
+  background: var(--accent);
+}
+
+.disc.mine {
+  background: var(--mine);
+  border-color: #fff;
+  color: #fff;
+}
+
+.disc.faded {
+  background: #d8dad0;
+}
+
+.stub {
+  display: grid;
+  align-content: center;
+  width: 112px;
+  height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 3px;
+  box-shadow: none;
+  text-align: left;
+  line-height: 1.2;
+  font-size: 12.5px;
+  white-space: nowrap;
+  background:
+    radial-gradient(circle at 0 50%, transparent 5px, var(--paper) 5.5px) left /
+      51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 5px, var(--paper) 5.5px)
+      right / 51% 100% no-repeat;
+  filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 2px 0 #1d2a2e80);
+}
+
+.stub b {
+  font-size: 16px;
+}
+
+.pointer {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
-  border: 2px solid transparent;
-  border-radius: 16px;
+  justify-content: center;
+  gap: 6px;
+  max-width: 132px;
+  height: 34px;
+  padding: 0 11px;
+  border-color: #fff;
+  border-radius: 8px;
+  background: var(--mine);
+  color: #fff;
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.players .chip {
-  margin-right: 0;
+.pointer .icon {
+  width: 16px;
+  height: 16px;
 }
 
-.players .current {
-  border-color: var(--ink);
+.float {
+  position: absolute;
+  left: 0;
+  top: 0;
 }
 
-.spike {
+.float span {
+  position: absolute;
+  left: 0;
+  top: -52px;
+  translate: -50% 0;
+  padding: 3px 11px;
+  border: 2px solid #fff;
+  border-radius: 8px;
+  background: var(--mine);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  animation: rise 2.2s ease-out;
+}
+
+@keyframes appear {
+  from {
+    visibility: hidden;
+    opacity: 0;
+    scale: 0.7;
+  }
+}
+
+@keyframes rise {
+  0% {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  12%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-46px);
+  }
+}
+
+/* The few things that are not on the board. */
+.plate {
+  position: absolute;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+button.plate {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
   font-weight: 600;
 }
 
-.board {
-  grid-area: board;
-  min-width: 0;
-  min-height: 0;
+.players {
+  left: calc(12px + env(safe-area-inset-left));
+  top: calc(12px + env(safe-area-inset-top));
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  max-width: calc(100vw - 150px);
+  padding: 6px 12px;
 }
 
-.panel {
-  grid-area: panel;
-  overflow-y: auto;
-  padding: 14px;
-  background: var(--paper);
-  border-left: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.panel section {
-  display: grid;
-  gap: 8px;
-}
-
-.whose {
+.players > span {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-left: 10px;
-  border-left: 6px solid;
+  border-bottom: 3px solid transparent;
 }
 
-.whose h2 {
+.players [data-current="true"] {
+  border-color: var(--ink);
+}
+
+.players .me b {
+  margin-left: 8px;
   font-size: 19px;
 }
 
-.action {
-  display: grid;
-  gap: 4px;
+.players .rival {
+  font-size: 14px;
 }
 
-.ticket,
-.heading {
+.satchel {
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(12px + env(safe-area-inset-top));
+  gap: 7px;
+}
+
+.turn {
+  right: calc(12px + env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  gap: 12px;
+}
+
+button.turn:disabled {
+  opacity: 1;
+}
+
+.turn.done {
+  background: var(--mine);
+  border-color: #fff;
+  color: #fff;
+}
+
+.pips {
   display: flex;
-  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.pips i {
+  width: 8px;
+  height: 18px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+.pips [data-used="true"],
+.hammers[data-used="true"] {
+  opacity: 0.22;
+}
+
+.hammers {
+  display: flex;
+}
+
+.hammers .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.messages {
+  position: absolute;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100vw - 560px);
+  pointer-events: none;
+}
+
+.message {
+  position: static;
+  padding: 8px 14px;
+  text-align: center;
+}
+
+button.message {
+  min-height: 0;
+  pointer-events: auto;
+}
+
+.message.notice {
+  background: var(--ink);
+  color: #fff;
+}
+
+.message.spike {
+  background: var(--accent);
+}
+
+.sheet {
+  z-index: 2;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(66px + env(safe-area-inset-top));
+  display: flex;
+  flex-direction: column;
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 146px);
+  padding: 12px 14px;
+}
+
+.sheet header {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  gap: 0 10px;
+}
+
+.sheet h2 {
+  font-size: 18px;
+}
+
+.sheet h3 {
+  margin: 12px 0 2px;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sheet h3.winner {
+  color: var(--ink);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.close {
+  min-width: 40px;
+  border: 0;
+  background: none;
+  font-size: 22px;
+}
+
+.list {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.sheet small {
+  display: block;
+  color: var(--quiet);
+}
+
+.tabs {
+  display: flex;
+  border-bottom: 2px solid var(--ink);
+}
+
+.tabs button {
+  flex: 1;
+  border: 0;
+  border-radius: 6px 6px 0 0;
+  background: none;
+}
+
+.tabs [aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.ticket {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.ticket button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+.ticket button.unflag {
+  flex: none;
+  padding: 0 10px;
+  color: var(--quiet);
+  text-decoration: underline;
+}
+
+.action {
+  margin: 10px 0;
+}
+
+.action button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   width: 100%;
   text-align: left;
 }
 
-.train {
-  padding: 10px;
-  border: 2px solid var(--line);
-  border-radius: 8px;
+.action button small {
+  color: inherit;
+  font-weight: 400;
 }
 
-.train.on {
-  border-color: var(--ink);
-}
-
-.heading {
-  padding: 0;
-  border: 0;
-  min-height: 0;
-}
-
-.routes {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 8px;
-}
-
-.route {
+.scores li {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.scores b {
+  margin-left: auto;
+}
+
+.regions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.regions li {
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--quiet);
   font-size: 13px;
 }
 
-.route[aria-pressed="true"] {
-  border: 2px solid var(--ink);
-  padding: 5px 11px;
+.regions [data-settled="true"] {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.log {
+  margin-bottom: 14px;
+}
+
+.final button {
+  width: 100%;
+  margin-top: 14px;
 }
 
 .log ul {
@@ -294,15 +625,33 @@ button.end {
 }
 
 @media (max-width: 760px) {
-  .game {
-    grid-template: "top" auto "board" minmax(0, 1fr) "panel" 44dvh / minmax(
-        0,
-        1fr
-      );
+  .messages {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: calc(100vw - 24px);
+    max-width: none;
   }
 
-  .panel {
-    border-left: 0;
-    border-top: 1px solid var(--line);
+  .players {
+    padding: 5px 10px;
+  }
+
+  .players .rival {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .token {
+    animation-name: wait;
+  }
+
+  .float span {
+    animation-timing-function: step-end;
+  }
+}
+
+@keyframes wait {
+  from {
+    visibility: hidden;
   }
 }

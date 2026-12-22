@@ -1,13 +1,15 @@
 import { useMemo } from "react";
-import { Shape, ShapeGeometry } from "three";
+import { EqualStencilFunc, Shape, ShapeGeometry } from "three";
 import type { Board, CityId } from "../data/railMap.ts";
-import { PATCHES } from "../ui/colors.ts";
+import { PATCHES, REGION_NAME } from "../ui/colors.ts";
 import {
   REGION_NAME_HEIGHT,
   regionNameSpots,
   regionPatch,
   type Rect,
 } from "./geometry.ts";
+import { LAND_STENCIL } from "./Land.tsx";
+import { onLand } from "./outline.ts";
 import { Words } from "./shapes.tsx";
 import { LAYER, SCALE, toWorld } from "./space.ts";
 
@@ -17,7 +19,7 @@ export function Regions(props: {
 }) {
   const { board, labels } = props;
   const patches = useMemo(() => {
-    const names = regionNameSpots(board, labels);
+    const names = regionNameSpots(board, labels, onLand);
     return board.regions.map((region) => {
       const cities = board.citiesByRegion
         .get(region)!
@@ -43,19 +45,26 @@ export function Regions(props: {
     <group key={region}>
       <mesh
         geometry={geometry}
-        position={toWorld(middle, LAYER.patch + i * 1e-4)}
+        position={toWorld(middle, LAYER.patch)}
+        renderOrder={-1}
+        receiveShadow
       >
-        <meshBasicMaterial
+        <meshStandardMaterial
           color={PATCHES[i % PATCHES.length]!}
-          toneMapped={false}
+          transparent
+          opacity={0.75}
+          depthWrite={false}
+          stencilWrite
+          stencilRef={LAND_STENCIL}
+          stencilFunc={EqualStencilFunc}
         />
       </mesh>
       <Words
         text={region.toUpperCase()}
         at={name}
         size={REGION_NAME_HEIGHT}
-        color="#b3bcc4"
-        weight={700}
+        color={REGION_NAME}
+        weight={800}
         height={LAYER.regionName}
       />
     </group>

@@ -1,9 +1,9 @@
 import type { BotMemory } from "../bots/decide.ts";
 import { mapFingerprint } from "../data/railMap.ts";
-import type { GameChange, GameState } from "../engine/index.ts";
+import type { GameChange, GameState, TicketId } from "../engine/index.ts";
 
 export const SAVE_KEY = "rail-game.save";
-const SAVE_VERSION = 1;
+const SAVE_VERSION = 2;
 const GAME_VERSION: GameState["version"] = 1;
 
 export type LogEntry = { id: number; round: number; change: GameChange };
@@ -14,6 +14,8 @@ export type Save = {
   /** One for each seat. */
   bots: BotMemory[];
   log: LogEntry[];
+  /** The ticket each seat has marked on the board. */
+  flags: (TicketId | null)[];
 };
 export type LoadResult =
   | { kind: "none" }
@@ -25,13 +27,15 @@ const UNREADABLE = "The saved game could not be read.";
 const OTHER_VERSION = "The saved game is from another version of the game.";
 
 function isSave(value: unknown): value is Save {
-  const { state, bots, log } = value as Partial<Save>;
+  const { state, bots, log, flags } = value as Partial<Save>;
   return (
     Array.isArray(state?.players) &&
     typeof state.phase?.kind === "string" &&
     Array.isArray(bots) &&
     bots.length === state.players.length &&
-    Array.isArray(log)
+    Array.isArray(log) &&
+    Array.isArray(flags) &&
+    flags.length === state.players.length
   );
 }
 
@@ -63,7 +67,7 @@ export function loadGame(storage: Storage): LoadResult {
 /** False when the browser will not store it. */
 export function writeGame(
   storage: Storage,
-  { state, bots, log }: Omit<Save, "saveVersion" | "map">,
+  { state, bots, log, flags }: Omit<Save, "saveVersion" | "map">,
 ): boolean {
   const save: Save = {
     saveVersion: SAVE_VERSION,
@@ -71,6 +75,7 @@ export function writeGame(
     state,
     bots,
     log,
+    flags,
   };
   try {
     storage.setItem(SAVE_KEY, JSON.stringify(save));

@@ -5,6 +5,7 @@ import {
   type PlayerId,
 } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
+import { gameStore } from "../app/useGame.ts";
 import { describeChange, money } from "./describe.ts";
 
 export function FinalScore(props: { game: GameState; winners: PlayerId[] }) {
@@ -18,8 +19,10 @@ export function FinalScore(props: { game: GameState; winners: PlayerId[] }) {
     })
     .toSorted((a, b) => b.score - a.score);
   return (
-    <section className="final">
-      <h2>{describeChange({ kind: "gameOver", winners }, game)}</h2>
+    <section className="final list">
+      <h3 className="winner">
+        {describeChange({ kind: "gameOver", winners }, game)}
+      </h3>
       <table>
         <thead>
           <tr>
@@ -55,6 +58,9 @@ export function FinalScore(props: { game: GameState; winners: PlayerId[] }) {
           ))}
         </tbody>
       </table>
+      <button className="primary" onClick={() => gameStore.getState().leave()}>
+        Back to the menu
+      </button>
     </section>
   );
 }
