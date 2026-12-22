@@ -116,7 +116,7 @@ describe("allSettled and capitals", () => {
   });
 });
 
-describe("turns after a spike in the last round", () => {
+describe("turns after a spike", () => {
   /** Plays from round 1 and drives in `round`, on `seat`'s turn. */
   function driveAt(
     start: GameState,
@@ -207,16 +207,11 @@ describe("the Golden Spike", () => {
     expect(state).toMatchObject({ spikeBy: null, finalRound: null });
   });
 
-  it("ends after the round cap without a spike", () => {
-    const { state, turns } = playOut(board([]));
-    expect(state.round).toBe(20);
-    expect(turns).toEqual({ p0: 20, p1: 20 });
-  });
-
-  it("runs past the round cap when driven in the last round", () => {
-    const start = atRound(20, 0);
-    const { state } = playOut(must(start, build(start, LAST)));
-    expect(state.round).toBe(21);
+  it("is the only thing that ends the game", () => {
+    let state = board([]);
+    for (let turn = 0; turn < 200; turn++) state = endTurn(state);
+    expect(state.round).toBe(101);
+    expect(state.phase.kind).toBe("turn");
   });
 
   it("names the winners and allows nothing more", () => {
@@ -224,6 +219,7 @@ describe("the Golden Spike", () => {
       cash: [2000, 3000],
       round: 20,
     });
+    start.finalRound = 20;
     const { state } = playOut(start);
     expect(state.phase).toEqual({ kind: "gameOver", winners: ["p1"] });
     expect(legalActions(state)).toEqual([]);

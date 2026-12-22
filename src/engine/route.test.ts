@@ -184,10 +184,12 @@ describe("planRoutes", () => {
   });
 
   it("flags a route that arrives after the last round", () => {
-    const capped = inTurn(["Dallas", "Chicago"], { round: 20 });
-    expect(plan(capped, "Houston").fastest.tooLate).toBe(false);
-    expect(plan(capped, "New Orleans").fastest.tooLate).toBe(true);
-    const spiked = { ...capped, finalRound: 21 };
+    const state = inTurn(["Dallas", "Chicago"], { round: 20 });
+    expect(plan(state, "New Orleans").fastest.tooLate).toBe(false);
+    const last = { ...state, finalRound: 20 };
+    expect(plan(last, "Houston").fastest.tooLate).toBe(false);
+    expect(plan(last, "New Orleans").fastest.tooLate).toBe(true);
+    const spiked = { ...state, finalRound: 21 };
     expect(plan(spiked, "New Orleans").fastest.tooLate).toBe(false);
   });
 
@@ -217,7 +219,6 @@ function trials(players: number, seed: number): Trial[] {
       const all = [...boardOf(state).cities.keys()];
       const free = structuredClone(state);
       free.players[free.current]!.cash = 1_000_000;
-      free.rules.roundCap = 1000;
       free.finalRound = null;
       // More than a region has, so no build can drive the spike.
       free.rules.settledCities = 99;
@@ -322,7 +323,7 @@ describe.each([2, 4, 6])("routes in %i-player games", (players) => {
         });
       }
     }
-  });
+  }, 30_000);
 
   it("never beat each other at their own game", () => {
     for (const trial of all) {

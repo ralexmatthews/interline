@@ -293,6 +293,7 @@ describe("sheets", () => {
 
   it("show the final score at the end, and after a reload", () => {
     const state = inTurn(["Dallas", "Chicago"], { round: 20 });
+    state.finalRound = 20;
     state.current = 1;
     const { store, storage } = resuming(state);
     store.getState().act({ type: "endTurn", player: "p1" });

@@ -6,8 +6,8 @@ import type { BotStyle } from "./styles.ts";
 export type Summary = {
   games: number;
   rounds: { p10: number; p50: number; p90: number };
-  /** Share of games with no spike. */
-  hitCap: number;
+  /** Share of games that never drove the spike. */
+  unfinished: number;
   score: number;
   tickets: number;
   tracks: number;
@@ -59,7 +59,7 @@ export function summarize(records: GameRecord[]): Summary {
   return {
     games,
     rounds: { p10: percentile(1), p50: percentile(5), p90: percentile(9) },
-    hitCap:
+    unfinished:
       records.filter(({ final }) => final.spikeBy === null).length / games,
     score: score / seats,
     tickets: tickets / seats,

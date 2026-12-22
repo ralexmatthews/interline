@@ -317,10 +317,10 @@ describe("messages", () => {
   const messageOf = (state: GameState, action: Action) =>
     applyAction(state, action).error?.message;
 
-  it("gives the price of a track and when grants are paid", () => {
+  it("gives the price of a track", () => {
     const state = inTurn(["Kansas City", "Dallas"], { cash: [399, 2000] });
     expect(messageOf(state, build(state, "Kansas City", "Omaha"))).toBe(
-      "You need $400 in cash. Land grants are paid after you build.",
+      "You need $400 in cash.",
     );
   });
 

@@ -22,11 +22,13 @@ describe.each([2, 3, 4, 5, 6])("createGame for %i players", (count) => {
     }
   });
 
-  it("deals 6 tickets per region with unique ids", () => {
-    const { regions } = boardFor(count);
+  it("deals 3 tickets in every city with unique ids", () => {
+    const { regions, cities } = boardFor(count);
     expect(Object.keys(state.offers)).toEqual(regions);
+    const origins = regions.flatMap((r) => state.offers[r]!.map((t) => t.from));
+    for (const city of cities.keys())
+      expect(origins.filter((from) => from === city)).toHaveLength(3);
     const ids = regions.flatMap((r) => state.offers[r]!.map((t) => t.id));
-    expect(regions.every((r) => state.offers[r]!.length === 6)).toBe(true);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ids.every((id) => id < state.nextTicketId)).toBe(true);
   });

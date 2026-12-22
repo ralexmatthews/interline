@@ -14,10 +14,10 @@ import {
   type Train,
   type Upgrade,
 } from "../engine/index.ts";
-import { extraBuild, givesAwayTheWin } from "./builds.ts";
+import { endingStop, extraBuild, givesAwayTheWin } from "./builds.ts";
 import { pickHome, pickStarter } from "./opening.ts";
 import { planTrain } from "./planner.ts";
-import { turnsLeft } from "./routes.ts";
+import { routesFrom, turnsLeft } from "./routes.ts";
 import { STYLES, type BotStyle, type StyleTraits } from "./styles.ts";
 
 /** One player's. Only the opening uses `rng`. */
@@ -112,6 +112,31 @@ function trainAction(
     const upgrade = nextUpgrade(rules, player, train, style, turns);
     if (upgrade)
       return { type: "upgrade", player: player.id, train: index, upgrade };
+  }
+
+  const stop = index === 0 ? endingStop(state, player.id) : null;
+  if (stop) {
+    targets[index] = null;
+    if (stop.city === position.city) {
+      const track = stop.tracks.find(
+        (id) => trackCost(rules, board.tracks.get(id)!) <= player.cash,
+      );
+      return track !== undefined && buildsLeft > 0
+        ? { type: "build", player: player.id, track }
+        : null;
+    }
+    const routes = routesFrom(
+      state,
+      player.id,
+      position.city,
+      style,
+      "noBuild",
+    );
+    const first = routes.get(stop.city)?.firstTrack ?? null;
+    if (first !== null)
+      return ownerOf(state, first) === player.id || player.cash >= rules.toll
+        ? move(first)
+        : null;
   }
 
   const otherTarget = targets.find((_, i) => i !== index) ?? null;

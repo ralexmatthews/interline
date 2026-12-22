@@ -75,4 +75,4 @@ The goal of the first prototype is to learn whether the game is fun. Do not spen
 - Money audit after every action: cash = seed + tickets + grants + tolls received - tolls paid - track - upgrades. Never negative. Starter tracks are free.
 - A track can never have two owners
 - All players get the same number of turns in every finished game
-- Full bot games end by round 21 at the latest
+- Full bot games finish on their own, as there is no round cap

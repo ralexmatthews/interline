@@ -2,6 +2,33 @@
 
 From roughly 200,000 games in the C simulator. These are bots, so trust them for broken math, not for whether the game is fun.
 
+## Rules v2: longer games
+
+Changed on 2026-12-22, after Alex's first full game felt too short, track felt free and regions felt pointless: track $300 a space, no land grants, 3 tickets in every city, 15 points per region, no round cap. Before this, land grants brought the average track from $345 down to about $140.
+
+From `playGame` with a random style in every seat:
+
+| | 2 players (120 games) | 3 (80) | 4 (180) | 5 (40) | 6 (40) |
+|---|---|---|---|---|---|
+| Rounds p10 / p50 / p90 | 10 / 13 / 18 | 12 / 16 / 22 | 13 / 17 / 22 | 15 / 19 / 28 | 15 / 21 / 29 |
+| Longest | 24 | 29 | 33 | 35 | 36 |
+| Score | 71 | 96 | 104 | 130 | 136 |
+| Share from regions | 37% | 32% | 31% | 26% | 25% |
+| Tickets | 26.9 | 32.9 | 33.4 | 37.0 | 34.4 |
+| Tracks | 12.6 | 14.9 | 15.6 | 16.4 | 16.2 |
+| Regions | 1.75 | 2.06 | 2.16 | 2.25 | 2.25 |
+| Balanced win/fair | 1.20 | 1.64 | 1.88 | 2.45 | 3.07 |
+| Compact | 1.11 | 1.14 | 0.93 | 0.69 | 0.28 |
+| Sprawler | 1.13 | 1.40 | 1.32 | 1.06 | 1.67 |
+| Long hauler | 1.14 | 0.62 | 0.95 | 0.51 | 0.15 |
+| Local looper | 0.47 | 0.17 | 0.01 | 0.00 | 0.11 |
+
+**To watch:** balanced pulls ahead as players are added, and short tickets alone cannot win. The second train is not the reason: with one train each, balanced still wins 1.73 times its share with 4 players.
+
+With no cap, a bot in the lead now works toward the spike once a game has run its usual length. If rivals have boxed its network in, its train rides over and builds from there.
+
+Everything below is from the first version of the rules.
+
 ## C simulator results, with the old free move
 
 | Players | Middle game length | Range (10th to 90th percentile) | Hit the round cap | Goober win rate | Fair share |
@@ -49,7 +76,7 @@ Typical 4-player game, per player: 14 tracks, 19 tickets, $15,700 income (80% fr
 
 ## Running the simulator
 
-Balancing now happens with `pnpm sim`, which plays the TypeScript engine and bots. Any plain number rule can be overridden by name, and the same command gives the same numbers.
+Balancing now happens with `pnpm sim`, which plays the TypeScript engine and bots. Any plain number rule can be overridden by name, and the same command gives the same numbers. "Never finished" counts games stopped after round 80.
 
     pnpm sim players=4 games=400 seed=1
     pnpm sim players=4 games=400 seed=1 landGrant=400 secondTrainCost=3000
@@ -80,7 +107,7 @@ C's local share drifted from its 75% setting: about 77% with 2 players and 74% w
 
 ## The C simulator
 
-Still needed for the goober check, which `pnpm sim` does not have. It includes the free move for stuck trains, which is no longer in the rules. Removing it barely changes the results.
+Still needed for the goober check, which `pnpm sim` does not have. It plays the first version of the rules. It includes the free move for stuck trains, which is no longer in the rules. Removing it barely changes the results.
 
     cd sim
     gcc -O3 -o sim rail-sim.c -lm

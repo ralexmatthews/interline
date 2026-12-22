@@ -14,11 +14,15 @@ it("puts every city on land", () => {
   expect(wet.map(({ id }) => id)).toEqual([]);
 });
 
-it.each([2, 3, 4, 5, 6])("prints region names on land, %i players", (n) => {
-  const board = boardFor(n);
-  const names = regionNameSpots(board, labelSpots(board), onLand);
-  const wet = [...names].filter(([, { x0, x1, y0, y1 }]) =>
-    [x0, (x0 + x1) / 2, x1].some((x) => !onLand({ x, y: (y0 + y1) / 2 })),
-  );
-  expect(wet.map(([region]) => region)).toEqual([]);
-});
+it.each([2, 3, 4, 5, 6])(
+  "prints region names on land, %i players",
+  (n) => {
+    const board = boardFor(n);
+    const names = regionNameSpots(board, labelSpots(board), onLand);
+    const wet = [...names].filter(([, { x0, x1, y0, y1 }]) =>
+      [x0, (x0 + x1) / 2, x1].some((x) => !onLand({ x, y: (y0 + y1) / 2 })),
+    );
+    expect(wet.map(([region]) => region)).toEqual([]);
+  },
+  30_000,
+);

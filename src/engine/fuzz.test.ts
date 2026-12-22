@@ -10,7 +10,8 @@ import type { Action, GameState } from "./types.ts";
 
 const PLAYER_COUNTS = [2, 3, 4, 5, 6];
 const GAMES = 5;
-/** Far past any real game; stops one that never ends. */
+/** Random players rarely drive the spike, so their games stop here. */
+const LAST_ROUND = 20;
 const MAX_ACTIONS = 5000;
 
 type Game = { actions: Action[]; final: GameState; endTurns: number[] };
@@ -38,6 +39,12 @@ function expectDeliveriesAndTolls(finals: GameState[]): void {
   expect(players.some((p) => p.ledger.tollsPaid > 0)).toBe(true);
 }
 
+/** The turns each player should have ended. */
+function evenTurns({ players, phase, finalRound }: GameState): number[] {
+  const rounds = phase.kind === "gameOver" ? finalRound! : LAST_ROUND;
+  return players.map(() => rounds);
+}
+
 function playRandomGame(
   players: number,
   seed: number,
@@ -53,7 +60,7 @@ function playRandomGame(
   const endTurns = state.players.map(() => 0);
   try {
     expectSound(state);
-    while (state.phase.kind !== "gameOver") {
+    while (state.phase.kind !== "gameOver" && state.round <= LAST_ROUND) {
       expect(actions.length).toBeLessThan(MAX_ACTIONS);
       const legal = legalActions(state);
       expect(legal.length).toBeGreaterThan(0);
@@ -79,7 +86,7 @@ const seedFor = (players: number, game: number) => players * 1000 + game;
 
 describe("random games", () => {
   it.each(PLAYER_COUNTS)(
-    "stay sound and finish with %i players",
+    "stay sound with %i players",
     (players) => {
       const finals: GameState[] = [];
       for (let game = 0; game < GAMES; game++) {
@@ -87,8 +94,7 @@ describe("random games", () => {
           players,
           seedFor(players, game),
         );
-        expect(final.round).toBeLessThanOrEqual(21);
-        expect(endTurns).toStrictEqual(endTurns.map(() => final.round));
+        expect(endTurns).toStrictEqual(evenTurns(final));
         finals.push(final);
       }
       expectDeliveriesAndTolls(finals);
@@ -114,8 +120,7 @@ describe("random games with money to burn", () => {
           if (action.type === "upgrade") bought.add(action.upgrade);
         if (final.spikeBy !== null) spikes++;
         finals.push(final);
-        expect(final.round).toBe(final.finalRound ?? final.rules.roundCap);
-        expect(endTurns).toStrictEqual(endTurns.map(() => final.round));
+        expect(endTurns).toStrictEqual(evenTurns(final));
       }
     }
     expect([...bought].sort()).toStrictEqual([

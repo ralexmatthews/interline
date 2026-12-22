@@ -73,7 +73,7 @@ function report(summary: Summary): string {
   });
   return [
     `rounds p10/p50/p90  ${rounds.p10}/${rounds.p50}/${rounds.p90}`,
-    `hit the round cap   ${(100 * summary.hitCap).toFixed(1)}%`,
+    `never finished      ${(100 * summary.unfinished).toFixed(1)}%`,
     "per player:",
     `  score   ${summary.score.toFixed(1)}`,
     `  tickets ${summary.tickets.toFixed(1)}`,

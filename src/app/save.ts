@@ -4,7 +4,7 @@ import type { GameChange, GameState, TicketId } from "../engine/index.ts";
 
 export const SAVE_KEY = "rail-game.save";
 const SAVE_VERSION = 2;
-const GAME_VERSION: GameState["version"] = 1;
+const GAME_VERSION: GameState["version"] = 2;
 
 export type LogEntry = { id: number; round: number; change: GameChange };
 export type Save = {

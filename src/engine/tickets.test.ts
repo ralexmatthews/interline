@@ -32,13 +32,14 @@ describe("makeTicket", () => {
 
 describe("drawTicket", () => {
   const board = boardFor(4);
+  const cities = board.citiesByRegion.get("Heartland")!;
   const draws: Ticket[] = [];
   let rng: RngState = 2024;
   for (let id = 0; id < 20_000; id++) {
     const [ticket, next] = drawTicket(
       DEFAULT_RULES,
       board,
-      "Heartland",
+      cities[id % cities.length]!,
       id,
       rng,
     );
@@ -48,8 +49,10 @@ describe("drawTicket", () => {
   const regionOf = (city: string) => board.cities.get(city)!.region;
   const share = (list: Ticket[], test: (ticket: Ticket) => boolean) =>
     list.filter(test).length / list.length;
-  it("starts in the region and never ends where it starts", () => {
-    expect(draws.every((t) => regionOf(t.from) === "Heartland")).toBe(true);
+  it("starts in the city asked for and never ends there", () => {
+    expect(draws.every((t, i) => t.from === cities[i % cities.length])).toBe(
+      true,
+    );
     expect(draws.every((t) => t.from !== t.to)).toBe(true);
   });
 
@@ -58,13 +61,7 @@ describe("drawTicket", () => {
     expect(Math.abs(local - 0.75)).toBeLessThan(0.02);
   });
 
-  it("weights the capital as the origin", () => {
-    const capital = share(draws, (t) => t.from === "Kansas City");
-    expect(Math.abs(capital - 3 / 8)).toBeLessThan(0.02);
-  });
-
   it("spreads local destinations evenly over the other 5 cities", () => {
-    const cities = board.citiesByRegion.get("Heartland")!;
     for (const from of cities) {
       const local = draws.filter(
         (t) => t.from === from && regionOf(t.to) === "Heartland",

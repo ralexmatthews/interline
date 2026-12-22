@@ -102,10 +102,7 @@ const build: Check<"build"> = (state, player, action) => {
     );
   const cost = trackCost(state.rules, track);
   if (player.cash < cost)
-    return fail(
-      "cannot-afford",
-      `You need $${cost} in cash. Land grants are paid after you build.`,
-    );
+    return fail("cannot-afford", `You need $${cost} in cash.`);
   return null;
 };
 

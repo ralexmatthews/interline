@@ -1,18 +1,26 @@
-import { otherEnd, type CityId, type TrackId } from "../data/railMap.ts";
+import {
+  otherEnd,
+  type CityId,
+  type RegionId,
+  type TrackId,
+} from "../data/railMap.ts";
 import {
   allSettled,
   boardOf,
   buildsPerTurn,
   grantFor,
+  hasRail,
   networkOf,
   ownerOf,
   scoreOf,
+  settledRegions,
   trackCost,
   type GameState,
   type PlayerId,
 } from "../engine/index.ts";
 import {
   cityPositions,
+  roundsOver,
   routeFinder,
   trackCostShare,
   turnsLeft,
@@ -27,11 +35,15 @@ const ROUTE_RESERVE = 100;
 const REGION_RESERVE = 200;
 const REGION_RESERVE_TURNS = 2;
 /** Regions that cost more to finish are ignored. */
-const MAX_REGION_COST = 4000;
+const MAX_REGION_COST = 6000;
 /** Cash a bot expects to earn per turn. */
 const EXPECTED_INCOME = 350;
 /** The most a bot pays for a track just to end the game. */
-const MAX_ENDING_COST = 800;
+const MAX_ENDING_COST = 1200;
+/** With this many turns left, a bot in the lead works toward the spike. */
+const ENDING_TURNS = 3;
+/** This many rounds over, it does so whatever that costs its lead. */
+const ENDING_PATIENCE = 6;
 
 /** The best score among everyone else. */
 function bestRivalScore(state: GameState, player: PlayerId): number {
@@ -47,28 +59,77 @@ export function givesAwayTheWin(
 ): boolean {
   return (
     state.finalRound === null &&
-    state.round < state.rules.roundCap &&
     allSettled(state, track) &&
     scoreOf(state, player) <= bestRivalScore(state, player)
   );
 }
 
-/** One direction along a track the player owns or could build. */
+/** One direction along a track that is built or could be. */
 type Link = { track: TrackId; from: number; to: number; spaces: number };
 
-/** By the position of the city they leave. Own track counts 0 spaces. */
-function openLinks(state: GameState, player: PlayerId): Link[][] {
+/**
+ * By the position of the city they leave. Built track counts 0 spaces. Only
+ * the player's own is included, or everyone's for null.
+ */
+function openLinks(state: GameState, player: PlayerId | null): Link[][] {
   const board = boardOf(state);
   const positions = cityPositions(board);
   return [...board.cities.keys()].map((city, from) =>
     board.tracksAt.get(city)!.flatMap((id) => {
       const owner = ownerOf(state, id);
-      if (owner !== null && owner !== player) return [];
+      if (owner !== null && player !== null && owner !== player) return [];
       const track = board.tracks.get(id)!;
       const to = positions.get(otherEnd(track, city))!;
       return { track: id, from, to, spaces: owner === null ? track.spaces : 0 };
     }),
   );
+}
+
+/**
+ * Links the nearest `wanted` city to those already `linked`, and returns the
+ * new track it takes, in spaces. Adds to `linked` and `tracks`, and takes the
+ * city out of `wanted`. Null if none can be reached.
+ */
+function linkNearest(
+  links: Link[][],
+  linked: Uint8Array,
+  tracks: Set<TrackId>,
+  wanted: Set<number>,
+): number | null {
+  const size = links.length;
+  const total = Float64Array.from(linked, (is) => (is ? 0 : Infinity));
+  const arrival = Array.from({ length: size }, (): Link | null => null);
+  const done = new Uint8Array(size);
+  let city: number;
+  for (;;) {
+    city = -1;
+    let least = Infinity;
+    for (let i = 0; i < size; i++) {
+      if (!done[i] && total[i]! < least) {
+        least = total[i]!;
+        city = i;
+      }
+    }
+    if (city < 0) return null;
+    if (wanted.has(city)) break;
+    done[city] = 1;
+    for (const link of links[city]!) {
+      const reached = least + (tracks.has(link.track) ? 0 : link.spaces);
+      if (reached >= total[link.to]!) continue;
+      total[link.to] = reached;
+      arrival[link.to] = link;
+    }
+  }
+
+  const spaces = total[city]!;
+  wanted.delete(city);
+  while (!linked[city]) {
+    linked[city] = 1;
+    const link = arrival[city]!;
+    if (link.spaces > 0) tracks.add(link.track);
+    city = link.from;
+  }
+  return spaces;
 }
 
 type Completion = { spaces: number; tracks: Set<TrackId> };
@@ -82,49 +143,102 @@ function cheapestCompletion(
   cities: number[],
   maxSpaces: number,
 ): Completion | null {
-  const size = links.length;
-  const linked = new Uint8Array(size);
+  const linked = new Uint8Array(links.length);
   linked[cities[0]!] = 1;
   const missing = new Set(cities.slice(1));
   const tracks = new Set<TrackId>();
   let spaces = 0;
-
   while (missing.size > 0) {
-    const total = Float64Array.from(linked, (is) => (is ? 0 : Infinity));
-    const arrival = Array.from({ length: size }, (): Link | null => null);
-    const done = new Uint8Array(size);
-    let city: number;
-    for (;;) {
-      city = -1;
-      let least = Infinity;
-      for (let i = 0; i < size; i++) {
-        if (!done[i] && total[i]! < least) {
-          least = total[i]!;
-          city = i;
-        }
-      }
-      if (city < 0) return null;
-      if (missing.has(city)) break;
-      done[city] = 1;
-      for (const link of links[city]!) {
-        const reached = least + (tracks.has(link.track) ? 0 : link.spaces);
-        if (reached >= total[link.to]!) continue;
-        total[link.to] = reached;
-        arrival[link.to] = link;
-      }
-    }
-
-    spaces += total[city]!;
-    if (spaces > maxSpaces) return null;
-    missing.delete(city);
-    while (!linked[city]) {
-      linked[city] = 1;
-      const link = arrival[city]!;
-      if (link.spaces > 0) tracks.add(link.track);
-      city = link.from;
-    }
+    const more = linkNearest(links, linked, tracks, missing);
+    if (more === null || spaces + more > maxSpaces) return null;
+    spaces += more;
   }
   return { spaces, tracks };
+}
+
+/**
+ * New track that settles every region, or null. Counts everyone's track, and
+ * adds what links it to the player's own if that can be built.
+ */
+function cheapestEnding(state: GameState, player: PlayerId): Completion | null {
+  const board = boardOf(state);
+  const positions = cityPositions(board);
+  const settled = settledRegions(state);
+  if (settled.length === 0) return null;
+  const citiesOf = (region: RegionId) =>
+    board.citiesByRegion.get(region)!.map((city) => positions.get(city)!);
+
+  const links = openLinks(state, null);
+  const linked = new Uint8Array(links.length);
+  linked[citiesOf(settled[0]!)[0]!] = 1;
+  const tracks = new Set<TrackId>();
+  let spaces = 0;
+  for (const region of board.regions) {
+    if (settled.includes(region)) continue;
+    const [capital, ...others] = citiesOf(region);
+    const wanted = new Set(others);
+    for (let i = 0; i < state.rules.settledCities; i++) {
+      const next = i === 0 ? new Set([capital!]) : wanted;
+      const more = linkNearest(links, linked, tracks, next);
+      if (more === null) return null;
+      spaces += more;
+    }
+  }
+
+  const own = new Uint8Array(links.length);
+  for (const city of networkOf(state, player)) own[positions.get(city)!] = 1;
+  const ends = [...tracks].flatMap((id) => {
+    const { from, to } = board.tracks.get(id)!;
+    return [positions.get(from)!, positions.get(to)!];
+  });
+  const more = linkNearest(
+    openLinks(state, player),
+    own,
+    tracks,
+    new Set(ends),
+  );
+  // Rivals may have boxed the player in. See `endingStop`.
+  return { spaces: spaces + (more ?? 0), tracks };
+}
+
+/** What a bot in the lead should build to end the game, or null to play on. */
+function endingFor(state: GameState, player: PlayerId): Completion | null {
+  const { rules, finalRound, players } = state;
+  if (finalRound !== null || turnsLeft(state) > ENDING_TURNS) return null;
+  const lead = scoreOf(state, player) - bestRivalScore(state, player);
+  if (lead <= 0) return null;
+  const ending = cheapestEnding(state, player);
+  if (!ending) return null;
+  const cost = trackCost(rules, ending);
+  const { cash } = players.find((p) => p.id === player)!;
+  const pays = lead > cost / rules.cashPerPoint && cost <= cash;
+  return pays || roundsOver(state) >= ENDING_PATIENCE ? ending : null;
+}
+
+/**
+ * Where a train must go to build the ending, when the player's own network
+ * cannot reach it. Null when there is no need.
+ */
+export function endingStop(
+  state: GameState,
+  player: PlayerId,
+): { city: CityId; tracks: TrackId[] } | null {
+  const ending = endingFor(state, player);
+  if (!ending) return null;
+  const { tracks } = boardOf(state);
+  const network = networkOf(state, player);
+  const ends = [...ending.tracks].flatMap((id) => {
+    const { from, to } = tracks.get(id)!;
+    return [from, to];
+  });
+  if (ends.some((city) => network.has(city))) return null;
+  const city = ends.find((end) => hasRail(state, end));
+  if (city === undefined) return null;
+  const here = [...ending.tracks].filter((id) => {
+    const { from, to } = tracks.get(id)!;
+    return from === city || to === city;
+  });
+  return { city, tracks: here };
 }
 
 /** The track that gains the most, or null if none gains anything. */
@@ -235,6 +349,12 @@ function* ideas(
     if (lead > cost / rules.cashPerPoint && allSettled(state, track))
       yield track;
   }
+
+  const ending = endingFor(state, playerId);
+  if (!ending) return;
+  yield* frontier.filter(
+    (track) => ending.tracks.has(track) && costOf(track) <= player.cash,
+  );
 }
 
 /** The player must have a build left. `targets` has one entry per train. */

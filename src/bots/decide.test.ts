@@ -21,6 +21,7 @@ import {
 import { extraBuild, givesAwayTheWin } from "./builds.ts";
 import { decide, newMemories, newMemory, type BotMemory } from "./decide.ts";
 import { pickHome, pickStarter } from "./opening.ts";
+import { MAX_ROUNDS } from "./play.ts";
 import { STYLES, type BotStyle } from "./styles.ts";
 
 type Pair = [CityId, CityId];
@@ -117,7 +118,7 @@ describe("full bot games", () => {
       players,
     );
     expect(illegal).toStrictEqual([]);
-    expect(state.round).toBeLessThanOrEqual(21);
+    expect(state.round).toBeLessThan(MAX_ROUNDS);
     expect(state.players.some((p) => p.delivered > 0)).toBe(true);
   });
 });
@@ -355,11 +356,11 @@ describe("upgrades", () => {
   });
 
   it("stops when too few turns are left", () => {
-    // 2 players: 5 turns left in round 8, 4 in round 9.
+    // 2 players: 5 turns left in round 9, 4 in round 10.
     const late = (round: number) =>
       bought({ style: "compact", cash: [1300], round });
-    expect(late(8)).toStrictEqual(["speed"]);
-    expect(late(9)).toStrictEqual([]);
+    expect(late(9)).toStrictEqual(["speed"]);
+    expect(late(10)).toStrictEqual([]);
   });
 
   it("needs a capital", () => {
@@ -386,14 +387,10 @@ describe("givesAwayTheWin", () => {
     expect(givesAwayTheWin(nearly([1000, 9000]), "p0", other)).toBe(false);
   });
 
-  it("is false after the spike and in the last round", () => {
+  it("is false after the spike", () => {
     const driven = nearly([1000, 9000]);
     driven.finalRound = 6;
     expect(givesAwayTheWin(driven, "p0", lastTrack)).toBe(false);
-    const at = (round: number) =>
-      givesAwayTheWin(nearly([1000, 9000], round), "p0", lastTrack);
-    expect(at(19)).toBe(true);
-    expect(at(20)).toBe(false);
   });
 
   it.each(["on the way", "as an extra build"])(
@@ -541,6 +538,41 @@ describe("extraBuild", () => {
     expect(at(1750)).toBe(false);
   });
 
+  describe("with a region still far from settled", () => {
+    const far = (cash: number[], round: number) => {
+      // Leaves out three tracks around New Orleans and Jackson.
+      const state = scene({ own: [NEARLY_SETTLED.slice(0, -2)], cash, round });
+      state.rules.landGrant = 0;
+      state.rules.pointsPerRegion = 0;
+      return state;
+    };
+    const next = (state: GameState) =>
+      extraBuild(state, "p0", "balanced", [null]);
+
+    it("finishes the game when ahead, once it has run its usual length", () => {
+      const state = far([20_000, 0], 12);
+      let builds = 0;
+      while (!allSettled(state)) {
+        const track = next(state);
+        expect(track).not.toBeNull();
+        state.owners[track!] = "p0";
+        expect(++builds).toBeLessThanOrEqual(3);
+      }
+      expect(builds).toBeGreaterThan(1);
+    });
+
+    it("waits before then, and when behind", () => {
+      expect(next(far([20_000, 0], 5))).toBeNull();
+      expect(next(far([20_000, 30_000], 12))).toBeNull();
+      expect(next(far([20_000, 30_000], 30))).toBeNull();
+    });
+
+    it("minds the cost to its lead only for a while", () => {
+      expect(next(far([3000, 2500], 12))).toBeNull();
+      expect(next(far([3000, 2500], 19))).not.toBeNull();
+    });
+  });
+
   it("moves on to the next idea when the first gives away the win", () => {
     const state = scene({
       own: [NEARLY_SETTLED],
@@ -550,6 +582,28 @@ describe("extraBuild", () => {
     const track = extraBuild(state, "p0", "balanced", ["Memphis"]);
     expect(track).not.toBeNull();
     expect(givesAwayTheWin(state, "p0", track!)).toBe(false);
+  });
+});
+
+describe("a leader whose own network is boxed in", () => {
+  it("rides to the last region and builds from the train", () => {
+    let state = scene({
+      own: [[], NEARLY_SETTLED.slice(0, -1)],
+      home: "Omaha",
+      cash: [20_000, 0],
+      round: 12,
+    });
+    for (const track of boardOf(state).tracksAt.get("Omaha")!)
+      state.owners[track] = "p1";
+    expect(allSettled(state)).toBe(false);
+    let memory = newMemory(1);
+    while (state.finalRound === null) {
+      ({ state, memory } = playTurn(state, memory));
+      if (state.finalRound === null)
+        state = must(state, { type: "endTurn", player: "p1" });
+      expect(state.round).toBeLessThan(18);
+    }
+    expect(state.spikeBy).toBe("p0");
   });
 });
 
@@ -575,7 +629,9 @@ describe("opening", () => {
     state.phase = { kind: "chooseHome" };
     for (const player of state.players) player.home = null;
     const { state: offered } = withOffer(state, "Amarillo", "Mobile");
-    offered.offers["Texas/Oklahoma"]![0]!.payout = 1500;
+    offered.offers["Texas/Oklahoma"]!.find(
+      (t) => t.from === "Amarillo",
+    )!.payout = 1500;
     const seeds = Array.from({ length: 400 }, (_, i) => i);
     const picks = (style: BotStyle) =>
       seeds.filter((s) => pickHome(offered, style, s)[0] === "Amarillo").length;

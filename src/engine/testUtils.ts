@@ -12,6 +12,13 @@ import { createGame, newTrain } from "./setup.ts";
 import { makeTicket } from "./tickets.ts";
 import type { Action, GameState, Ticket } from "./types.ts";
 
+/** Fixed prices, so that tuning the real ones breaks no test. */
+const TEST_RULES: Partial<Rules> = {
+  trackCostPerSpace: 200,
+  landGrant: 300,
+  pointsPerRegion: 5,
+};
+
 export function newGame(
   players = 2,
   seed = 1,
@@ -23,7 +30,7 @@ export function newGame(
       name: `P${i}`,
       bot: null,
     })),
-    rules,
+    rules: { ...TEST_RULES, ...rules },
   });
 }
 
@@ -67,7 +74,7 @@ export function inTurn(
   return state;
 }
 
-/** Replaces the region's first offer. */
+/** Replaces the city's first offer, if it has one. */
 export function withOffer(
   state: GameState,
   from: CityId,
@@ -76,7 +83,9 @@ export function withOffer(
   const next = structuredClone(state);
   const board = boardOf(next);
   const ticket = makeTicket(next.rules, board, next.nextTicketId++, from, to);
-  next.offers[board.cities.get(from)!.region]![0] = ticket;
+  const offers = next.offers[board.cities.get(from)!.region]!;
+  const slot = offers.findIndex((t) => t.from === from);
+  offers[slot < 0 ? offers.length : slot] = ticket;
   return { state: next, ticket };
 }
 
@@ -141,7 +150,11 @@ export function expectSound(state: GameState): void {
 
   expect(Object.keys(state.offers)).toStrictEqual(board.regions);
   for (const region of board.regions)
-    expect(state.offers[region]).toHaveLength(rules.ticketsPerRegion);
+    expect(state.offers[region]!.map((t) => t.from)).toStrictEqual(
+      board.citiesByRegion
+        .get(region)!
+        .flatMap((city) => Array(rules.ticketsPerCity).fill(city)),
+    );
 }
 
 /** So that any write to `value` throws. */

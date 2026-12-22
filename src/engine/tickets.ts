@@ -41,12 +41,12 @@ function drawCity(
 export function drawTicket(
   rules: Rules,
   board: Board,
-  region: RegionId,
+  from: CityId,
   id: TicketId,
   rng: RngState,
 ): [Ticket, RngState] {
-  const [from, afterFrom] = drawCity(rules, board, region, rng);
-  const [localRoll, afterRoll] = nextFloat(afterFrom);
+  const { region } = board.cities.get(from)!;
+  const [localRoll, afterRoll] = nextFloat(rng);
 
   let to: CityId;
   let next: RngState;

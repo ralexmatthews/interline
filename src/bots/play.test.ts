@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGame, type GameState } from "../engine/index.ts";
 import { expectSound, inTurn, must } from "../engine/testUtils.ts";
-import { playGame } from "./play.ts";
+import { MAX_ROUNDS, playGame } from "./play.ts";
 import { summarize } from "./stats.ts";
 import { STYLES, type BotStyle } from "./styles.ts";
 
@@ -29,7 +29,7 @@ describe("playGame", () => {
         expect(final.phase.kind).toBe("gameOver");
         expect(last).toBe(final);
         expect(final.players.map((p) => p.bot)).toStrictEqual(seats);
-        expect(final.round).toBeLessThanOrEqual(21);
+        expect(final.round).toBeLessThan(MAX_ROUNDS);
         expect(turns).toStrictEqual(seats.map(() => final.round));
         const start = createGame({
           seed,
@@ -41,14 +41,16 @@ describe("playGame", () => {
     30_000,
   );
 
-  it("takes rule overrides", () => {
-    const { final } = playGame({
+  it("takes rule overrides and stops after a round", () => {
+    const { final, turns } = playGame({
       seed: 1,
       styles: ["balanced", "compact"],
-      rules: { roundCap: 2 },
+      rules: { toll: 150 },
+      maxRounds: 2,
     });
-    expect(final.rules.roundCap).toBe(2);
-    expect(final.round).toBe(2);
+    expect(final.rules.toll).toBe(150);
+    expect(final.phase.kind).toBe("turn");
+    expect(turns).toStrictEqual([2, 2]);
   });
 });
 
@@ -117,7 +119,7 @@ describe("summarize", () => {
     expect(summary).toStrictEqual({
       games: 3,
       rounds: { p10: 8, p50: 12, p90: 21 },
-      hitCap: 1 / 3,
+      unfinished: 1 / 3,
       score: 38 / 6,
       tickets: 4,
       tracks: 1,

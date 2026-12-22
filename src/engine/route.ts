@@ -194,7 +194,7 @@ export function planRoutes(
       trackCost: cost,
       grants: newCities.size * rules.landGrant,
       short: Math.max(0, end.paid - player.cash),
-      tooLate: state.round + turns - 1 > (state.finalRound ?? rules.roundCap),
+      tooLate: state.round + turns - 1 > (state.finalRound ?? Infinity),
     };
   };
   // Arrivals are in time order, and by cost within the same time.

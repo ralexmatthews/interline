@@ -175,11 +175,9 @@ describe("claiming", () => {
     const state = must(before, claim(before, offered.ticket.id));
     expect(train(state).tickets).toEqual([offered.ticket]);
     const offers = state.offers.Heartland!;
-    expect(offers).toHaveLength(6);
+    expect(offers).toHaveLength(before.offers.Heartland!.length);
     expect(offers[0]!.id).toBe(before.nextTicketId);
-    expect(boardOf(state).cities.get(offers[0]!.from)!.region).toBe(
-      "Heartland",
-    );
+    expect(offers[0]!.from).toBe("Kansas City");
     expect(offers.slice(1)).toEqual(before.offers.Heartland!.slice(1));
     expect(state.nextTicketId).toBe(before.nextTicketId + 1);
     expect(state.rng).not.toBe(before.rng);

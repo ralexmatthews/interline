@@ -18,23 +18,23 @@ export type Rules = {
   buildsWithCrew: number;
   crewCost: number;
   starterTracks: number;
-  ticketsPerRegion: number;
+  /** Always face up in every city. */
+  ticketsPerCity: number;
   localShare: number;
   capitalWeight: number;
   settledCities: number;
-  roundCap: number;
   cashPerPoint: number;
   pointsPerRegion: number;
 };
 
 export const DEFAULT_RULES: Rules = {
   startingCash: 2000,
-  trackCostPerSpace: 200,
+  trackCostPerSpace: 300,
   shortPayoutPerSpace: 100,
   longPayoutPerSpace: 200,
   longTicketFrom: 5,
   toll: 100,
-  landGrant: 300,
+  landGrant: 0,
   speeds: [5, 7, 10],
   speedCosts: [1000, 2000],
   startingSlots: 2,
@@ -46,13 +46,12 @@ export const DEFAULT_RULES: Rules = {
   buildsWithCrew: 2,
   crewCost: 1000,
   starterTracks: 3,
-  ticketsPerRegion: 6,
+  ticketsPerCity: 3,
   localShare: 0.75,
   capitalWeight: 3,
   settledCities: 4,
-  roundCap: 20,
   cashPerPoint: 250,
-  pointsPerRegion: 5,
+  pointsPerRegion: 15,
 };
 
 export function trackCost(rules: Rules, track: { spaces: number }): number {

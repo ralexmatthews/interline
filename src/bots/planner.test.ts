@@ -101,6 +101,7 @@ describe("planTrain", () => {
         round: 20,
         [where]: [["Kansas City", "Chicago"]],
       });
+      state.finalRound = 20;
       expect(planTrain(state, 0, "balanced", null)).not.toBeNull();
       state.players[0]!.trains[0]!.movesLeft = 4;
       expect(planTrain(state, 0, "balanced", null)).toBeNull();

@@ -1,4 +1,4 @@
-# Rules (v1, balance-tested with bots, not yet played by people)
+# Rules (v2, changed after Alex's first full game)
 
 2 to 6 players. Each player runs a railroad: build track, carry tickets between cities, and finish with the best score.
 
@@ -21,19 +21,19 @@
 ## Tickets
 
 - A ticket has an origin city, a destination city, and a payout.
-- Every region has its own tickets, and all of them start in that region. For now each new ticket is made at random, so there is no fixed deck and tickets never run out. About 75% end in the same region and 25% end in another region in play, with no forced split: if a region only has small tickets, that is a reason to travel.
-- Capitals come up more often. In the simulator a capital is 3 times as likely as any other city to be the origin, and 3 times as likely to be the destination of an out-of-region ticket.
-- **6 tickets are face up per region.** Everyone sees all of them. A claimed ticket is replaced right away.
+- **Every city always has 3 tickets face up**, and all of them start there. Everyone sees all of them. A claimed ticket is replaced right away by a new one from the same city.
+- Each new ticket is made at random, so there is no fixed deck and tickets never run out. About 75% end in the same region and 25% end in another region in play, with no forced split: if a region only has small tickets, that is a reason to travel.
+- A capital is 3 times as likely as any other city to be the destination of an out-of-region ticket.
 - Payout uses the shortest route on the board in play, no matter who owns what:
   - under 5 spaces: $100 per space
   - 5 spaces or more: $200 per space
 
 ## Setup
 
-1. Deal 6 tickets face up in each region in play.
+1. Deal 3 tickets face up in every city in play.
 2. Each player gets $2,000.
 3. In turn order, each player picks a different home city and puts a train there.
-4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3). They are free, whatever their length. The first touches home; later ones connect to your network. Setup builds earn no land grants, but the cities they touch count as having rail. A starter pick is skipped if every track in reach is taken. A starter track may join two cities already in your network.
+4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3). They are free, whatever their length. The first touches home; later ones connect to your network. A starter pick is skipped if every track in reach is taken. A starter track may join two cities already in your network.
 
 ## Your turn
 
@@ -42,14 +42,12 @@ Do these in any order, and mix them freely during movement:
 - **Move** each train up to its speed (starts at 5 spaces). Trains run on any built track. A train may stop partway along a track and carry on next turn in the same direction.
 - **Claim** a ticket whose origin is the city your train is in. Each train holds up to 2.
 - **Deliver** a ticket when the train carrying it reaches the destination. You are paid immediately.
-- **Build 1 track** for $200 per space. It must touch your network or a city one of your trains is in. You can build in the middle of a move and use the track right away.
+- **Build 1 track** for $300 per space. It must touch your network or a city one of your trains is in. You can build in the middle of a move and use the track right away.
 - **Upgrade** once per turn, with a train in any capital.
 
 A train with no moves left can still claim a ticket or buy an upgrade.
 
 **Tolls:** entering a rival's track costs $100 per track, whatever its length, paid to the owner. You cannot enter if you cannot pay.
-
-**Land grants:** when your track brings rail to a city that has none, you get $300 from the bank. A track can earn this for both ends. You need the full price in cash to build. A land grant is paid after, so it cannot help pay for its own track.
 
 **Blocking:** buying up the tracks around a city to keep rivals from connecting a region is allowed on purpose. They can still ride those tracks for the toll.
 
@@ -71,13 +69,13 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 - Before everything is linked, the main network is the piece with the most capitals, then the most cities.
 - When every region in play is settled on **one connected network**, the Golden Spike is driven.
 - Finish the current round, then play one more full round. Everyone gets the same number of turns.
-- If it never happens, the game ends after round 20.
+- There is no round cap. Only the spike ends the game.
 - There is no bonus for driving the spike, on purpose: it would pay people to rush.
 
 ## Scoring
 
 - 1 point per $250 cash left (round down)
-- 5 points per region connected: your **own** tracks link all 6 of its cities. The route may pass through other regions. More than one player can score the same region.
+- 15 points per region connected: your **own** tracks link all 6 of its cities. The route may pass through other regions. More than one player can score the same region.
 - Tracks, upgrades, and undelivered tickets are worth nothing.
 - Ties go to most regions connected, then most tickets delivered, then a shared win.
 
@@ -86,23 +84,22 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 | Name | Value |
 |---|---|
 | Starting cash | 2000 |
-| Track cost per space | 200 |
+| Track cost per space | 300 |
 | Short / long payout per space | 100 / 200 |
 | Long ticket starts at | 5 spaces |
 | Toll per track | 100 |
-| Land grant per new city | 300 |
+| Land grant per new city | 0 (off) |
 | Train speeds | 5 / 7 / 10 |
 | Ticket slots | 2, up to 3 |
-| Face-up tickets per region | 6 |
+| Face-up tickets per city | 3 |
 | Local share of tickets | 75% |
-| Capital weight for tickets | 3 |
+| Capital weight for ticket destinations | 3 |
 | Starter tracks | 3, free |
 | Builds per turn | 1 (2 with a crew) |
 | Most trains | 2 |
 | Cities needed to settle a region | 4, including the capital |
 | Cash per point | 250 |
-| Points per connected region | 5 |
-| Round cap | 20 |
+| Points per connected region | 15 |
 | Upgrade costs | see above |
 
 ## Not decided yet
@@ -119,9 +116,12 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 - National contracts: one huge job everybody races for
 - Bonus for your first delivery to each region
 - Unclaimed tickets slowly going up in value
+- Regions that pay during play: once you connect one, your deliveries into it earn extra
 
 ## Rejected, with reasons
 
+- Land grants ($300 for bringing rail to a new city): they paid for most tracks, so it hardly mattered which one you built. The engine can still pay them if `landGrant` is set
+- A round cap: Alex wants the network to end the game, not a clock
 - Running out of track pieces as a limit or an ending: too Ticket to Ride
 - A fixed number of rounds as the main ending: Alex prefers an event
 - Points per ticket or per track: rewarded running in circles and building without thinking

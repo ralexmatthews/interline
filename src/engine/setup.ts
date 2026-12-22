@@ -68,21 +68,23 @@ export function createGame(options: {
   let nextTicketId = 0;
   const offers: Record<string, Ticket[]> = {};
   for (const region of board.regions) {
-    offers[region] = Array.from({ length: rules.ticketsPerRegion }, () => {
-      const [ticket, next] = drawTicket(
-        rules,
-        board,
-        region,
-        nextTicketId++,
-        rng,
-      );
-      rng = next;
-      return ticket;
-    });
+    offers[region] = board.citiesByRegion.get(region)!.flatMap((city) =>
+      Array.from({ length: rules.ticketsPerCity }, () => {
+        const [ticket, next] = drawTicket(
+          rules,
+          board,
+          city,
+          nextTicketId++,
+          rng,
+        );
+        rng = next;
+        return ticket;
+      }),
+    );
   }
 
   return {
-    version: 1,
+    version: 2,
     seed,
     rng,
     rules,

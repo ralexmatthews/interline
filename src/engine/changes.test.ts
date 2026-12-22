@@ -102,6 +102,7 @@ describe("changesBetween", () => {
 
   it("reports a new turn, and the end", () => {
     const state = inTurn(["Dallas", "Chicago"], { round: 20 });
+    state.finalRound = 20;
     const end = { type: "endTurn", ...p0 } as const;
     expect(after(state, end)).toStrictEqual([
       { kind: "turn", player: "p1", round: 20 },

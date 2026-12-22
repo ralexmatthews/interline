@@ -17,11 +17,11 @@ import { STYLES, type BotStyle } from "./styles.ts";
 
 /** Rounds a game usually lasts, by player count. */
 const EXPECTED_ROUNDS: Record<number, number> = {
-  2: 12,
-  3: 13,
-  4: 15,
-  5: 16,
-  6: 17,
+  2: 13,
+  3: 16,
+  4: 18,
+  5: 19,
+  6: 20,
 };
 /** Fewest turns to expect while the spike is not driven. */
 const MIN_TURNS_LEFT = 3;
@@ -50,15 +50,17 @@ export type Route = {
   firstTrack: TrackId | null;
 };
 
+/** How far a game with no spike yet has run past its usual length. */
+export function roundsOver({ round, players }: GameState): number {
+  return Math.max(0, round - EXPECTED_ROUNDS[players.length]!);
+}
+
 /** Turns the current player expects to have, counting this one. */
 export function turnsLeft(state: GameState): number {
-  const { round, finalRound, rules, players } = state;
+  const { round, finalRound, players } = state;
   if (finalRound !== null) return finalRound - round + 1;
   const expected = EXPECTED_ROUNDS[players.length]! - round + 1;
-  return Math.min(
-    Math.max(expected, MIN_TURNS_LEFT),
-    rules.roundCap - round + 1,
-  );
+  return Math.max(expected, MIN_TURNS_LEFT);
 }
 
 /** Share of a track's cost the bot counts as lost. */

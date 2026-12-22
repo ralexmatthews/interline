@@ -8,6 +8,9 @@ import {
 import { decide, newMemories } from "./decide.ts";
 import type { BotStyle } from "./styles.ts";
 
+/** Bots normally finish long before this. */
+export const MAX_ROUNDS = 80;
+
 /** `turns` counts the turns each player ended. */
 export type GameRecord = {
   final: GameState;
@@ -19,9 +22,11 @@ export function playGame(options: {
   seed: number;
   styles: BotStyle[];
   rules?: Partial<Rules>;
+  /** Stops an unfinished game after this round. */
+  maxRounds?: number;
   onState?: (state: GameState) => void;
 }): GameRecord {
-  const { seed, styles, rules, onState } = options;
+  const { seed, styles, rules, maxRounds = MAX_ROUNDS, onState } = options;
   let state = createGame({
     seed,
     players: styles.map((bot, i) => ({ name: `P${i}`, bot })),
@@ -32,7 +37,7 @@ export function playGame(options: {
   const actions: Action[] = [];
   const turns = styles.map(() => 0);
   onState?.(state);
-  while (state.phase.kind !== "gameOver") {
+  while (state.phase.kind !== "gameOver" && state.round <= maxRounds) {
     const seat = state.current;
     const { action, memory } = decide(state, memories[seat]!);
     const result = applyAction(state, action);

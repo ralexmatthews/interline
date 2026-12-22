@@ -107,7 +107,7 @@ const claim: Apply<"claim"> = (draft, action) => {
   const [dealt, rng] = drawTicket(
     draft.rules,
     boardOf(draft),
-    region,
+    ticket.from,
     draft.nextTicketId++,
     draft.rng,
   );
@@ -159,7 +159,7 @@ const upgrade: Apply<"upgrade"> = (draft, action) => {
 const endTurn: Apply<"endTurn"> = (draft) => {
   const next = (draft.current + 1) % draft.players.length;
   if (next === 0) {
-    if (draft.round >= (draft.finalRound ?? draft.rules.roundCap)) {
+    if (draft.finalRound !== null && draft.round >= draft.finalRound) {
       draft.phase = { kind: "gameOver", winners: winnersOf(draft) };
       return;
     }

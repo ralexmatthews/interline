@@ -128,11 +128,10 @@ describe("turnsLeft", () => {
   const four = ["Kansas City", "Chicago", "Dallas", "Atlanta"];
 
   it.each([
-    [1, 15],
-    [13, 3],
-    [15, 3],
-    [19, 2],
-    [20, 1],
+    [1, 18],
+    [16, 3],
+    [18, 3],
+    [40, 3],
   ])("in round %i of a 4-player game is %i", (round, turns) => {
     expect(turnsLeft(inTurn(four, { round }))).toBe(turns);
   });
@@ -143,10 +142,5 @@ describe("turnsLeft", () => {
     expect(turnsLeft(state)).toBe(2);
     state.round = 10;
     expect(turnsLeft(state)).toBe(1);
-  });
-
-  it("uses the round cap from the rules", () => {
-    const state = inTurn(four, { round: 9, rules: { roundCap: 10 } });
-    expect(turnsLeft(state)).toBe(2);
   });
 });
