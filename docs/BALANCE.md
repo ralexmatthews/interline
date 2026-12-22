@@ -1,6 +1,6 @@
 # Balance notes
 
-From roughly 200,000 simulated games. These are bots, so trust them for broken math, not for whether the game is fun.
+From roughly 200,000 games in the C simulator. These are bots, so trust them for broken math, not for whether the game is fun.
 
 ## With the current rules
 
@@ -49,13 +49,40 @@ Typical 4-player game, per player: 14 tracks, 19 tickets, $15,700 income (80% fr
 
 ## Running the simulator
 
-The simulator still includes the free move for stuck trains, which is no longer in the rules. Removing it barely changes the results.
+Balancing now happens with `pnpm sim`, which plays the TypeScript engine and bots. Any plain number rule can be overridden by name, and the same command gives the same numbers.
+
+    pnpm sim players=4 games=400 seed=1
+    pnpm sim players=4 games=400 seed=1 landGrant=400 secondTrainCost=3000
+
+## `pnpm sim` results
+
+The results above came from the C simulator and are kept as history. These are from the TypeScript engine, seed 1:
+
+| | 2 players (600 games) | 4 players (400 games) | 6 players (100 games) |
+|---|---|---|---|
+| Rounds p10 / p50 / p90 | 8 / 10 / 15 | 11 / 13 / 20 | 12 / 16 / 21 |
+| Hit the round cap | 2.3% | 7.2% | 6.0% |
+| Score | 32.5 | 48.6 | 62.0 |
+| Tickets | 14.5 | 18.8 | 19.3 |
+| Tracks | 12.0 | 13.9 | 14.3 |
+| Regions | 1.46 | 1.65 | 1.72 |
+| Balanced win/fair | 0.94 | 1.09 | 1.20 |
+| Compact | 1.36 | 1.44 | 1.34 |
+| Sprawler | 1.09 | 1.01 | 1.25 |
+| Long hauler | 0.76 | 0.90 | 1.00 |
+| Local looper | 0.87 | 0.52 | 0.11 |
+
+Score, tickets, tracks and regions are per player. 100 games are too few to compare styles with 6 players.
+
+The C simulator drew a slightly higher share of local tickets than its 75% setting (about 77% with 2 players, 74% with 4). The engine uses exactly 75%, so expect ticket counts to differ from C by about 3%.
+
+## The C simulator
+
+Still needed for the goober check, which `pnpm sim` does not have. It includes the free move for stuck trains, which is no longer in the rules. Removing it barely changes the results.
 
     cd sim
     gcc -O3 -o sim rail-sim.c -lm
-    ./sim n=4 games=1000
     ./sim n=4 games=1000 mode=goober
     ./sim n=2 games=1 trace=1 rng=5
-    ./sim n=4 games=1000 grant=400 train=3000
 
-`trace=1` prints a whole game move by move. The city list in `rail-map.h` was generated from `data/rail-map.json`, so regenerate it if the map changes. Once the TypeScript engine can run bot games, move balancing there and retire this.
+`trace=1` prints a whole game move by move. The city list in `rail-map.h` was generated from `data/rail-map.json`, so regenerate it if the map changes.

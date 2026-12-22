@@ -37,6 +37,12 @@ Hard requirements, whatever the stack:
 - **Save after every action.** Games can last over an hour and must survive the app being closed.
 - **Bots use the same `legalActions` / `applyAction` as people.**
 
+## Commands
+
+- `pnpm check`: types, lint, format and tests
+- `pnpm test`: tests only
+- `pnpm sim players=4 games=200 seed=1`: bot games and a summary; any number rule can be overridden by name
+
 ## Working with Alex
 
 - Full-stack developer, strong in TypeScript and React. The project is 100% vibe-coded, so favor simple, well-documented tools over clever ones.
