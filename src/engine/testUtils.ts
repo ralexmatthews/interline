@@ -17,6 +17,7 @@ import type { Action, GameState, Ticket } from "./types.ts";
 const TEST_RULES: Partial<Rules> = {
   trackCostPerSpace: 200,
   landGrant: 300,
+  slotCost: 750,
   pointsPerRegion: 5,
   orderPay1: 400,
   orderPay2: 1000,

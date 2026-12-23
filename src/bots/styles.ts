@@ -36,7 +36,7 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     bigOrders: 1,
     awayPay: 0.5,
     ownCargo: 1,
-    upgrades: { slot: 6, speed7: 5 },
+    upgrades: { slot: 6, speed7: 5, train: 7, speed10: 6 },
   },
   hauler: {
     trackValue: 0.55,
@@ -45,7 +45,7 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     bigOrders: 1.3,
     awayPay: 1,
     ownCargo: 1,
-    upgrades: { slot: 5, speed7: 5, speed10: 6 },
+    upgrades: { slot: 5, speed7: 5, train: 7, speed10: 6 },
   },
   specialist: {
     trackValue: 0.5,
@@ -53,8 +53,8 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     buildReserve: 300,
     bigOrders: 1.1,
     awayPay: 1,
-    ownCargo: 1.5,
-    upgrades: { slot: 6, speed7: 5, train: 7 },
+    ownCargo: 1.2,
+    upgrades: { slot: 6, speed7: 5, train: 7, speed10: 6 },
   },
   sprawler: {
     trackValue: 0.75,

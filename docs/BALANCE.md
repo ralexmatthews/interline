@@ -2,6 +2,51 @@
 
 From roughly 200,000 games in the C simulator. These are bots, so trust them for broken math, not for whether the game is fun.
 
+## Rules v3: cargo
+
+Changed on 2026-12-22: cargo replaces tickets, and the third slot costs $1,500. These games use seeds that were never used for tuning (from 1001 up), with a random style in every seat:
+
+| | 2 players (60 games) | 3 (60) | 4 (180) | 5 (40) | 6 (40) |
+|---|---|---|---|---|---|
+| Rounds p10 / p50 / p90 | 10 / 13 / 15 | 12 / 14 / 19 | 14 / 18 / 22 | 14 / 20 / 29 | 18 / 27 / 37 |
+| Longest | 26 | 28 | 30 | 35 | 40 |
+| Score | 103 | 166 | 227 | 290 | 408 |
+| Share from regions | 27% | 21% | 16% | 13% | 10% |
+| Loads delivered | 49.9 | 75.6 | 100.1 | 121.9 | 164.9 |
+| Tracks | 13.1 | 16.3 | 17.6 | 18.2 | 18.8 |
+| Regions | 1.86 | 2.33 | 2.48 | 2.60 | 2.65 |
+| Income per round | $2,435 | $3,407 | $4,016 | $4,357 | $4,635 |
+| Income from double pay | 15% | 20% | 21% | 23% | 24% |
+| Ever buys a third slot | 86% | 98% | 98% | 98% | 98% |
+| First to connect win/fair | 1.17 | 1.40 | 1.04 | 1.12 | 1.05 |
+| Roamer win/fair | 1.09 | 0.97 | 0.93 | 0.79 | 0.96 |
+| Homebody | 1.41 | 1.15 | 1.08 | 1.16 | 0.75 |
+| Hauler | 1.21 | 0.97 | 0.99 | 0.95 | 1.12 |
+| Specialist | 0.25 | 0.62 | 0.70 | 0.47 | 1.08 |
+| Sprawler | 0.74 | 1.12 | 1.29 | 1.44 | 1.15 |
+
+Every game ended on its own. Score, loads, tracks and regions are per player; income counts deliveries and tolls. The win rates are rough: give or take 0.3 with 4 players, and 0.3 to 0.7 with the others. The middle length with 6 players is anywhere from 23 to 30 rounds.
+
+**What changed in the bots**
+
+- Homebody and hauler buy a second train, and homebody and specialist buy the fastest speed. Without them, homebody won 0.18 times its share with 4 players.
+- The specialist favors its own cargo less (1.2 times, was 1.5).
+- A bot in the lead works toward the spike with 7 turns left, not 3. This looked good at first, but games ended up about as long as before.
+
+**Tried and undone**
+
+- Bots that expect more income and pay more for a region: no real change.
+- Leaders who stop minding the cost of the ending sooner: no real change.
+- 20 points per region: no real change in length or regions.
+
+**Still off**
+
+- **Money swamps regions.** Bots earn over twice what they did with tickets, and regions are 16% of the score with 4 players, down from 31%.
+- **One train cannot keep up.** The hauler with one train won about 0.5 times its share with 4 players, and none of 40 games with 6. Now every style buys two.
+- **Upgrades are not a choice.** Nearly everyone buys nearly everything by about round 10. The slot is never the first upgrade, but only because bots list speed first, so that says nothing about its price.
+- **Games of 6 drag.** In two of three games followed turn by turn, regions nobody needed stayed empty while cash piled up. Then the leader linked them, one track a turn.
+- The specialist is the weakest style with 2 to 5 players.
+
 ## Rules v2: longer games
 
 Changed on 2026-12-22, after Alex's first full game felt too short, track felt free and regions felt pointless: track $300 a space, no land grants, 3 tickets in every city, 15 points per region, no round cap. Before this, land grants brought the average track from $345 down to about $140.

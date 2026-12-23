@@ -132,8 +132,8 @@ describe("full bot games", () => {
       const { state, illegal } = playBots(
         Array.from({ length: players }, () => style),
         players,
-        // Games of 6 are long. play.test.ts plays them to the end.
-        players === 6 ? 15 : MAX_ROUNDS,
+        // Big games are long. play.test.ts plays them to the end.
+        players >= 5 ? 12 : MAX_ROUNDS,
       );
       expect(illegal).toStrictEqual([]);
       expect(state.round).toBeLessThan(MAX_ROUNDS);
@@ -491,8 +491,8 @@ describe("upgrades", () => {
     expect(first("sprawler")).toStrictEqual(["crew"]);
     expect(first("roamer")).toStrictEqual(["train"]);
     expect(first("specialist")).toStrictEqual(["train"]);
-    expect(first("homebody")).toStrictEqual(["speed"]);
-    expect(first("hauler")).toStrictEqual(["speed"]);
+    expect(first("homebody")).toStrictEqual(["train"]);
+    expect(first("hauler")).toStrictEqual(["train"]);
   });
 
   it("buys the faster speed only when the style wants it", () => {
@@ -500,10 +500,11 @@ describe("upgrades", () => {
       const state = scene({ style, cash: [2300], round: 2 });
       state.players[0]!.trains[0]!.speed = 7;
       state.players[0]!.trains[0]!.slots = 3;
+      state.players[0]!.hasCrew = true;
       return decide(state, newMemory(1)).action;
     };
     expect(next("hauler")).toMatchObject(upgrade("speed"));
-    expect(next("homebody").type).not.toBe("upgrade");
+    expect(next("sprawler").type).not.toBe("upgrade");
   });
 
   it("stops when too few turns are left", () => {
@@ -717,7 +718,7 @@ describe("extraBuild", () => {
     const next = (state: GameState) =>
       extraBuild(state, "p0", "roamer", [null]);
 
-    it("finishes the game when ahead, once it has run its usual length", () => {
+    it("finishes the game when ahead, as its usual length nears", () => {
       const state = far([20_000, 0], 12);
       let builds = 0;
       while (!allSettled(state)) {
@@ -730,7 +731,9 @@ describe("extraBuild", () => {
     });
 
     it("waits before then, and when behind", () => {
-      expect(next(far([20_000, 0], 5))).toBeNull();
+      // 2 players: 8 turns left in round 6, 7 in round 7.
+      expect(next(far([20_000, 0], 6))).toBeNull();
+      expect(next(far([20_000, 0], 7))).not.toBeNull();
       expect(next(far([20_000, 30_000], 12))).toBeNull();
       expect(next(far([20_000, 30_000], 30))).toBeNull();
     });

@@ -49,7 +49,7 @@ export const DEFAULT_RULES: Rules = {
   speedCosts: [1000, 2000],
   startingSlots: 2,
   maxSlots: 3,
-  slotCost: 750,
+  slotCost: 1500,
   maxTrains: 2,
   secondTrainCost: 3500,
   buildsPerTurn: 1,

@@ -42,7 +42,7 @@ const EXPECTED_INCOME = 350;
 /** The most a bot pays for a track just to end the game. */
 const MAX_ENDING_COST = 1200;
 /** With this many turns left, a bot in the lead works toward the spike. */
-const ENDING_TURNS = 3;
+const ENDING_TURNS = 7;
 /** This many rounds over, it does so whatever that costs its lead. */
 const ENDING_PATIENCE = 6;
 
