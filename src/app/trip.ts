@@ -2,73 +2,33 @@ import type { CityId, TrackId } from "../data/railMap.ts";
 import {
   boardOf,
   checkAction,
-  findOffer,
   ownerOf,
   planRoutes,
   type Action,
   type GameState,
   type RouteChoices,
-  type Ticket,
-  type TicketId,
 } from "../engine/index.ts";
 
 export type Selection =
   /** During a turn, somewhere to ride to. */
-  | { kind: "city"; city: CityId }
-  | { kind: "track"; track: TrackId }
-  | { kind: "ticket"; ticket: TicketId };
-
-/** `train` is null for a ticket on offer. */
-export type FoundTicket = {
-  ticket: Ticket;
-  player: number | null;
-  train: number | null;
-};
-
-export function findTicket(state: GameState, id: TicketId): FoundTicket | null {
-  const offer = findOffer(state, id);
-  if (offer) return { ticket: offer.ticket, player: null, train: null };
-  for (const [player, { trains }] of state.players.entries())
-    for (const [train, { tickets }] of trains.entries()) {
-      const ticket = tickets.find((t) => t.id === id);
-      if (ticket) return { ticket, player, train };
-    }
-  return null;
-}
+  { kind: "city"; city: CityId } | { kind: "track"; track: TrackId };
 
 export type Trip = {
   train: number;
   stops: CityId[];
-  /** Still to be claimed on the way. */
-  pickup: Ticket | null;
   choices: RouteChoices;
 };
 
 /** The routes a selection asks for, if any. */
 export function tripFor(
   state: GameState,
-  selectedTrain: number,
+  train: number,
   selection: Selection | null,
 ): Trip | null {
-  let train = selectedTrain;
-  let pickup: Ticket | null = null;
-  let stops: CityId[];
-  if (selection?.kind === "city") {
-    stops = [selection.city];
-  } else if (selection?.kind === "ticket") {
-    const found = findTicket(state, selection.ticket);
-    if (!found) return null;
-    if (found.train === null) {
-      pickup = found.ticket;
-      stops = [pickup.from, pickup.to];
-    } else {
-      if (found.player !== state.current) return null;
-      train = found.train;
-      stops = [found.ticket.to];
-    }
-  } else return null;
+  if (selection?.kind !== "city") return null;
+  const stops = [selection.city];
   const choices = planRoutes(state, train, stops);
-  return choices && { train, stops, pickup, choices };
+  return choices && { train, stops, choices };
 }
 
 /** The end of a built track that means riding along it. */
@@ -88,7 +48,7 @@ export function farEnd(
 /** The next move along a route, or why the train has to stop. */
 export function nextMove(
   state: GameState,
-  { train, pickup, choices }: Trip,
+  { train, choices }: Trip,
   choice: keyof RouteChoices,
 ): { action: Action; stop?: undefined } | { stop: string; action?: undefined } {
   const player = state.players[state.current]!;
@@ -97,8 +57,6 @@ export function nextMove(
   if (position.at === "track") {
     track = position.track;
   } else {
-    if (pickup && position.city === pickup.from)
-      return { stop: "Claim the ticket first." };
     const step = choices[choice].steps[0];
     if (!step) return { stop: "The train is there." };
     track = step.track;

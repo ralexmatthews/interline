@@ -6,6 +6,7 @@ import {
   allSettled,
   boardOf,
   grantFor,
+  payFor,
   trackCost,
   tracksOf,
   type GameState,
@@ -15,8 +16,11 @@ import {
 import { describeChange, money, plural, trackName } from "./describe.ts";
 
 function aboutCity(game: GameState, city: CityId): string {
-  const { region, isCapital } = boardOf(game).cities.get(city)!;
-  return `${city} is ${isCapital ? "the capital of" : "in"} ${region}.`;
+  const { makes } = boardOf(game).cities.get(city)!;
+  const order = game.orders[city]!;
+  const pay = payFor(game, game.players[game.current]!.id, order);
+  const wanted = `${plural(order.loads, "load")} of ${order.cargo}`;
+  return `${city} makes ${makes} and wants ${wanted} for ${money(pay)}.`;
 }
 
 function aboutTrack(game: GameState, track: number): string {
@@ -46,18 +50,13 @@ function aboutRoute(route: TripRoute): string {
 
 function aboutTrip(
   game: GameState,
-  { train, stops, pickup, choices }: Trip,
+  { train, stops, choices }: Trip,
   choice: keyof RouteChoices,
 ): string {
   const { position } = game.players[game.current]!.trains[train]!;
   const here = position.at === "city" ? position.city : null;
-  if (pickup && here === pickup.from)
-    return `${pickup.from} to ${pickup.to} pays ${money(pickup.payout)}. Tap the ticket to claim it.`;
-  if (!pickup && here === stops.at(-1)) return aboutCity(game, here);
-  const facts = aboutRoute(choices[choice]);
-  return pickup
-    ? `${pickup.from} to ${pickup.to} pays ${money(pickup.payout)}. In all, ${facts}`
-    : `To ${stops.at(-1)}: ${facts}`;
+  if (here === stops.at(-1)) return aboutCity(game, here);
+  return `To ${stops.at(-1)}: ${aboutRoute(choices[choice])}`;
 }
 
 /** The one line shown under the board. */

@@ -6,7 +6,7 @@ import {
   must,
   newGame,
   trackId,
-  withOffer,
+  withOrder,
 } from "../engine/testUtils.ts";
 import { messageFor } from "./message.ts";
 
@@ -19,11 +19,9 @@ describe("the message bar", () => {
   it("walks a player through setup", () => {
     let game = newGame(2);
     expect(message(game)).toBe("P0: tap a city to make it your home.");
-    expect(message(game, { kind: "city", city: "Dallas" })).toBe(
-      "Dallas is the capital of Texas/Oklahoma.",
-    );
-    expect(message(game, { kind: "city", city: "Houston" })).toBe(
-      "Houston is in Texas/Oklahoma.",
+    game = withOrder(game, "Omaha", "coal", 2);
+    expect(message(game, { kind: "city", city: "Omaha" })).toBe(
+      "Omaha makes logs and wants 2 loads of coal for $1,000.",
     );
     game = must(game, { type: "chooseHome", player: "p0", city: "Dallas" });
     game = must(game, { type: "chooseHome", player: "p1", city: "Chicago" });
@@ -64,20 +62,10 @@ describe("the message bar", () => {
   });
 
   it("describes the city a train is already in", () => {
-    const game = inTurn(["Dallas", "Chicago"]);
+    let game = inTurn(["Dallas", "Chicago"]);
+    game = withOrder(game, "Dallas", "grain", 1);
     expect(message(game, { kind: "city", city: "Dallas" })).toBe(
-      "Dallas is the capital of Texas/Oklahoma.",
-    );
-  });
-
-  it("says to claim a ticket where it starts", () => {
-    const { state, ticket } = withOffer(
-      inTurn(["Dallas", "Chicago"]),
-      "Dallas",
-      "Houston",
-    );
-    expect(message(state, { kind: "ticket", ticket: ticket.id })).toBe(
-      "Dallas to Houston pays $200. Tap the ticket to claim it.",
+      "Dallas makes oil and wants 1 load of grain for $400.",
     );
   });
 

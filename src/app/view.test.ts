@@ -10,15 +10,17 @@ import {
   withOffer,
   withOrder,
 } from "../engine/testUtils.ts";
-import { floatsBetween, goalsFor, nearestFirst, viewerOf } from "./view.ts";
+import { floatsBetween, goalsFor, openOrders, viewerOf } from "./view.ts";
 
 const at = (city: string) => {
   const { x, y } = boardFor(2).cities.get(city)!;
   return { x, y };
 };
 
-function noOffers(state: GameState): GameState {
-  for (const region of Object.keys(state.offers)) state.offers[region] = [];
+/** Every city wants 1 load of logs, except where told otherwise. */
+function logsWanted(state: GameState): GameState {
+  for (const city of Object.keys(state.orders))
+    state.orders[city] = { cargo: "logs", loads: 1 };
   return state;
 }
 
@@ -71,37 +73,60 @@ describe("goals", () => {
   });
 });
 
-describe("tickets by distance", () => {
-  it("starts with the train's own city, then the nearest", () => {
-    let game = noOffers(inTurn(["Dallas", "Chicago"]));
-    game = withOffer(game, "Chicago", "Dallas").state;
-    game.offers["Texas/Oklahoma"] = [
-      withOffer(game, "Houston", "Dallas").ticket,
-      withOffer(game, "Dallas", "Amarillo").ticket,
-      withOffer(game, "Dallas", "Chicago").ticket,
-    ];
-    const groups = nearestFirst(game, 0);
-    expect(groups.map((g) => [g.city, g.away])).toEqual([
-      ["Dallas", 0],
-      ["Houston", 2],
-      ["Chicago", 9],
-    ]);
-    expect(groups[0]!.tickets.map((t) => t.to)).toEqual([
-      "Chicago",
-      "Amarillo",
+describe("open orders", () => {
+  const start = () => logsWanted(inTurn(["Dallas", "Chicago"]));
+  const names = (game: GameState) => openOrders(game, 0).map((o) => o.city);
+
+  it("lists every city, the train's own first, then the nearest", () => {
+    const orders = openOrders(start(), 0);
+    expect(orders).toHaveLength(boardFor(2).cities.size);
+    expect(orders[0]).toStrictEqual({
+      city: "Dallas",
+      order: { cargo: "logs", loads: 1 },
+      pay: 400,
+      away: 0,
+      ready: false,
+    });
+    const sorted = orders.toSorted(
+      (a, b) => a.away - b.away || a.city.localeCompare(b.city),
+    );
+    expect(orders).toStrictEqual(sorted);
+  });
+
+  it("puts the orders the train can fill on top, nearest of those first", () => {
+    let game = withOrder(start(), "Chicago", "coal", 2);
+    game = withOrder(game, "Houston", "coal", 1);
+    game = withOrder(game, "Dallas", "coal", 3);
+    game = withCargo(game, 0, 0, ["coal", "coal"]);
+    expect(names(game).slice(0, 3)).toEqual(["Houston", "Chicago", "Dallas"]);
+    expect(openOrders(game, 0).map((o) => o.ready)).toEqual([
+      true,
+      true,
+      ...Array(boardFor(2).cities.size - 2).fill(false),
     ]);
   });
 
+  it("shows double pay where the player has earned it", () => {
+    const texas = boardFor(2).citiesByRegion.get("Texas/Oklahoma")!;
+    const inside = [...boardFor(2).tracks.values()].filter(
+      (t) => texas.includes(t.from) && texas.includes(t.to),
+    );
+    const game = start();
+    for (const track of inside) game.owners[track.id] = "p0";
+    const pays = openOrders(withOrder(game, "Chicago", "oil", 2), 0);
+    expect(pays.find((o) => o.city === "Chicago")!.pay).toBe(2000);
+    expect(pays.find((o) => o.city === "Houston")!.pay).toBe(400);
+  });
+
   it("counts from the end of the track the train is on", () => {
-    let game = noOffers(inTurn(["Dallas", "Chicago"]));
-    game = withOffer(game, "Houston", "Dallas").state;
+    const game = start();
     game.players[0]!.trains[0]!.position = {
       at: "track",
       track: trackId("Dallas", "Houston"),
       to: "Houston",
       left: 1,
     };
-    expect(nearestFirst(game, 0)[0]!.away).toBe(1);
+    expect(openOrders(game, 0)[0]).toMatchObject({ city: "Houston", away: 1 });
   });
 });
 

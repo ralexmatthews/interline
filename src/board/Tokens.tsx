@@ -12,7 +12,7 @@ import type { Token } from "../app/tokens.ts";
 import type { Goal } from "../app/view.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import type { Board, Cargo, CityId } from "../data/railMap.ts";
-import type { GameState, Ticket, TripRoute } from "../engine/index.ts";
+import type { GameState, TripRoute } from "../engine/index.ts";
 import { CargoIcon } from "../ui/cargo.tsx";
 import { playerColor } from "../ui/colors.ts";
 import { money, plural, trackName } from "../ui/describe.ts";
@@ -257,9 +257,8 @@ function itemFor(
   }
 }
 
-function pointersTo(goals: Goal[], flagged: Ticket | null, board: Board) {
+function pointersTo(goals: Goal[], board: Board) {
   const wanted = goals.filter((g) => g.mine).map((g) => g.city);
-  if (flagged) wanted.push(flagged.from, flagged.to);
   return [...new Set(wanted)].map((city): Item => {
     const at = board.cities.get(city)!;
     return {
@@ -298,11 +297,10 @@ export function Tokens(props: {
   game: GameState;
   tokens: Token[];
   goals: Goal[];
-  flagged: Ticket | null;
   viewer: number;
   drawRef: Draw;
 }) {
-  const { board, game, tokens, goals, flagged, viewer, drawRef } = props;
+  const { board, game, tokens, goals, viewer, drawRef } = props;
   const train = useGame((s) => s.train);
   const going = useGame((s) => s.going);
   const floats = useGame((s) => s.floats);
@@ -314,7 +312,7 @@ export function Tokens(props: {
     ...(going
       ? []
       : tokens.map((token) => itemFor(token, board, game, train, armed))),
-    ...pointersTo(goals, flagged, board),
+    ...pointersTo(goals, board),
   ];
 
   useLayoutEffect(() => {

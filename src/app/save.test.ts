@@ -22,7 +22,7 @@ function sample(): Omit<Save, "saveVersion" | "map"> {
     round: 0,
     change,
   }));
-  return { state: next, bots: newMemories(5, 2), log, flags: [3, null] };
+  return { state: next, bots: newMemories(5, 2), log };
 }
 
 /** Saves, then changes the stored save. */
@@ -49,7 +49,8 @@ describe("saving", () => {
 
   it.each<[string, (save: Record<string, unknown>) => void, RegExp]>([
     ["another map", (s) => (s.map = "other"), /map/],
-    ["a newer save format", (s) => (s.saveVersion = 4), /version/],
+    ["a newer save format", (s) => (s.saveVersion = 5), /version/],
+    ["a save from the ticket game", (s) => (s.saveVersion = 3), /version/],
     [
       "another game version",
       (s) => ((s.state as { version: number }).version = 1),
@@ -57,7 +58,6 @@ describe("saving", () => {
     ],
     ["no state", (s) => delete s.state, /read/],
     ["too few bot memories", (s) => (s.bots = []), /read/],
-    ["too few flags", (s) => (s.flags = []), /read/],
     ["no log", (s) => delete s.log, /read/],
   ])("refuses a save with %s, and keeps it", (_what, change, message) => {
     const storage = tampered(change);

@@ -5,12 +5,7 @@ import { tokensFor } from "../app/tokens.ts";
 import { gameStore, useGame, useTrip } from "../app/useGame.ts";
 import { goalsFor, viewerOf } from "../app/view.ts";
 import type { TrackId } from "../data/railMap.ts";
-import {
-  boardOf,
-  findOffer,
-  legalActions,
-  type GameState,
-} from "../engine/index.ts";
+import { boardOf, legalActions, type GameState } from "../engine/index.ts";
 import { WATER } from "../ui/colors.ts";
 import { Camera } from "./Camera.tsx";
 import { Cities } from "./Cities.tsx";
@@ -84,16 +79,12 @@ export function BoardView({ game }: { game: GameState }) {
   const train = useGame((s) => s.train);
   const selection = useGame((s) => s.selection);
   const routeChoice = useGame((s) => s.routeChoice);
-  const flags = useGame((s) => s.flags);
   const trip = useTrip();
   const drawRef: Draw = useRef(null);
   const labels = useMemo(() => labelSpots(board), [board]);
   const open = useMemo(() => openTracks(game), [game]);
   const viewer = viewerOf(game);
   const goals = useMemo(() => goalsFor(game, viewer), [game, viewer]);
-  const flag = flags[viewer] ?? null;
-  const flagged =
-    flag === null ? null : (findOffer(game, flag)?.ticket ?? null);
   const tokens = useMemo(
     () => tokensFor(game, { selection, train, routeChoice }, trip),
     [game, selection, train, routeChoice, trip],
@@ -154,7 +145,7 @@ export function BoardView({ game }: { game: GameState }) {
         <Markers
           board={board}
           goals={goals}
-          flagged={flagged}
+          flagged={null}
           viewer={game.players[viewer]!.id}
         />
         <Trains board={board} game={game} selected={train} />
@@ -166,7 +157,6 @@ export function BoardView({ game }: { game: GameState }) {
         game={game}
         tokens={tokens}
         goals={goals}
-        flagged={flagged}
         viewer={viewer}
         drawRef={drawRef}
       />

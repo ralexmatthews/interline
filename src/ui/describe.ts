@@ -1,5 +1,5 @@
 import type { LogEntry } from "../app/save.ts";
-import type { TrackId } from "../data/railMap.ts";
+import type { RegionId, TrackId } from "../data/railMap.ts";
 import {
   boardOf,
   type GameChange,
@@ -28,9 +28,17 @@ export function trackName(state: GameState, id: TrackId): string {
   return `${from}–${to}`;
 }
 
+/** What connecting a region gives. */
+export function rewardFor(state: GameState, region: RegionId): string {
+  const cargo = boardOf(state).specialties.get(region);
+  return cargo
+    ? `double pay for ${cargo}`
+    : `${plural(state.rules.connectedLoads, "load")} a turn from its cities`;
+}
+
 const BOUGHT: Record<Upgrade, string> = {
   speed: "a faster train",
-  slot: "another ticket slot",
+  slot: "another cargo slot",
   crew: "a second construction crew",
   train: "a second train",
 };
@@ -59,10 +67,7 @@ export function describeChange(change: GameChange, state: GameState): string {
     case "dumped":
       return `${name(change.player)} throws away 1 load of ${change.cargo}`;
     case "connected": {
-      const cargo = boardOf(state).specialties.get(change.region);
-      const reward = cargo
-        ? `double pay for ${cargo}`
-        : `${plural(state.rules.connectedLoads, "load")} a turn from its cities`;
+      const reward = rewardFor(state, change.region);
       return `${name(change.player)} connects ${change.region} and gets ${reward}`;
     }
     case "built": {

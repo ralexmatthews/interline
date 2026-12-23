@@ -7,7 +7,6 @@ import {
   newGame,
   trackId,
   withCargo,
-  withOffer,
   withOrder,
 } from "../engine/testUtils.ts";
 import { tokensFor, type Token } from "./tokens.ts";
@@ -337,18 +336,6 @@ describe("riding further", () => {
       { track: trackId("Houston", "New Orleans"), why: null },
     ]);
     expect(only("ride", list)[0]!.stop).toBeNull();
-  });
-
-  it("goes to the pickup first, and no further", () => {
-    const { state, ticket } = withOffer(
-      inTurn(["Dallas", "Chicago"], { own: [OWN] }),
-      "Houston",
-      "New Orleans",
-    );
-    const selection: Selection = { kind: "ticket", ticket: ticket.id };
-    expect(only("ride", tokens(state, { selection }))[0]!.at).toBe("Houston");
-    state.players[0]!.trains[0]!.position = { at: "city", city: "Houston" };
-    expect(only("ride", tokens(state, { selection }))).toEqual([]);
   });
 
   it("offers nothing for the city the train is in", () => {

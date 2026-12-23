@@ -379,7 +379,19 @@ button.plate {
 .satchel {
   right: calc(12px + env(safe-area-inset-right));
   top: calc(12px + env(safe-area-inset-top));
-  gap: 7px;
+  gap: 6px;
+}
+
+.satchel .icon {
+  width: 21px;
+  height: 21px;
+}
+
+.satchel .empty {
+  width: 19px;
+  height: 19px;
+  border: 2px dashed var(--quiet);
+  border-radius: 5px;
 }
 
 .turn {
@@ -508,47 +520,37 @@ button.message {
   color: var(--quiet);
 }
 
-.tabs {
+.order {
   display: flex;
-  border-bottom: 2px solid var(--ink);
-}
-
-.tabs button {
-  flex: 1;
-  border: 0;
-  border-radius: 6px 6px 0 0;
-  background: none;
-}
-
-.tabs [aria-pressed="true"] {
-  background: var(--ink);
-  color: #fff;
-}
-
-.ticket {
-  display: flex;
+  width: 100%;
   align-items: center;
-  border-bottom: 1px solid var(--line);
-}
-
-.ticket button {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: space-between;
   gap: 10px;
   min-height: 48px;
   padding: 6px 4px;
   border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
   background: none;
   text-align: left;
 }
 
-.ticket button.unflag {
-  flex: none;
-  padding: 0 10px;
-  color: var(--quiet);
-  text-decoration: underline;
+.order > span:first-child {
+  flex: 1;
+}
+
+.order .loads {
+  display: flex;
+  gap: 2px;
+}
+
+.order .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.order b {
+  min-width: 56px;
+  text-align: right;
 }
 
 .action {
@@ -655,10 +657,27 @@ button.message {
 
   .players {
     padding: 5px 10px;
+    /* Room for the cargo plate with three slots. */
+    max-width: calc(100vw - 166px);
   }
 
   .players {
     column-gap: 7px;
+  }
+
+  .satchel {
+    gap: 4px;
+    padding: 6px 8px;
+  }
+
+  .satchel .icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .satchel .empty {
+    width: 16px;
+    height: 16px;
   }
 
   .players .rival {

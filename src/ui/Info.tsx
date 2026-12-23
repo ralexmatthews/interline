@@ -1,7 +1,12 @@
 import { gameStore } from "../app/useGame.ts";
-import { boardOf, settledRegions, type GameState } from "../engine/index.ts";
+import {
+  boardOf,
+  connectedRegions,
+  settledRegions,
+  type GameState,
+} from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
-import { money, plural } from "./describe.ts";
+import { money, plural, rewardFor } from "./describe.ts";
 import { Log } from "./Log.tsx";
 
 /** What the board does not show: everyone's money, regions and the log. */
@@ -22,6 +27,11 @@ export function Info({ game }: { game: GameState }) {
               <small>
                 {player.home ?? "No home yet"}, {player.delivered} delivered
               </small>
+              {connectedRegions(game, player.id).map((region) => (
+                <small key={region}>
+                  {region}: {rewardFor(game, region)}
+                </small>
+              ))}
             </span>
             <b>{money(player.cash)}</b>
           </li>

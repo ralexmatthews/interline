@@ -2,8 +2,9 @@ import { isBotTurn, type Sheet } from "../app/store.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import { viewerOf } from "../app/view.ts";
 import type { GameState, Player } from "../engine/index.ts";
+import { CargoIcon } from "./cargo.tsx";
 import { playerColor } from "./colors.ts";
-import { money, plural } from "./describe.ts";
+import { listOf, money, plural } from "./describe.ts";
 import { EndTurn } from "./EndTurn.tsx";
 import { usePause } from "./usePause.ts";
 
@@ -48,12 +49,22 @@ export function Satchel({ game }: { game: GameState }) {
   const viewer = viewerOf(game);
   const { trains } = game.players[viewer]!;
   const train = trains[viewer === game.current ? selected : 0] ?? trains[0]!;
+  const { cargo, slots } = train;
+  const free = slots - cargo.length;
+  const aboard = [...cargo, ...(free > 0 ? [plural(free, "empty slot")] : [])];
   return (
-    <button className="plate satchel" onClick={() => toggle("tickets")}>
-      Tickets{" "}
-      <b aria-label={`${train.tickets.length} of ${train.slots} carried`}>
-        {train.tickets.length}/{train.slots}
-      </b>
+    <button
+      className="plate satchel"
+      aria-label={`Cargo: ${listOf(aboard)}. Show the orders`}
+      onClick={() => toggle("orders")}
+    >
+      Cargo
+      {cargo.map((load, i) => (
+        <CargoIcon key={i} cargo={load} />
+      ))}
+      {Array.from({ length: free }, (_, i) => (
+        <i key={i} className="empty" />
+      ))}
     </button>
   );
 }

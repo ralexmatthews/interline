@@ -18,7 +18,10 @@ function about(game: GameState, train: Train, upgrade: Upgrade) {
       return ["Faster train", `${next} moves a turn, from next turn`];
     }
     case "slot":
-      return ["Another ticket slot", `Carry ${train.slots + 1} on this train`];
+      return [
+        "Another cargo slot",
+        `Carry ${train.slots + 1} loads on this train`,
+      ];
     case "crew":
       return ["Second crew", `${buildsWithCrew} builds a turn, from next turn`];
     case "train":

@@ -52,6 +52,10 @@ describe("the log", () => {
       "Ann buys a second construction crew for $1,000",
     ],
     [
+      { kind: "upgraded", ...p0, upgrade: "slot", cost: 750 },
+      "Ann buys another cargo slot for $750",
+    ],
+    [
       { kind: "upgraded", ...p0, upgrade: "speed", cost: 1000 },
       "Ann buys a faster train for $1,000",
     ],

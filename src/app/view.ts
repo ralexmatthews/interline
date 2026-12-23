@@ -2,12 +2,14 @@ import type { Point } from "../board/geometry.ts";
 import { distance, type CityId, type TrackId } from "../data/railMap.ts";
 import {
   boardOf,
+  canFill,
   changesBetween,
+  payFor,
   type Action,
   type GameChange,
   type GameState,
+  type Order,
   type PlayerId,
-  type Ticket,
   type TicketId,
 } from "../engine/index.ts";
 import { money } from "../ui/describe.ts";
@@ -44,38 +46,48 @@ export function goalsFor(game: GameState, viewer: number): Goal[] {
   );
 }
 
-export type Station = { city: CityId; away: number; tickets: Ticket[] };
+export type OpenOrder = {
+  city: CityId;
+  order: Order;
+  pay: number;
+  away: number;
+  /** The viewer's selected train holds enough. */
+  ready: boolean;
+};
 
-/** Every ticket on offer, by how far its city is from the viewer's train. */
-export function nearestFirst(
+/** Ready ones first, then nearest. */
+export function openOrders(
   game: GameState,
   train: number,
   seat = viewerOf(game),
-): Station[] {
+): OpenOrder[] {
   const board = boardOf(game);
-  const position = game.players[seat]!.trains[train]?.position;
+  const player = game.players[seat]!;
+  const held = player.trains[train];
   const awayFrom = (city: CityId): number => {
+    const position = held?.position;
     if (!position) return 0;
     return position.at === "city"
       ? distance(board, position.city, city)
       : position.left + distance(board, position.to, city);
   };
-  const stations = new Map<CityId, Station>();
-  for (const ticket of Object.values(game.offers).flat()) {
-    const { from } = ticket;
-    const station = stations.get(from) ?? {
-      city: from,
-      away: awayFrom(from),
-      tickets: [],
-    };
-    station.tickets.push(ticket);
-    stations.set(from, station);
-  }
-  for (const { tickets } of stations.values())
-    tickets.sort((a, b) => b.payout - a.payout);
-  return [...stations.values()].sort(
-    (a, b) => a.away - b.away || a.city.localeCompare(b.city),
-  );
+  return [...board.cities.keys()]
+    .map((city) => {
+      const order = game.orders[city]!;
+      return {
+        city,
+        order,
+        pay: payFor(game, player.id, order),
+        away: awayFrom(city),
+        ready: held !== undefined && canFill(held, order),
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(b.ready) - Number(a.ready) ||
+        a.away - b.away ||
+        a.city.localeCompare(b.city),
+    );
 }
 
 /** Money shown rising from the board. */

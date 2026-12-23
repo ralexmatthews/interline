@@ -186,11 +186,9 @@ function rides(
   trip: Trip,
   routeChoice: keyof RouteChoices,
 ): Token[] {
-  const { choices, stops, pickup, train } = trip;
+  const { choices, stops, train } = trip;
   const { position } = game.players[game.current]!.trains[train]!;
   const here = position.at === "city" ? position.city : null;
-  // The ticket has to be claimed first.
-  if (pickup && here === pickup.from) return [];
   if (here === stops.at(-1)) return [];
   const same = tracksIn(choices.fastest) === tracksIn(choices.cheapest);
   const keys: (keyof RouteChoices)[] = same

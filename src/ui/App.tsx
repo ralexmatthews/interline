@@ -7,8 +7,8 @@ import { FinalScore } from "./FinalScore.tsx";
 import { Info } from "./Info.tsx";
 import { Menu } from "./Menu.tsx";
 import { Message } from "./Message.tsx";
+import { Orders } from "./Orders.tsx";
 import { Sheet } from "./Sheet.tsx";
-import { Tickets } from "./Tickets.tsx";
 import { Workshop } from "./Workshop.tsx";
 
 const ignoreTap = doubleTapFilter();
@@ -42,9 +42,9 @@ export function App() {
       <Satchel game={game} />
       <TurnPlate game={game} />
       <Message game={game} />
-      {sheet === "tickets" && (
-        <Sheet title="Tickets">
-          <Tickets game={game} />
+      {sheet === "orders" && (
+        <Sheet title="Orders">
+          <Orders game={game} />
         </Sheet>
       )}
       {sheet === "workshop" && (
