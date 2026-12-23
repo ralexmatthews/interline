@@ -126,7 +126,7 @@ For building it, cargo replaces tickets outright. Keeping both behind a switch w
 
 - Which city makes what
 - $400 for a single load
-- $1,500 for the third slot
+- $1,500 for the third slot (raised since, see Upgrades)
 - Delivering by choice, and throwing cargo away for free
 - Double pay not stacking
 - A new order never repeating the cargo just delivered

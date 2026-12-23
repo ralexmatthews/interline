@@ -167,7 +167,11 @@ export function layoutPins(
     cards.forEach((pin, i) => {
       const row = Math.floor(i / perRow);
       const inRow = Math.min(perRow, cards.length - row * perRow);
-      const x = middle.x + ((i % perRow) - (inRow - 1) / 2) * wide;
+      const half = (inRow * wide - GAP) / 2;
+      const center = onScreen(middle)
+        ? Math.min(Math.max(middle.x, GAP + half), width - GAP - half)
+        : middle.x;
+      const x = center + ((i % perRow) - (inRow - 1) / 2) * wide;
       const spot = { x, y: top + row * tall };
       put(pin, onScreen(middle) ? settle(pin, spot, taken, screen) : spot);
     });
