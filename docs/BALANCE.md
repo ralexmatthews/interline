@@ -1,6 +1,6 @@
 # Balance notes
 
-From roughly 200,000 games in the C simulator. These are bots, so trust them for broken math, not for whether the game is fun.
+Newer sections come from the TypeScript bots (`pnpm sim`). The oldest, from the first version of the rules, come from roughly 200,000 games in the C simulator, kept as history. These are all bots, so trust them for broken math, not for whether the game is fun.
 
 ## Dearer upgrades
 
@@ -158,7 +158,7 @@ Everything below is from the first version of the rules.
 | 5 | 15 | 11-21 | 6% | 0.4% | 20% |
 | 6 | 16 | 12-21 | 8% | 0% | 17% |
 
-A "goober" is a player who only tries to end the game early. He is a balance check, not a bot in the game. Check rule changes against him with the C simulator (`mode=goober`).
+A "goober" is a player who only tries to end the game early. He is a balance check, not a bot in the game. The C simulator ran him as `mode=goober`.
 
 Win rate compared with a fair share (1.00 = fair), in games with a random mix of styles:
 
@@ -226,7 +226,7 @@ C's local share drifted from its 75% setting: about 77% with 2 players and 74% w
 
 ## The C simulator
 
-Still needed for the goober check, which `pnpm sim` does not have. It plays the first version of the rules. It includes the free move for stuck trains, which is no longer in the rules. Removing it barely changes the results.
+History only: it plays the first version of the rules. It has a goober check, which `pnpm sim` does not. It includes the free move for stuck trains, which is no longer in the rules. Removing it barely changes the results.
 
     cd sim
     gcc -O3 -o sim rail-sim.c -lm
