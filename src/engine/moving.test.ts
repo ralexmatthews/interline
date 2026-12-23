@@ -299,6 +299,7 @@ describe("ending turns", () => {
       kind: "turn",
       buildsLeft: 2,
       upgraded: false,
+      taken: {},
     });
     expect(train(second, 1).movesLeft).toBe(5);
 

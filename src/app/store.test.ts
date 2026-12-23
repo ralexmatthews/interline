@@ -137,7 +137,7 @@ describe("selecting", () => {
     );
     state.nextTicketId += 6;
     // Dallas is a capital, where it would buy an upgrade first.
-    state.phase = { kind: "turn", buildsLeft: 1, upgraded: true };
+    state.phase = { kind: "turn", buildsLeft: 1, upgraded: true, taken: {} };
     const { action } = decide(state, newMemories(1, 2)[1]!);
     if (action.type !== "claim") throw new Error("Expected a claim");
     const { store } = resuming(state);

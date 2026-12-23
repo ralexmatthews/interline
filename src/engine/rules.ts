@@ -25,6 +25,16 @@ export type Rules = {
   settledCities: number;
   cashPerPoint: number;
   pointsPerRegion: number;
+  orderPay1: number;
+  orderPay2: number;
+  orderPay3: number;
+  /** Shares of orders for 2 and 3 loads; the rest are for 1. */
+  orderShare2: number;
+  orderShare3: number;
+  specialtyPay: number;
+  cityLoads: number;
+  capitalLoads: number;
+  connectedLoads: number;
 };
 
 export const DEFAULT_RULES: Rules = {
@@ -52,6 +62,15 @@ export const DEFAULT_RULES: Rules = {
   settledCities: 4,
   cashPerPoint: 250,
   pointsPerRegion: 15,
+  orderPay1: 400,
+  orderPay2: 1000,
+  orderPay3: 2000,
+  orderShare2: 0.3,
+  orderShare3: 0.1,
+  specialtyPay: 2,
+  cityLoads: 1,
+  capitalLoads: 2,
+  connectedLoads: 2,
 };
 
 export function trackCost(rules: Rules, track: { spaces: number }): number {

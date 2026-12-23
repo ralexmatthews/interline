@@ -23,6 +23,7 @@ function startTurn(draft: GameState, index: number): void {
     kind: "turn",
     buildsLeft: buildsPerTurn(draft.rules, player),
     upgraded: false,
+    taken: {},
   };
   for (const train of player.trains) train.movesLeft = train.speed;
 }

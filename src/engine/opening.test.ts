@@ -37,6 +37,7 @@ describe("choosing homes", () => {
         speed: 5,
         slots: 2,
         tickets: [],
+        cargo: [],
         movesLeft: 5,
       },
     ]);
@@ -140,6 +141,7 @@ describe("starter tracks", () => {
       kind: "turn",
       buildsLeft: 1,
       upgraded: false,
+      taken: {},
     });
     expect(state.round).toBe(1);
     expect(state.current).toBe(0);
@@ -215,6 +217,7 @@ describe("test helpers", () => {
       kind: "turn",
       buildsLeft: 1,
       upgraded: false,
+      taken: {},
     });
     expect(state.round).toBe(4);
     expect(state.current).toBe(0);

@@ -2,6 +2,7 @@ import { expect } from "vitest";
 import {
   boardFor,
   trackBetween,
+  type Cargo,
   type CityId,
   type TrackId,
 } from "../data/railMap.ts";
@@ -17,6 +18,9 @@ const TEST_RULES: Partial<Rules> = {
   trackCostPerSpace: 200,
   landGrant: 300,
   pointsPerRegion: 5,
+  orderPay1: 400,
+  orderPay2: 1000,
+  orderPay3: 2000,
 };
 
 export function newGame(
@@ -70,6 +74,7 @@ export function inTurn(
     kind: "turn",
     buildsLeft: state.rules.buildsPerTurn,
     upgraded: false,
+    taken: {},
   };
   return state;
 }
@@ -87,6 +92,28 @@ export function withOffer(
   const slot = offers.findIndex((t) => t.from === from);
   offers[slot < 0 ? offers.length : slot] = ticket;
   return { state: next, ticket };
+}
+
+export function withOrder(
+  state: GameState,
+  city: CityId,
+  cargo: Cargo,
+  loads: number,
+): GameState {
+  const next = structuredClone(state);
+  next.orders[city] = { cargo, loads };
+  return next;
+}
+
+export function withCargo(
+  state: GameState,
+  player: number,
+  train: number,
+  cargo: Cargo[],
+): GameState {
+  const next = structuredClone(state);
+  next.players[player]!.trains[train]!.cargo = [...cargo];
+  return next;
 }
 
 /** Rules that must hold after any action. */
@@ -122,6 +149,7 @@ export function expectSound(state: GameState): void {
     const audit =
       rules.startingCash +
       ledger.tickets +
+      ledger.deliveries +
       ledger.grants +
       ledger.tollsReceived -
       ledger.tollsPaid -
@@ -133,7 +161,9 @@ export function expectSound(state: GameState): void {
     received += ledger.tollsReceived;
     expect(trains.length).toBeLessThanOrEqual(rules.maxTrains);
     for (const train of trains) {
-      expect(train.tickets.length).toBeLessThanOrEqual(train.slots);
+      expect(train.tickets.length + train.cargo.length).toBeLessThanOrEqual(
+        train.slots,
+      );
       expect(train.slots).toBeLessThanOrEqual(rules.maxSlots);
       expect(train.movesLeft).toBeGreaterThanOrEqual(0);
     }
@@ -147,6 +177,16 @@ export function expectSound(state: GameState): void {
       true,
     );
   }
+
+  expect(Object.keys(state.orders)).toStrictEqual([...board.cities.keys()]);
+  for (const { id: city, makes } of board.cities.values()) {
+    const { cargo, loads } = state.orders[city]!;
+    expect(cargo, `order in ${city}`).not.toBe(makes);
+    expect([1, 2, 3], `order in ${city}`).toContain(loads);
+  }
+  if (state.phase.kind === "turn")
+    for (const taken of Object.values(state.phase.taken))
+      expect(taken).toBeLessThanOrEqual(2);
 
   expect(Object.keys(state.offers)).toStrictEqual(board.regions);
   for (const region of board.regions)

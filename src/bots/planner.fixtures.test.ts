@@ -36,6 +36,7 @@ function rebuild(c: Case): GameState {
     slots: t.slots,
     movesLeft: t.movesLeft,
     tickets: t.tickets.map(ticket),
+    cargo: [],
   }));
   const offers = c.offers.map(ticket);
   for (const region of board.regions)
@@ -45,7 +46,7 @@ function rebuild(c: Case): GameState {
   state.current = c.current;
   state.round = c.round;
   state.finalRound = c.finalRound;
-  state.phase = { kind: "turn", buildsLeft: 1, upgraded: false };
+  state.phase = { kind: "turn", buildsLeft: 1, upgraded: false, taken: {} };
   return state;
 }
 

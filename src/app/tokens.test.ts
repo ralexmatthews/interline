@@ -124,7 +124,7 @@ describe("the workshop", () => {
     expect(only("workshop", tokens(game))).toEqual([
       { kind: "workshop", train: 0 },
     ]);
-    game.phase = { kind: "turn", buildsLeft: 1, upgraded: true };
+    game.phase = { kind: "turn", buildsLeft: 1, upgraded: true, taken: {} };
     expect(only("workshop", tokens(game))).toEqual([]);
   });
 

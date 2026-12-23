@@ -90,7 +90,7 @@ describe("planRoutes", () => {
     expect(cheapest).toMatchObject({ spaces: 5, turns: 2, trackCost: 1000 });
 
     state.players[0]!.hasCrew = true;
-    state.phase = { kind: "turn", buildsLeft: 2, upgraded: false };
+    state.phase = { kind: "turn", buildsLeft: 2, upgraded: false, taken: {} };
     expect(plan(state, "New Orleans").fastest).toMatchObject({
       spaces: 5,
       turns: 1,

@@ -1,4 +1,4 @@
-import type { CityId, RegionId, TrackId } from "../data/railMap.ts";
+import type { Cargo, CityId, RegionId, TrackId } from "../data/railMap.ts";
 import type { RngState } from "./rng.ts";
 import type { Rules } from "./rules.ts";
 
@@ -13,6 +13,7 @@ export type Ticket = {
   spaces: number;
   payout: number;
 };
+export type Order = { cargo: Cargo; loads: number };
 export type TrainPosition =
   | { at: "city"; city: CityId }
   /** `left` is the spaces still to go. */
@@ -22,10 +23,13 @@ export type Train = {
   speed: number;
   slots: number;
   tickets: Ticket[];
+  /** In loading order. */
+  cargo: Cargo[];
   movesLeft: number;
 };
 export type Ledger = {
   tickets: number;
+  deliveries: number;
   grants: number;
   tollsReceived: number;
   tollsPaid: number;
@@ -48,10 +52,16 @@ export type Phase =
   | { kind: "chooseHome" }
   /** `pick` is the 0-based position in the snake order. */
   | { kind: "starterTrack"; pick: number }
-  | { kind: "turn"; buildsLeft: number; upgraded: boolean }
+  | {
+      kind: "turn";
+      buildsLeft: number;
+      upgraded: boolean;
+      /** Loads taken this turn; absent means 0. */
+      taken: Record<CityId, number>;
+    }
   | { kind: "gameOver"; winners: PlayerId[] };
 export type GameState = {
-  version: 2;
+  version: 3;
   seed: number;
   rng: RngState;
   rules: Rules;
@@ -64,6 +74,7 @@ export type GameState = {
   owners: Record<string, PlayerId>;
   offers: Record<RegionId, Ticket[]>;
   nextTicketId: TicketId;
+  orders: Record<CityId, Order>;
   spikeBy: PlayerId | null;
   finalRound: number | null;
 };

@@ -49,7 +49,7 @@ describe("saving", () => {
 
   it.each<[string, (save: Record<string, unknown>) => void, RegExp]>([
     ["another map", (s) => (s.map = "other"), /map/],
-    ["a newer save format", (s) => (s.saveVersion = 3), /version/],
+    ["a newer save format", (s) => (s.saveVersion = 4), /version/],
     [
       "another game version",
       (s) => ((s.state as { version: number }).version = 1),
@@ -68,6 +68,14 @@ describe("saving", () => {
       message: expect.stringMatching(message),
     });
     expect(storage.getItem(SAVE_KEY)).toBe(stored);
+  });
+
+  it("refuses a save from the ticket game", () => {
+    const storage = tampered((s) => (s.saveVersion = 2));
+    expect(loadGame(storage)).toStrictEqual({
+      kind: "refused",
+      message: "The saved game is from another version of the game.",
+    });
   });
 
   it.each(["{ nope", "null", "[]", "7"])("refuses %s", (text) => {

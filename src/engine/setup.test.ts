@@ -40,6 +40,16 @@ describe.each([2, 3, 4, 5, 6])("createGame for %i players", (count) => {
         expect(cities.get(from)!.region).toBe(region);
   });
 
+  it("gives every city one order, never for what it makes", () => {
+    const { cities } = boardFor(count);
+    expect(Object.keys(state.orders)).toEqual([...cities.keys()]);
+    for (const city of cities.values()) {
+      const { cargo, loads } = state.orders[city.id]!;
+      expect(cargo).not.toBe(city.makes);
+      expect([1, 2, 3]).toContain(loads);
+    }
+  });
+
   it("is plain JSON", () => {
     expect(JSON.parse(JSON.stringify(state))).toStrictEqual(state);
   });
@@ -50,6 +60,7 @@ describe("createGame", () => {
     const game = (seed: number) => createGame({ seed, players: seats(2) });
     expect(game(5)).toEqual(game(5));
     expect(game(5).offers).not.toEqual(game(6).offers);
+    expect(game(5).orders).not.toEqual(game(6).orders);
   });
 
   it("overrides only the rules given", () => {

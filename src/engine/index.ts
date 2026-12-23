@@ -3,6 +3,7 @@ export * from "./changes.ts";
 export * from "./check.ts";
 export * from "./legal.ts";
 export * from "./network.ts";
+export * from "./orders.ts";
 export * from "./rng.ts";
 export * from "./route.ts";
 export * from "./rules.ts";
