@@ -234,7 +234,8 @@ function searchFor(
       }
       const worth = earned + loads * LOAD_WORTH * rules.orderPay1;
       let score = (worth - cost) / (time + EXTRA_TIME);
-      if ((from.first ?? stop).city === keep) score *= KEEP_TARGET;
+      if ((from.first ?? stop).city === keep)
+        score *= score < 0 ? 1 / KEEP_TARGET : KEEP_TARGET;
       return { from, stop, turn, time, cost, cash, earned, score };
     };
 

@@ -309,6 +309,20 @@ describe("planTrain", () => {
     expect(plan(state, "roamer", "Wichita")?.target).toBe("Wichita");
   });
 
+  it("sticks with its last target when both choices lose money", () => {
+    const state = scene({
+      own: [[]],
+      cash: 400,
+      held: ["coal"],
+      wants: { "St. Louis": ["coal", 1], Wichita: ["coal", 1] },
+    });
+    state.rules.orderPay1 = 50;
+    state.rules.landGrant = 0;
+    state.finalRound = state.round;
+    for (const last of ["St. Louis", "Wichita"])
+      expect(plan(state, "roamer", last)?.target).toBe(last);
+  });
+
   it("leaves a load to the other train if that is heading there", () => {
     const state = scene({ wants: { "Kansas City": ["grain", 1] } });
     state.players[0]!.trains.push(newTrain(state.rules, "St. Louis"));
