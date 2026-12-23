@@ -258,7 +258,7 @@ describe("riding further", () => {
 describe("when nobody can press", () => {
   it("shows nothing on a bot's turn or after the end", () => {
     const game = inTurn(["Dallas", "Chicago"], { own: [OWN] });
-    game.players[0]!.bot = "balanced";
+    game.players[0]!.bot = "roamer";
     expect(tokens(game, { selection: city("New Orleans") })).toEqual([]);
     game.players[0]!.bot = null;
     game.phase = { kind: "gameOver", winners: ["p0"] };

@@ -83,7 +83,7 @@ describe("the message bar", () => {
 
   it("tells what a bot just did", () => {
     const game = inTurn(["Dallas", "Chicago"]);
-    game.players[0]!.bot = "balanced";
+    game.players[0]!.bot = "roamer";
     expect(message(game)).toBe("P0 is playing.");
     const change = { kind: "home", player: "p0", city: "Dallas" } as const;
     const log = [{ id: 0, round: 0, change }];

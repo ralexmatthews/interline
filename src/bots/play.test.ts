@@ -44,7 +44,7 @@ describe("playGame", () => {
   it("takes rule overrides and stops after a round", () => {
     const { final, turns } = playGame({
       seed: 1,
-      styles: ["balanced", "compact"],
+      styles: ["roamer", "homebody"],
       rules: { toll: 150 },
       maxRounds: 2,
     });
@@ -82,7 +82,7 @@ describe("summarize", () => {
     const summary = summarize([
       ended({
         round: 21,
-        seats: ["compact", "balanced"],
+        seats: ["homebody", "roamer"],
         cash: [250, 3000], // scores 1 and 12
         delivered: [0, 4],
         spike: true,
@@ -90,7 +90,7 @@ describe("summarize", () => {
       // p0 connects the Heartland: 10 + 5 points against 2.
       ended({
         round: 8,
-        seats: ["balanced", "compact"],
+        seats: ["roamer", "homebody"],
         cash: [2500, 500],
         delivered: [4, 2],
         own: {
@@ -109,7 +109,7 @@ describe("summarize", () => {
       // Level on score, so the win is split whatever the tie-breakers say.
       ended({
         round: 12,
-        seats: ["balanced", "compact"],
+        seats: ["roamer", "homebody"],
         cash: [1000, 1100],
         delivered: [6, 8],
         own: { own: [[], [["Dallas", "Houston"]]] },
@@ -125,8 +125,8 @@ describe("summarize", () => {
       tracks: 1,
       regions: 1 / 6,
       styles: {
-        compact: { winVsFair: (0.5 / 3) * 2, score: 7 / 3 },
-        balanced: { winVsFair: (2.5 / 3) * 2, score: 31 / 3 },
+        homebody: { winVsFair: (0.5 / 3) * 2, score: 7 / 3 },
+        roamer: { winVsFair: (2.5 / 3) * 2, score: 31 / 3 },
       },
     });
   });

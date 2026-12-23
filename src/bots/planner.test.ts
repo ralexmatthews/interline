@@ -44,7 +44,7 @@ function scene(options: {
 describe("planTrain", () => {
   it("heads for the destination of the ticket it holds", () => {
     const { state } = scene({ held: [["Kansas City", "Chicago"]] });
-    expect(planTrain(state, 0, "balanced", null)).toStrictEqual({
+    expect(planTrain(state, 0, "roamer", null)).toStrictEqual({
       target: "Chicago",
       pickup: null,
       route: {
@@ -58,7 +58,7 @@ describe("planTrain", () => {
 
   it("picks up a ticket in the city it is in", () => {
     const { state, offered } = scene({ offered: [["Kansas City", "Chicago"]] });
-    expect(planTrain(state, 0, "balanced", null)).toMatchObject({
+    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
       target: "Kansas City",
       pickup: offered[0]!.id,
     });
@@ -69,7 +69,7 @@ describe("planTrain", () => {
       held: [["Kansas City", "Chicago"]],
       offered: [["St. Louis", "Chicago"]],
     });
-    expect(planTrain(state, 0, "balanced", null)).toMatchObject({
+    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
       target: "St. Louis",
       pickup: offered[0]!.id,
       route: { firstTrack: trackId("Kansas City", "St. Louis") },
@@ -84,14 +84,14 @@ describe("planTrain", () => {
       ],
       offered: [["Kansas City", "Chicago"]],
     });
-    expect(planTrain(state, 0, "balanced", null)).toMatchObject({
+    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
       target: "Chicago",
       pickup: null,
     });
   });
 
   it("has no plan without tickets", () => {
-    expect(planTrain(scene({}).state, 0, "balanced", null)).toBeNull();
+    expect(planTrain(scene({}).state, 0, "roamer", null)).toBeNull();
   });
 
   it.each(["held", "offered"] as const)(
@@ -102,9 +102,9 @@ describe("planTrain", () => {
         [where]: [["Kansas City", "Chicago"]],
       });
       state.finalRound = 20;
-      expect(planTrain(state, 0, "balanced", null)).not.toBeNull();
+      expect(planTrain(state, 0, "roamer", null)).not.toBeNull();
       state.players[0]!.trains[0]!.movesLeft = 4;
-      expect(planTrain(state, 0, "balanced", null)).toBeNull();
+      expect(planTrain(state, 0, "roamer", null)).toBeNull();
     },
   );
 
@@ -125,7 +125,7 @@ describe("planTrain", () => {
     });
     const { tickets } = state.players[0]!.trains[0]!;
     tickets[1]!.payout = 300;
-    const target = () => planTrain(state, 0, "balanced", null)?.target;
+    const target = () => planTrain(state, 0, "roamer", null)?.target;
     expect(target()).toBe("Wichita");
     // Only the St. Louis pay covers the toll on the way to Chicago.
     tickets.push({ ...tickets[0]!, id: 999, to: "Chicago", payout: 1000 });
@@ -144,7 +144,7 @@ describe("planTrain", () => {
       round: 12,
       held: [["Kansas City", "St. Louis"]],
     });
-    expect(planTrain(state, 0, "balanced", null)?.route).toStrictEqual({
+    expect(planTrain(state, 0, "roamer", null)?.route).toStrictEqual({
       time: 8,
       value: 0,
       cash: 0,
@@ -159,7 +159,7 @@ describe("planTrain", () => {
       held: [["Kansas City", "St. Louis"]],
     });
     state.players[0]!.trains[0]!.tickets[0]!.payout = 50;
-    expect(planTrain(state, 0, "balanced", null)).toMatchObject({
+    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
       target: "St. Louis",
       route: { cash: 400, firstTrack: trackId("Kansas City", "St. Louis") },
     });
@@ -182,7 +182,7 @@ describe("planTrain", () => {
     });
     state.players[0]!.trains[0]!.movesLeft = 2;
     const target = (last: string | null) =>
-      planTrain(state, 0, "balanced", last)?.target;
+      planTrain(state, 0, "roamer", last)?.target;
     expect(target(null)).toBe("St. Louis");
     expect(target("Wichita")).toBe("Wichita");
   });
@@ -193,7 +193,7 @@ describe("planTrain", () => {
     });
     state.players[0]!.trains.push(newTrain(state.rules, "Kansas City"));
     const plan = (train: number, other: string | null) =>
-      planTrain(state, train, "balanced", null, other);
+      planTrain(state, train, "roamer", null, other);
     expect(plan(1, null)?.pickup).toBe(offered[0]!.id);
     expect(plan(1, "Chicago")?.pickup).toBe(offered[0]!.id);
     expect(plan(1, "St. Louis")).toBeNull();
@@ -218,26 +218,11 @@ describe("planTrain", () => {
           offered: [["Green Bay", "Kansas City"]],
         }).state,
         0,
-        "balanced",
+        "roamer",
         null,
       );
     expect(plan("Dallas")?.target).toBe("Green Bay");
     expect(plan("San Antonio")).toBeNull();
-  });
-
-  it("weighs long and short tickets by style", () => {
-    const { state, offered } = scene({
-      offered: [
-        ["Kansas City", "Chicago"],
-        ["Kansas City", "St. Louis"],
-      ],
-    });
-    const [long, short] = offered.map(({ id }) => id);
-    const pickup = () => planTrain(state, 0, "localLooper", null)?.pickup;
-    expect(planTrain(state, 0, "balanced", null)?.pickup).toBe(long);
-    expect(pickup()).toBe(short);
-    state.rules.longTicketFrom = 6;
-    expect(pickup()).toBe(long);
   });
 
   it("refuses to plan for a train partway along a track", () => {
@@ -248,7 +233,7 @@ describe("planTrain", () => {
       to: "St. Louis",
       left: 1,
     };
-    expect(() => planTrain(state, 0, "balanced", null)).toThrow(/in a city/);
+    expect(() => planTrain(state, 0, "roamer", null)).toThrow(/in a city/);
   });
 });
 
@@ -260,7 +245,7 @@ describe("planTrain with frozen input", () => {
     });
     deepFreeze(state);
     expect(() =>
-      planTrain(state, 0, "balanced", "Chicago", "St. Louis"),
+      planTrain(state, 0, "roamer", "Chicago", "St. Louis"),
     ).not.toThrow();
   });
 });

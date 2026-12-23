@@ -12,7 +12,7 @@ import { memoryStorage } from "./testStorage.ts";
 
 const ANN: PlayerSetup = { name: "Ann", bot: null };
 const BO: PlayerSetup = { name: "Bo", bot: null };
-const BOT: PlayerSetup = { name: "Bot", bot: "balanced" };
+const BOT: PlayerSetup = { name: "Bot", bot: "roamer" };
 
 function open(storage = memoryStorage()) {
   return createGameStore({ storage, newSeed: () => 42 });
@@ -130,7 +130,7 @@ describe("selecting", () => {
       own: [[], [["Dallas", "Houston"]]],
     });
     base.current = 1;
-    base.players[1]!.bot = "balanced";
+    base.players[1]!.bot = "roamer";
     const { state, ticket } = withOffer(base, "Dallas", "Houston");
     state.offers["Texas/Oklahoma"] = state.offers["Texas/Oklahoma"]!.map(
       (_, i) => ({ ...ticket, id: ticket.id + i, payout: 5000 }),
@@ -252,7 +252,7 @@ describe("sheets", () => {
 
   it("stay open while a bot plays, except the workshop", () => {
     const state = inTurn(["Dallas", "Chicago"]);
-    state.players[1]!.bot = "balanced";
+    state.players[1]!.bot = "roamer";
     const { store } = resuming(state);
     store.getState().openSheet("info");
     store.getState().act({ type: "endTurn", player: "p0" });
@@ -265,7 +265,7 @@ describe("sheets", () => {
 
   it("stay open for one person when their own turn comes round", () => {
     const game = inTurn(["Dallas", "Chicago"]);
-    game.players[1]!.bot = "balanced";
+    game.players[1]!.bot = "roamer";
     const { store } = resuming(game);
     store.getState().act({ type: "endTurn", player: "p0" });
     store.getState().openSheet("tickets");
@@ -413,7 +413,7 @@ describe("bots", () => {
     expect(store.getState().game).toBe(before);
 
     const over = inTurn(["Dallas", "Chicago"]);
-    over.players[0]!.bot = "balanced";
+    over.players[0]!.bot = "roamer";
     over.phase = { kind: "gameOver", winners: ["p0"] };
     const ended = resuming(over).store;
     ended.getState().botStep();
@@ -423,7 +423,7 @@ describe("bots", () => {
 
   it("do not let a person act for them", () => {
     const state = inTurn(["Dallas", "Chicago"]);
-    state.players[0]!.bot = "balanced";
+    state.players[0]!.bot = "roamer";
     const { store } = resuming(state);
     expect(store.getState().act({ type: "endTurn", player: "p0" })).toBe(false);
     expect(store.getState().game!.current).toBe(0);
@@ -433,7 +433,7 @@ describe("bots", () => {
     const state = inTurn(["Dallas", "Chicago"], {
       own: [[["Dallas", "Houston"]]],
     });
-    state.players[0]!.bot = "balanced";
+    state.players[0]!.bot = "roamer";
     const { store } = resuming(state);
     store.getState().select({ kind: "city", city: "Houston" });
     store.getState().startGo();
@@ -442,7 +442,7 @@ describe("bots", () => {
 
   it("play on to the next person when skipped", () => {
     const store = open();
-    store.getState().newGame([BOT, { ...BOT, bot: "compact" }, ANN]);
+    store.getState().newGame([BOT, { ...BOT, bot: "homebody" }, ANN]);
     store.getState().skipBots();
     expect(store.getState().game).toMatchObject({
       current: 2,

@@ -13,7 +13,7 @@ import {
   type Route,
   type RouteMode,
 } from "./routes.ts";
-import { STYLES, type BotStyle } from "./styles.ts";
+import type { BotStyle } from "./styles.ts";
 
 /** Tried in order until one gives a plan. */
 const MODES: RouteMode[] = ["normal", "noBuild", "desperate"];
@@ -157,7 +157,6 @@ function planInMode(
     earned: 0,
     first: null,
   };
-  const { longTicketValue, shortTicketValue } = STYLES[style];
   const worthPlanning = ({ from, spaces }: Ticket): boolean => {
     if (from === otherTarget && from !== city) return false;
     const away = distance(board, city, from);
@@ -169,15 +168,14 @@ function planInMode(
     for (const region of board.regions) {
       for (const ticket of state.offers[region]!) {
         if (!worthPlanning(ticket)) continue;
-        const { id, from, to, spaces, payout } = ticket;
-        const isLong = spaces >= state.rules.longTicketFrom;
+        const { id, from, to, payout } = ticket;
         explore(start, {
           id,
           from: position(from),
           delivery: {
             city: position(to),
             pay: payout,
-            value: payout * (isLong ? longTicketValue : shortTicketValue),
+            value: payout,
           },
         });
       }

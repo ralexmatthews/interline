@@ -17,7 +17,7 @@ const homes = ["Kansas City", "Dallas"];
 describe("routesFrom", () => {
   it("rides own track for free, one space at a time", () => {
     const state = inTurn(homes, { own: [viaStLouis] });
-    const routes = routesFrom(state, "p0", "Kansas City", "balanced", "normal");
+    const routes = routesFrom(state, "p0", "Kansas City", "roamer", "normal");
     expect(routes.get("Chicago")).toStrictEqual({
       time: 5,
       value: 0,
@@ -41,7 +41,7 @@ describe("routesFrom", () => {
         }),
         "p0",
         "Kansas City",
-        "balanced",
+        "roamer",
         "noBuild",
       );
     expect(routesWith().get("St. Louis")).toMatchObject({ time: 2, cash: 100 });
@@ -58,7 +58,7 @@ describe("routesFrom", () => {
     ["Des Moines", viaDesMoines],
   ])("prefers own track via %s to an equal unbuilt route", (via, own) => {
     const state = inTurn(homes, { own: [own] });
-    const routes = routesFrom(state, "p0", "Kansas City", "balanced", "normal");
+    const routes = routesFrom(state, "p0", "Kansas City", "roamer", "normal");
     expect(routes.get("Chicago")!.firstTrack).toBe(trackId("Kansas City", via));
   });
 
@@ -66,7 +66,7 @@ describe("routesFrom", () => {
     // Round 12 of 2 players: 3 turns left.
     const state = inTurn(homes, { round: 12 });
     const cost = (mode: "normal" | "desperate") =>
-      routesFrom(state, "p0", "Kansas City", "balanced", mode).get("Wichita")!;
+      routesFrom(state, "p0", "Kansas City", "roamer", mode).get("Wichita")!;
     const normal = cost("normal");
     expect(normal.cash).toBe(400);
     expect(normal.time).toBeCloseTo(2 + 5 * 0.35);
@@ -84,7 +84,7 @@ describe("routesFrom", () => {
         inTurn(homes, { own: [[], own] }),
         "p0",
         "Kansas City",
-        "balanced",
+        "roamer",
         "normal",
       ).get("Wichita")!.value;
     expect(value([["Wichita", "Amarillo"]]) - value([])).toBeCloseTo(300);
@@ -92,13 +92,7 @@ describe("routesFrom", () => {
 
   it("never crosses unbuilt track in noBuild", () => {
     const state = inTurn(homes, { own: [viaStLouis] });
-    const routes = routesFrom(
-      state,
-      "p0",
-      "Kansas City",
-      "balanced",
-      "noBuild",
-    );
+    const routes = routesFrom(state, "p0", "Kansas City", "roamer", "noBuild");
     expect([...routes.keys()].toSorted()).toStrictEqual([
       "Chicago",
       "Kansas City",
@@ -115,7 +109,7 @@ describe("routesFrom", () => {
           inTurn(["Amarillo", "Chicago"], { cash: [cash] }),
           "p0",
           "Amarillo",
-          "balanced",
+          "roamer",
           mode,
         );
       expect([...reach(99).keys()]).toStrictEqual(["Amarillo"]);

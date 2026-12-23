@@ -31,14 +31,14 @@ describe("whose view it is", () => {
   };
 
   it("is the person playing, or the last person who played", () => {
-    expect(seats([null, "balanced", null], 0)).toBe(0);
-    expect(seats([null, "balanced", null], 1)).toBe(0);
-    expect(seats([null, "balanced", null], 2)).toBe(2);
-    expect(seats(["balanced", "balanced", null], 0)).toBe(2);
+    expect(seats([null, "roamer", null], 0)).toBe(0);
+    expect(seats([null, "roamer", null], 1)).toBe(0);
+    expect(seats([null, "roamer", null], 2)).toBe(2);
+    expect(seats(["roamer", "roamer", null], 0)).toBe(2);
   });
 
   it("is the current seat when only bots play", () => {
-    expect(seats(["balanced", "balanced"], 1)).toBe(1);
+    expect(seats(["roamer", "roamer"], 1)).toBe(1);
   });
 });
 

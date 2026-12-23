@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CityId } from "../data/railMap.ts";
 import {
   allSettled,
@@ -22,7 +22,22 @@ import { extraBuild, givesAwayTheWin } from "./builds.ts";
 import { decide, newMemories, newMemory, type BotMemory } from "./decide.ts";
 import { pickHome, pickStarter } from "./opening.ts";
 import { MAX_ROUNDS } from "./play.ts";
+import type * as Regions from "./regions.ts";
 import { STYLES, type BotStyle } from "./styles.ts";
+
+/** Lets a test leave nothing worth building for its own sake. */
+const reward = vi.hoisted(() => ({ off: false }));
+vi.mock("./regions.ts", async (importOriginal) => {
+  const real = await importOriginal<typeof Regions>();
+  return {
+    ...real,
+    rewardWorth: (...args: Parameters<typeof real.rewardWorth>) =>
+      reward.off ? 0 : real.rewardWorth(...args),
+  };
+});
+afterEach(() => {
+  reward.off = false;
+});
 
 type Pair = [CityId, CityId];
 
@@ -65,7 +80,7 @@ function scene(
     return made.ticket;
   });
   state.players[0]!.trains[0]!.tickets = held;
-  for (const player of state.players) player.bot = options.style ?? "balanced";
+  for (const player of state.players) player.bot = options.style ?? "roamer";
   for (const region of Object.keys(state.offers)) state.offers[region] = [];
   return state;
 }
@@ -187,9 +202,9 @@ describe("decide", () => {
   );
 
   it.each([null, "goober", "constructor"])(
-    "plays as balanced when the style is %s",
+    "plays as a roamer when the style is %s",
     (bot) => {
-      // Of the styles, only balanced and sprawler buy a second train.
+      // Of the styles that buy a second train first, only roamer does at $3800.
       const state = scene({ cash: [3800] });
       state.players[0]!.bot = bot;
       expect(decide(state, newMemory(1)).action).toMatchObject(
@@ -314,34 +329,34 @@ describe("upgrades", () => {
     );
 
   it("keeps $300 back", () => {
-    expect(bought({ style: "compact", cash: [1300] })).toStrictEqual(["speed"]);
-    expect(bought({ style: "compact", cash: [1299] })).toStrictEqual(["slot"]);
+    expect(bought({ style: "homebody", cash: [1300] })).toStrictEqual([
+      "speed",
+    ]);
+    expect(bought({ style: "homebody", cash: [1299] })).toStrictEqual(["slot"]);
     // Without land grants, which could pay for it later in the turn.
     const rules = { landGrant: 0 };
-    expect(bought({ style: "compact", cash: [1050], rules })).toStrictEqual([
+    expect(bought({ style: "homebody", cash: [1050], rules })).toStrictEqual([
       "slot",
     ]);
-    expect(bought({ style: "compact", cash: [1049], rules })).toStrictEqual([]);
+    expect(bought({ style: "homebody", cash: [1049], rules })).toStrictEqual(
+      [],
+    );
   });
 
   it("goes by the prices in the rules", () => {
     const rules = { speedCosts: [500, 2000] };
-    expect(bought({ style: "compact", cash: [800], rules })).toStrictEqual([
+    expect(bought({ style: "homebody", cash: [800], rules })).toStrictEqual([
       "speed",
     ]);
   });
 
   it("buys one a turn, in the style's order", () => {
-    expect(bought({ style: "sprawler", cash: [9000] })).toStrictEqual(["crew"]);
-    expect(bought({ style: "balanced", cash: [9000] })).toStrictEqual([
-      "train",
-    ]);
-    expect(bought({ style: "longHauler", cash: [9000] })).toStrictEqual([
-      "speed",
-    ]);
-    expect(bought({ style: "localLooper", cash: [9000] })).toStrictEqual([
-      "slot",
-    ]);
+    const first = (style: BotStyle) => bought({ style, cash: [9000] });
+    expect(first("sprawler")).toStrictEqual(["crew"]);
+    expect(first("roamer")).toStrictEqual(["train"]);
+    expect(first("specialist")).toStrictEqual(["train"]);
+    expect(first("homebody")).toStrictEqual(["speed"]);
+    expect(first("hauler")).toStrictEqual(["speed"]);
   });
 
   it("buys the faster speed only when the style wants it", () => {
@@ -351,21 +366,21 @@ describe("upgrades", () => {
       state.players[0]!.trains[0]!.slots = 3;
       return decide(state, newMemory(1)).action;
     };
-    expect(next("longHauler")).toMatchObject(upgrade("speed"));
-    expect(next("compact").type).not.toBe("upgrade");
+    expect(next("hauler")).toMatchObject(upgrade("speed"));
+    expect(next("homebody").type).not.toBe("upgrade");
   });
 
   it("stops when too few turns are left", () => {
     // 2 players: 5 turns left in round 9, 4 in round 10.
     const late = (round: number) =>
-      bought({ style: "compact", cash: [1300], round });
+      bought({ style: "homebody", cash: [1300], round });
     expect(late(9)).toStrictEqual(["speed"]);
     expect(late(10)).toStrictEqual([]);
   });
 
   it("needs a capital", () => {
     expect(
-      bought({ style: "compact", cash: [9000], home: "St. Louis" }),
+      bought({ style: "homebody", cash: [9000], home: "St. Louis" }),
     ).toStrictEqual([]);
   });
 });
@@ -394,7 +409,7 @@ describe("givesAwayTheWin", () => {
   });
 
   it.each(["on the way", "as an extra build"])(
-    "keeps a balanced bot from the last track %s",
+    "keeps a roamer from the last track %s",
     (when) => {
       const buildsLast = (rivalCash: number) => {
         const state = scene({
@@ -443,10 +458,10 @@ describe("extraBuild", () => {
 
   it("builds the next track toward a train's target first", () => {
     const state = scene({ own: [GULF], home: "New Orleans", cash: [3000] });
-    expect(extraBuild(state, "p0", "balanced", ["Houston"])).toBe(
+    expect(extraBuild(state, "p0", "roamer", ["Houston"])).toBe(
       trackId("Houston", "New Orleans"),
     );
-    expect(extraBuild(state, "p0", "balanced", [null])).not.toBe(
+    expect(extraBuild(state, "p0", "roamer", [null])).not.toBe(
       trackId("Houston", "New Orleans"),
     );
   });
@@ -456,7 +471,7 @@ describe("extraBuild", () => {
       extraBuild(
         scene({ own: [GULF], home: "New Orleans", cash: [cash] }),
         "p0",
-        "balanced",
+        "roamer",
         ["Houston"],
       );
     expect(at(700)).toBe(trackId("Houston", "New Orleans"));
@@ -466,7 +481,7 @@ describe("extraBuild", () => {
   it("can build from a train's city outside the network", () => {
     const state = scene({ own: [GULF], home: "New Orleans" });
     state.players[0]!.trains[0]!.position = { at: "city", city: "Springfield" };
-    expect(extraBuild(state, "p0", "balanced", ["Kansas City"])).toBe(
+    expect(extraBuild(state, "p0", "roamer", ["Kansas City"])).toBe(
       trackId("Kansas City", "Springfield"),
     );
   });
@@ -482,7 +497,7 @@ describe("extraBuild", () => {
         rules: { landGrant: 0 },
       });
       if (turns < 3) state.finalRound = 8 + turns;
-      return extraBuild(state, "p0", "balanced", [null]) !== null;
+      return extraBuild(state, "p0", "roamer", [null]) !== null;
     };
     expect(at(2, 1, 3000)).toBe(false);
     expect(at(2, 2, 3000)).toBe(true);
@@ -503,7 +518,7 @@ describe("extraBuild", () => {
       to: "Memphis",
       left: 1,
     };
-    expect(extraBuild(state, "p0", "balanced", ["Springfield"])).toBe(
+    expect(extraBuild(state, "p0", "roamer", ["Springfield"])).toBe(
       trackId("Springfield", "Memphis"),
     );
   });
@@ -514,10 +529,24 @@ describe("extraBuild", () => {
       const state = scene({ style, home: "Memphis", cash: [cash], round: 12 });
       return extraBuild(state, "p0", style, [null]);
     };
-    expect(at("balanced", 500)).toBe(trackId("Memphis", "Little Rock"));
-    expect(at("balanced", 499)).toBeNull();
-    expect(at("compact", 699)).toBeNull();
-    expect(at("compact", 700)).toBe(trackId("Memphis", "Little Rock"));
+    expect(at("roamer", 500)).toBe(trackId("Memphis", "Little Rock"));
+    expect(at("roamer", 499)).toBeNull();
+    expect(at("homebody", 699)).toBeNull();
+    expect(at("homebody", 700)).toBe(trackId("Memphis", "Little Rock"));
+  });
+
+  it("finishes a region for its reward alone", () => {
+    const state = scene({
+      own: [GULF],
+      home: "New Orleans",
+      cash: [3000],
+      round: 9,
+      rules: { landGrant: 0, pointsPerRegion: 0 },
+    });
+    const next = () => extraBuild(state, "p0", "roamer", [null]);
+    expect(next()).not.toBeNull();
+    reward.off = true;
+    expect(next()).toBeNull();
   });
 
   it("drives the spike when the lead outlasts the cost", () => {
@@ -528,9 +557,10 @@ describe("extraBuild", () => {
         round: 12,
       });
       // Nothing else is worth building.
+      reward.off = true;
       state.rules.landGrant = 0;
       state.rules.pointsPerRegion = 0;
-      const track = extraBuild(state, "p0", "balanced", [null]);
+      const track = extraBuild(state, "p0", "roamer", [null]);
       return track !== null && allSettled(state, track);
     };
     // 8 points now, 6.4 after paying $400.
@@ -542,12 +572,13 @@ describe("extraBuild", () => {
     const far = (cash: number[], round: number) => {
       // Leaves out three tracks around New Orleans and Jackson.
       const state = scene({ own: [NEARLY_SETTLED.slice(0, -2)], cash, round });
+      reward.off = true;
       state.rules.landGrant = 0;
       state.rules.pointsPerRegion = 0;
       return state;
     };
     const next = (state: GameState) =>
-      extraBuild(state, "p0", "balanced", [null]);
+      extraBuild(state, "p0", "roamer", [null]);
 
     it("finishes the game when ahead, once it has run its usual length", () => {
       const state = far([20_000, 0], 12);
@@ -579,7 +610,7 @@ describe("extraBuild", () => {
       cash: [3000, 9000],
       round: 5,
     });
-    const track = extraBuild(state, "p0", "balanced", ["Memphis"]);
+    const track = extraBuild(state, "p0", "roamer", ["Memphis"]);
     expect(track).not.toBeNull();
     expect(givesAwayTheWin(state, "p0", track!)).toBe(false);
   });
@@ -611,31 +642,17 @@ describe("opening", () => {
   const fresh = (seed: number) =>
     createGame({
       seed,
-      players: homes.map((name) => ({ name, bot: "balanced" })),
+      players: homes.map((name) => ({ name, bot: "roamer" })),
     });
 
   it("picks a free home city, using only its own random numbers", () => {
     let state = fresh(3);
-    const [first, rng] = pickHome(state, "balanced", 7);
-    expect(pickHome(state, "balanced", 7)).toStrictEqual([first, rng]);
+    const [first, rng] = pickHome(state, "roamer", 7);
+    expect(pickHome(state, "roamer", 7)).toStrictEqual([first, rng]);
     expect(rng).not.toBe(7);
     state = must(state, { type: "chooseHome", player: "p0", city: first });
     for (let seed = 0; seed < 50; seed++)
-      expect(pickHome(state, "balanced", seed)[0]).not.toBe(first);
-  });
-
-  it("does not count long tickets when a local looper picks a home", () => {
-    const state = scene();
-    state.phase = { kind: "chooseHome" };
-    for (const player of state.players) player.home = null;
-    const { state: offered } = withOffer(state, "Amarillo", "Mobile");
-    offered.offers["Texas/Oklahoma"]!.find(
-      (t) => t.from === "Amarillo",
-    )!.payout = 1500;
-    const seeds = Array.from({ length: 400 }, (_, i) => i);
-    const picks = (style: BotStyle) =>
-      seeds.filter((s) => pickHome(offered, style, s)[0] === "Amarillo").length;
-    expect(picks("balanced")).toBeGreaterThan(picks("localLooper"));
+      expect(pickHome(state, "roamer", seed)[0]).not.toBe(first);
   });
 
   it("prefers a home away from rivals", () => {
@@ -646,7 +663,7 @@ describe("opening", () => {
       state.players[1]!.home = null;
       const { cities } = boardOf(state);
       return Array.from({ length: 200 }, (_, seed) =>
-        pickHome(state, "balanced", seed),
+        pickHome(state, "roamer", seed),
       ).filter(([city]) => cities.get(city)!.region === "Great Lakes").length;
     };
     expect(inGreatLakes("Chicago")).toBeLessThan(inGreatLakes("Dallas") / 2);
@@ -656,9 +673,12 @@ describe("opening", () => {
     const state = scene();
     state.phase = { kind: "chooseHome" };
     for (const player of state.players) player.home = null;
+    // So that orders count for nothing.
+    state.rules.orderPay1 = 0;
+    for (const order of Object.values(state.orders)) order.loads = 1;
     const { cities } = boardOf(state);
     const capitals = Array.from({ length: 400 }, (_, seed) =>
-      pickHome(state, "balanced", seed),
+      pickHome(state, "roamer", seed),
     ).filter(([city]) => cities.get(city)!.isCapital);
     // Under half without the bonus.
     expect(capitals.length).toBeGreaterThan(300);

@@ -9,7 +9,7 @@ function sample(): Omit<Save, "saveVersion" | "map"> {
     seed: 5,
     players: [
       { name: "Ann", bot: null },
-      { name: "Bo", bot: "compact" },
+      { name: "Bo", bot: "homebody" },
     ],
   });
   const next = applyAction(state, {

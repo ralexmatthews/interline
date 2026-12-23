@@ -18,6 +18,7 @@ import {
   type GameState,
   type PlayerId,
 } from "../engine/index.ts";
+import { rewardWorth } from "./regions.ts";
 import {
   cityPositions,
   roundsOver,
@@ -258,7 +259,7 @@ function* ideas(
   targets: (CityId | null)[],
 ): Generator<TrackId> {
   const { rules } = state;
-  const { regionValue, grantReserve } = STYLES[style];
+  const { regionValue, buildReserve } = STYLES[style];
   const board = boardOf(state);
   const positions = cityPositions(board);
   const player = state.players.find((p) => p.id === playerId)!;
@@ -311,7 +312,7 @@ function* ideas(
   const links = openLinks(state, playerId);
   const builds = buildsPerTurn(rules, player);
   const reserve = turns > REGION_RESERVE_TURNS ? REGION_RESERVE : 0;
-  const regionWorth = rules.pointsPerRegion * rules.cashPerPoint * regionValue;
+  const points = rules.pointsPerRegion * rules.cashPerPoint;
   const finishing = mostGain(
     board.regions.flatMap((region): [TrackId, number][] => {
       const plan = cheapestCompletion(
@@ -328,7 +329,8 @@ function* ideas(
         .toSorted((a, b) => costOf(a) - costOf(b));
       if (first === undefined || player.cash < costOf(first) + reserve)
         return [];
-      return [[first, regionWorth - cost]];
+      const worth = points + rewardWorth(state, playerId, region);
+      return [[first, worth * regionValue - cost]];
     }),
   );
   if (finishing !== null) yield finishing;
@@ -336,7 +338,7 @@ function* ideas(
   const costShare = trackCostShare(state, style, "normal");
   const earning = mostGain(
     frontier
-      .filter((track) => player.cash >= costOf(track) + grantReserve)
+      .filter((track) => player.cash >= costOf(track) + buildReserve)
       .map((id) => [id, grantFor(state, id) - costOf(id) * costShare]),
   );
   if (earning !== null) yield earning;

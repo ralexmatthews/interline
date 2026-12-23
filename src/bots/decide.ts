@@ -66,7 +66,7 @@ export function newMemories(seed: number, seats: number): BotMemory[] {
 function styleOf({ bot }: Player): BotStyle {
   return bot !== null && Object.hasOwn(STYLES, bot)
     ? (bot as BotStyle)
-    : "balanced";
+    : "roamer";
 }
 
 function nextUpgrade(
