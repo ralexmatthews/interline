@@ -1,8 +1,10 @@
 import {
   applyAction,
+  connectedRegions,
   createGame,
   type Action,
   type GameState,
+  type PlayerId,
   type Rules,
 } from "../engine/index.ts";
 import { decide, newMemories } from "./decide.ts";
@@ -16,6 +18,8 @@ export type GameRecord = {
   final: GameState;
   actions: Action[];
   turns: number[];
+  /** The first whose own track links all of a region's cities. */
+  firstConnected: PlayerId | null;
 };
 
 export function playGame(options: {
@@ -36,6 +40,7 @@ export function playGame(options: {
 
   const actions: Action[] = [];
   const turns = styles.map(() => 0);
+  let firstConnected: PlayerId | null = null;
   onState?.(state);
   while (state.phase.kind !== "gameOver" && state.round <= maxRounds) {
     const seat = state.current;
@@ -50,7 +55,13 @@ export function playGame(options: {
     actions.push(action);
     if (action.type === "endTurn") turns[seat]!++;
     state = result.state;
+    if (
+      firstConnected === null &&
+      (action.type === "build" || action.type === "placeStarter") &&
+      connectedRegions(state, action.player).length > 0
+    )
+      firstConnected = action.player;
     onState?.(state);
   }
-  return { final: state, actions, turns };
+  return { final: state, actions, turns, firstConnected };
 }

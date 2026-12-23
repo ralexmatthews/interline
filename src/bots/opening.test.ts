@@ -57,6 +57,24 @@ describe("pickHome", () => {
       ).length;
     expect(picks(wanting)).toBeGreaterThan(picks(state));
   });
+
+  it("ignores an order more than 8 spaces away", () => {
+    // Of the cities making logs, Jacksonville is 3 spaces from Miami, Nashville
+    // 8 and Memphis 9.
+    const picks = (rivals: string[], loads: number) => {
+      const state = withOrder(quiet(fresh(3, 1)), "Miami", "logs", loads);
+      rivals.forEach((home, i) => (state.players[i + 1]!.home = home));
+      return seeds(400).map((seed) => pickHome(state, "roamer", seed)[0]);
+    };
+    const taken = ["Jacksonville", "Nashville"];
+    expect(picks(taken, 3)).toStrictEqual(picks(taken, 1));
+
+    const nashville = (loads: number) =>
+      picks(["Jacksonville", "Louisville"], loads).filter(
+        (city) => city === "Nashville",
+      );
+    expect(nashville(3).length).toBeGreaterThan(nashville(1).length);
+  });
 });
 
 describe("pickStarter", () => {

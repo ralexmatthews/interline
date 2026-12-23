@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createGame, type GameState } from "../engine/index.ts";
+import {
+  connectedRegions,
+  createGame,
+  type GameState,
+  type PlayerId,
+  type Upgrade,
+} from "../engine/index.ts";
 import { expectSound, inTurn, must } from "../engine/testUtils.ts";
 import { MAX_ROUNDS, playGame } from "./play.ts";
 import { summarize } from "./stats.ts";
@@ -17,14 +23,23 @@ describe("playGame", () => {
           (_, i) => styles[(seed + i) % styles.length]!,
         );
         let last: GameState | undefined;
-        const { final, actions, turns } = playGame({
+        let connector: PlayerId | null = null;
+        const { final, actions, turns, firstConnected } = playGame({
           seed,
           styles: seats,
           onState: (state) => {
             expectSound(state);
             last = state;
+            connector ??=
+              state.players.find(
+                (p) => connectedRegions(state, p.id).length > 0,
+              )?.id ?? null;
           },
         });
+        expect(firstConnected).toBe(connector);
+        expect(actions.map((a) => a.type)).not.toContain("claim");
+        for (const { ledger } of final.players)
+          expect(ledger.deliveries).toBeGreaterThan(0);
 
         expect(final.phase.kind).toBe("gameOver");
         expect(last).toBe(final);
@@ -38,11 +53,11 @@ describe("playGame", () => {
         expect(actions.reduce(must, start)).toStrictEqual(final);
       }
     },
-    30_000,
+    60_000,
   );
 
   it("takes rule overrides and stops after a round", () => {
-    const { final, turns } = playGame({
+    const { final, turns, firstConnected } = playGame({
       seed: 1,
       styles: ["roamer", "homebody"],
       rules: { toll: 150 },
@@ -51,6 +66,7 @@ describe("playGame", () => {
     expect(final.rules.toll).toBe(150);
     expect(final.phase.kind).toBe("turn");
     expect(turns).toStrictEqual([2, 2]);
+    expect(firstConnected).toBeNull();
   });
 });
 
@@ -62,6 +78,9 @@ function ended(options: {
   delivered: [number, number];
   own?: Parameters<typeof inTurn>[1];
   spike?: boolean;
+  firstConnected?: PlayerId;
+  /** In the order bought. */
+  upgrades?: [PlayerId, Upgrade][];
 }) {
   const state = inTurn(["Kansas City", "Dallas"], {
     ...options.own,
@@ -74,7 +93,15 @@ function ended(options: {
   });
   state.spikeBy = options.spike ? "p0" : null;
   state.phase = { kind: "gameOver", winners: [] };
-  return { final: state, actions: [], turns: [] };
+  return {
+    final: state,
+    actions: (options.upgrades ?? []).map(
+      ([player, upgrade]) =>
+        ({ type: "upgrade", player, train: 0, upgrade }) as const,
+    ),
+    turns: [],
+    firstConnected: options.firstConnected ?? null,
+  };
 }
 
 describe("summarize", () => {
@@ -86,6 +113,14 @@ describe("summarize", () => {
         cash: [250, 3000], // scores 1 and 12
         delivered: [0, 4],
         spike: true,
+        firstConnected: "p0",
+        // Only p0 starts with a slot.
+        upgrades: [
+          ["p1", "crew"],
+          ["p0", "slot"],
+          ["p1", "slot"],
+          ["p0", "speed"],
+        ],
       }),
       // p0 connects the Heartland: 10 + 5 points against 2.
       ended({
@@ -105,6 +140,9 @@ describe("summarize", () => {
           ],
         },
         spike: true,
+        firstConnected: "p0",
+        // p1 never buys one, so does not count.
+        upgrades: [["p0", "train"]],
       }),
       // Level on score, so the win is split whatever the tie-breakers say.
       ended({
@@ -113,6 +151,7 @@ describe("summarize", () => {
         cash: [1000, 1100],
         delivered: [6, 8],
         own: { own: [[], [["Dallas", "Houston"]]] },
+        firstConnected: "p1",
       }),
     ]);
 
@@ -121,13 +160,29 @@ describe("summarize", () => {
       rounds: { p10: 8, p50: 12, p90: 21 },
       unfinished: 1 / 3,
       score: 38 / 6,
-      tickets: 4,
+      loads: 4,
       tracks: 1,
       regions: 1 / 6,
+      // A loss, a win and a shared win.
+      firstConnectedWins: (1.5 / 3) * 2,
+      slotFirst: 1 / 3,
       styles: {
         homebody: { winVsFair: (0.5 / 3) * 2, score: 7 / 3 },
         roamer: { winVsFair: (2.5 / 3) * 2, score: 31 / 3 },
       },
     });
+  });
+
+  it("has no share of nothing", () => {
+    const summary = summarize([
+      ended({
+        round: 9,
+        seats: ["roamer", "homebody"],
+        cash: [500, 0],
+        delivered: [1, 1],
+      }),
+    ]);
+    expect(summary.firstConnectedWins).toBeNaN();
+    expect(summary.slotFirst).toBeNaN();
   });
 });

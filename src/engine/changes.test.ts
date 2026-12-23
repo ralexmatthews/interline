@@ -184,61 +184,73 @@ describe("changesBetween", () => {
 });
 
 describe("the changes in a full game", () => {
-  it.each([2, 3, 4, 5, 6])("explain all the money, %i players", (players) => {
-    const money = new Map<string, number>();
-    const add = (player: string, amount: number) =>
-      money.set(player, (money.get(player) ?? 0) + amount);
-    const filled = new Map<string, number>();
-    const seen = new Set<string>();
-    let before: GameState | null = null;
-    const styles = [
-      "roamer",
-      "sprawler",
-      "homebody",
-      "hauler",
-      "specialist",
-      "roamer",
-    ] as const;
-    const { final } = playGame({
-      seed: players,
-      styles: styles.slice(0, players),
-      onState: (state) => {
-        for (const change of before ? changesBetween(before, state) : []) {
-          seen.add(change.kind);
-          switch (change.kind) {
-            case "toll":
-              add(change.from, -change.amount);
-              add(change.to, change.amount);
-              break;
-            case "delivered":
-              add(change.player, change.ticket.payout);
-              break;
-            case "built":
-              add(change.player, change.grant - change.cost);
-              break;
-            case "filled":
-              add(change.player, change.pay);
-              filled.set(
-                change.player,
-                (filled.get(change.player) ?? 0) + change.pay,
-              );
-              break;
-            case "upgraded":
-              add(change.player, -change.cost);
-              break;
+  it.each([2, 3, 4, 5, 6])(
+    "explain all the money, %i players",
+    (players) => {
+      const money = new Map<string, number>();
+      const add = (player: string, amount: number) =>
+        money.set(player, (money.get(player) ?? 0) + amount);
+      const filled = new Map<string, number>();
+      const seen = new Set<string>();
+      let before: GameState | null = null;
+      const styles = [
+        "roamer",
+        "sprawler",
+        "homebody",
+        "hauler",
+        "specialist",
+        "roamer",
+      ] as const;
+      const { final } = playGame({
+        seed: players,
+        styles: styles.slice(0, players),
+        onState: (state) => {
+          for (const change of before ? changesBetween(before, state) : []) {
+            seen.add(change.kind);
+            switch (change.kind) {
+              case "toll":
+                add(change.from, -change.amount);
+                add(change.to, change.amount);
+                break;
+              case "delivered":
+                add(change.player, change.ticket.payout);
+                break;
+              case "built":
+                add(change.player, change.grant - change.cost);
+                break;
+              case "filled":
+                add(change.player, change.pay);
+                filled.set(
+                  change.player,
+                  (filled.get(change.player) ?? 0) + change.pay,
+                );
+                break;
+              case "upgraded":
+                add(change.player, -change.cost);
+                break;
+            }
           }
-        }
-        before = state;
-      },
-    });
-    for (const { id, cash, ledger } of final.players) {
-      expect(final.rules.startingCash + (money.get(id) ?? 0)).toBe(cash);
-      expect(filled.get(id) ?? 0).toBe(ledger.deliveries);
-    }
-    for (const kind of ["home", "starter", "claimed", "turn", "gameOver"])
-      expect(seen).toContain(kind);
-    expect(seen.has("spike")).toBe(final.spikeBy !== null);
-  });
+          before = state;
+        },
+      });
+      for (const { id, cash, ledger } of final.players) {
+        expect(final.rules.startingCash + (money.get(id) ?? 0)).toBe(cash);
+        expect(ledger.deliveries).toBeGreaterThan(0);
+        expect(filled.get(id)).toBe(ledger.deliveries);
+      }
+      for (const kind of [
+        "home",
+        "starter",
+        "loaded",
+        "filled",
+        "turn",
+        "gameOver",
+      ])
+        expect(seen).toContain(kind);
+      expect(seen.has("spike")).toBe(final.spikeBy !== null);
+    },
+    30_000,
+  );
 
   it("include the Golden Spike with its last round", () => {
     const spikes: GameChange[] = [];

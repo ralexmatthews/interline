@@ -1,7 +1,8 @@
-import type { CityId } from "../data/railMap.ts";
+import type { Cargo, CityId } from "../data/railMap.ts";
 import {
   boardOf,
   checkSeed,
+  loadsLeft,
   nextInt,
   ownerOf,
   trackCost,
@@ -87,6 +88,16 @@ function nextUpgrade(
   return purchase?.upgrade ?? null;
 }
 
+/** The first aboard of those the open orders want fewest loads of. */
+function leastWanted({ orders }: GameState, aboard: Cargo[]): Cargo {
+  const wanted = (cargo: Cargo) =>
+    Object.values(orders).reduce(
+      (n, order) => n + (order.cargo === cargo ? order.loads : 0),
+      0,
+    );
+  return aboard.toSorted((a, b) => wanted(a) - wanted(b))[0]!;
+}
+
 /** Null when the train is done for now. Updates its entry in `targets`. */
 function trainAction(
   state: GameState,
@@ -141,12 +152,19 @@ function trainAction(
 
   const otherTarget = targets.find((_, i) => i !== index) ?? null;
   const plan = planTrain(state, index, style, targets[index]!, otherTarget);
-  if (!plan) return null;
-  targets[index] = plan.target;
-  if (plan.pickup !== null && plan.target === position.city) {
+  if (!plan) {
     targets[index] = null;
-    const ticket = plan.pickup;
-    return { type: "claim", player: player.id, train: index, ticket };
+    if (train.cargo.length < train.slots) return null;
+    const cargo = leastWanted(state, train.cargo);
+    return { type: "dump", player: player.id, train: index, cargo };
+  }
+  targets[index] = plan.target;
+  if (plan.target === position.city) {
+    // The plan is to wait for the next turn's load.
+    if (plan.act === "load" && loadsLeft(state, position.city) === 0)
+      return null;
+    targets[index] = null;
+    return { type: plan.act, player: player.id, train: index };
   }
 
   const track = plan.route.firstTrack;

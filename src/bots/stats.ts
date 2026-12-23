@@ -1,17 +1,33 @@
-import { connectedRegions, scoreOf, tracksOf } from "../engine/index.ts";
+import {
+  connectedRegions,
+  scoreOf,
+  tracksOf,
+  type Upgrade,
+} from "../engine/index.ts";
 import type { GameRecord } from "./play.ts";
 import type { BotStyle } from "./styles.ts";
 
-/** `score`, `tickets`, `tracks` and `regions` are per player. */
+/** `score`, `loads`, `tracks` and `regions` are per player. */
 export type Summary = {
   games: number;
   rounds: { p10: number; p50: number; p90: number };
   /** Share of games that never drove the spike. */
   unfinished: number;
   score: number;
-  tickets: number;
+  /** Delivered. */
+  loads: number;
   tracks: number;
   regions: number;
+  /**
+   * Win rate over fair share, for whoever connects a region first. NaN when
+   * nobody did.
+   */
+  firstConnectedWins: number;
+  /**
+   * Share of players whose first upgrade is the slot, among those who bought
+   * one. NaN when nobody did.
+   */
+  slotFirst: number;
   styles: Partial<Record<BotStyle, { winVsFair: number; score: number }>>;
 };
 
@@ -25,32 +41,43 @@ export function summarize(records: GameRecord[]): Summary {
 
   let seats = 0;
   let score = 0;
-  let tickets = 0;
+  let loads = 0;
   let tracks = 0;
   let regions = 0;
+  let connectors = 0;
+  let connectorWins = 0;
+  const firstUpgrades: Upgrade[] = [];
   const styles = new Map<
     BotStyle,
     { n: number; wins: number; score: number }
   >();
 
-  for (const { final } of records) {
+  for (const { final, actions, firstConnected } of records) {
     const players = final.players.length;
     const scores = final.players.map(({ id }) => scoreOf(final, id));
     const best = Math.max(...scores);
     // Ties on score share the win; the C simulator has no tie-breakers.
     const tied = scores.filter((s) => s === best).length;
+    if (firstConnected !== null) connectors++;
 
     final.players.forEach(({ id, bot, delivered }, i) => {
       seats++;
       score += scores[i]!;
-      tickets += delivered;
+      loads += delivered;
       tracks += tracksOf(final, id).length;
       regions += connectedRegions(final, id).length;
+
+      const win = scores[i] === best ? players / tied : 0;
+      if (id === firstConnected) connectorWins += win;
+      const upgrade = actions.find(
+        (action) => action.type === "upgrade" && action.player === id,
+      );
+      if (upgrade?.type === "upgrade") firstUpgrades.push(upgrade.upgrade);
 
       const style = bot as BotStyle;
       const sum = styles.get(style) ?? { n: 0, wins: 0, score: 0 };
       sum.n++;
-      sum.wins += scores[i] === best ? players / tied : 0;
+      sum.wins += win;
       sum.score += scores[i]!;
       styles.set(style, sum);
     });
@@ -62,9 +89,13 @@ export function summarize(records: GameRecord[]): Summary {
     unfinished:
       records.filter(({ final }) => final.spikeBy === null).length / games,
     score: score / seats,
-    tickets: tickets / seats,
+    loads: loads / seats,
     tracks: tracks / seats,
     regions: regions / seats,
+    firstConnectedWins: connectorWins / connectors,
+    slotFirst:
+      firstUpgrades.filter((upgrade) => upgrade === "slot").length /
+      firstUpgrades.length,
     styles: Object.fromEntries(
       [...styles].map(([style, sum]) => [
         style,

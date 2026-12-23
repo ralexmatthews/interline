@@ -64,7 +64,10 @@ function playMany({ players, games, seed, rules }: ReturnType<typeof parse>) {
 }
 
 function report(summary: Summary): string {
-  const { rounds, styles } = summary;
+  const { rounds, styles, firstConnectedWins, slotFirst } = summary;
+  const orNone = (n: number, text: string) => (Number.isNaN(n) ? "none" : text);
+  const connectors = `win/fair ${firstConnectedWins.toFixed(2)}`;
+  const slots = `${(100 * slotFirst).toFixed(1)}%`;
   const rows = (Object.keys(STYLES) as BotStyle[]).flatMap((name) => {
     const style = styles[name];
     if (!style) return [];
@@ -76,9 +79,11 @@ function report(summary: Summary): string {
     `never finished      ${(100 * summary.unfinished).toFixed(1)}%`,
     "per player:",
     `  score   ${summary.score.toFixed(1)}`,
-    `  tickets ${summary.tickets.toFixed(1)}`,
+    `  loads   ${summary.loads.toFixed(1)}`,
     `  tracks  ${summary.tracks.toFixed(1)}`,
     `  regions ${summary.regions.toFixed(2)}`,
+    `first to connect    ${orNone(firstConnectedWins, connectors)}`,
+    `slot bought first   ${orNone(slotFirst, slots)}`,
     "styles:",
     ...rows,
   ].join("\n");

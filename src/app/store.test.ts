@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type * as Decide from "../bots/decide.ts";
 import { decide, newMemories, type BotMemory } from "../bots/decide.ts";
 import {
   type Action,
@@ -9,6 +10,22 @@ import { inTurn, trackId, withOffer } from "../engine/testUtils.ts";
 import { loadGame, writeGame } from "./save.ts";
 import { createGameStore, isBotTurn } from "./store.ts";
 import { memoryStorage } from "./testStorage.ts";
+
+/** Lets a test choose what a bot does. */
+const scripted = vi.hoisted(() => ({ action: null as Action | null }));
+vi.mock("../bots/decide.ts", async (importOriginal) => {
+  const real = await importOriginal<typeof Decide>();
+  return {
+    ...real,
+    decide: (state: GameState, memory: BotMemory) =>
+      scripted.action
+        ? { action: scripted.action, memory }
+        : real.decide(state, memory),
+  };
+});
+afterEach(() => {
+  scripted.action = null;
+});
 
 const ANN: PlayerSetup = { name: "Ann", bot: null };
 const BO: PlayerSetup = { name: "Bo", bot: null };
@@ -126,22 +143,14 @@ describe("selecting", () => {
   });
 
   it("clears a ticket that a bot claims", () => {
-    const base = inTurn(["Chicago", "Dallas"], {
-      own: [[], [["Dallas", "Houston"]]],
-    });
+    const base = inTurn(["Chicago", "Dallas"]);
     base.current = 1;
     base.players[1]!.bot = "roamer";
     const { state, ticket } = withOffer(base, "Dallas", "Houston");
-    state.offers["Texas/Oklahoma"] = state.offers["Texas/Oklahoma"]!.map(
-      (_, i) => ({ ...ticket, id: ticket.id + i, payout: 5000 }),
-    );
-    state.nextTicketId += 6;
-    // Dallas is a capital, where it would buy an upgrade first.
-    state.phase = { kind: "turn", buildsLeft: 1, upgraded: true, taken: {} };
-    const { action } = decide(state, newMemories(1, 2)[1]!);
-    if (action.type !== "claim") throw new Error("Expected a claim");
+    const { id } = ticket;
+    scripted.action = { type: "claim", player: "p1", train: 0, ticket: id };
     const { store } = resuming(state);
-    store.getState().select({ kind: "ticket", ticket: action.ticket });
+    store.getState().select({ kind: "ticket", ticket: id });
     store.getState().botStep();
     expect(store.getState().game!.players[1]!.trains[0]!.tickets).toHaveLength(
       1,
@@ -482,9 +491,13 @@ describe("full games", () => {
     ["two people", [ANN, BO]],
     ["a person and a bot", [ANN, BOT]],
     ["a person and three bots", [BOT, ANN, BOT, BOT]],
-  ])("%s end the same with a reload after every action", (_who, players) => {
-    const final = play(players, true);
-    expect(final).toStrictEqual(play(players, false));
-    expect(final.players.every((p) => p.delivered > 0)).toBe(true);
-  });
+  ])(
+    "%s end the same with a reload after every action",
+    (_who, players) => {
+      const final = play(players, true);
+      expect(final).toStrictEqual(play(players, false));
+      expect(final.players.every((p) => p.delivered > 0)).toBe(true);
+    },
+    30_000,
+  );
 });

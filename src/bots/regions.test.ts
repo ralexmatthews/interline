@@ -37,6 +37,22 @@ describe("homeRegions", () => {
     ]);
   });
 
+  it("settles a tie in board order", () => {
+    // Two cities each in the Great Lakes and Texas/Oklahoma.
+    const state = at("Kansas City", [
+      ["Kansas City", "Tulsa"],
+      ["Tulsa", "Oklahoma City"],
+      ["Kansas City", "Des Moines"],
+      ["Des Moines", "Chicago"],
+      ["Chicago", "Milwaukee"],
+    ]);
+    const { regions } = boardOf(state);
+    const tied = regions.filter((region) =>
+      ["Great Lakes", "Texas/Oklahoma"].includes(region),
+    );
+    expect(homeRegions(state, "p0")).toStrictEqual(["Heartland", tied[0]]);
+  });
+
   it("is just the home region with no track", () => {
     expect(homeRegions(at("Kansas City"), "p0")).toStrictEqual(["Heartland"]);
   });

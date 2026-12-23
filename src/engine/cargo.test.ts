@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Cargo, CityId } from "../data/railMap.ts";
 import { applyAction } from "./apply.ts";
+import { changesBetween } from "./changes.ts";
 import { legalActions } from "./legal.ts";
 import { drawOrder } from "./orders.ts";
 import { newTrain } from "./setup.ts";
@@ -133,6 +134,38 @@ describe("delivering", () => {
     expect(next.rng).toBe(rng);
     expect(["coal", "logs"]).not.toContain(order.cargo);
     expectSound(next);
+  });
+
+  it("pays double for the specialty of a connected region", () => {
+    let state = inTurn(["Kansas City", "Dallas"], {
+      own: [
+        [
+          ["Kansas City", "St. Louis"],
+          ["Kansas City", "Omaha"],
+          ["Kansas City", "Des Moines"],
+          ["Kansas City", "Wichita"],
+          ["Kansas City", "Springfield"],
+          ["St. Louis", "Chicago"],
+        ],
+      ],
+    });
+    train(state).position = { at: "city", city: "Chicago" };
+    state = withCargo(withOrder(state, "Chicago", "logs", 2), 0, 0, [
+      "logs",
+      "logs",
+    ]);
+    const next = must(state, deliver());
+    expect(player(next).cash).toBe(player(state).cash + 2000);
+    expect(player(next).ledger.deliveries).toBe(2000);
+    expect(changesBetween(state, next)).toStrictEqual([
+      {
+        kind: "filled",
+        player: "p0",
+        city: "Chicago",
+        order: { cargo: "logs", loads: 2 },
+        pay: 2000,
+      },
+    ]);
   });
 
   it("does not take part of an order", () => {

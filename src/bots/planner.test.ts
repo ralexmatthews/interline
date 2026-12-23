@@ -1,52 +1,64 @@
 import { describe, expect, it } from "vitest";
-import type { GameState, Ticket } from "../engine/index.ts";
-import { boardOf, newTrain } from "../engine/index.ts";
-import { deepFreeze, inTurn, trackId, withOffer } from "../engine/testUtils.ts";
+import type { Cargo, CityId } from "../data/railMap.ts";
+import { boardOf, newTrain, type GameState } from "../engine/index.ts";
+import { deepFreeze, inTurn, trackId } from "../engine/testUtils.ts";
 import { planTrain } from "./planner.ts";
+import type { BotStyle } from "./styles.ts";
 
-type Pair = [string, string];
+type Pair = [CityId, CityId];
 
 const toChicago: Pair[] = [
   ["Kansas City", "St. Louis"],
   ["St. Louis", "Chicago"],
 ];
+const kansasForks: Pair[] = [
+  ["Kansas City", "St. Louis"],
+  ["Kansas City", "Wichita"],
+];
 
-/** Player 0's train is in its home, with only these tickets around. */
-function scene(options: {
-  home?: string;
-  own?: Pair[][];
-  cash?: number;
-  round?: number;
-  held?: Pair[];
-  offered?: Pair[];
-}): { state: GameState; offered: Ticket[] } {
-  let state = inTurn([options.home ?? "Kansas City", "Dallas"], {
+/** Every other city wants something out of reach. */
+function scene(
+  options: {
+    home?: CityId;
+    own?: Pair[][];
+    cash?: number;
+    round?: number;
+    slots?: number;
+    held?: Cargo[];
+    wants?: Record<CityId, [Cargo, number]>;
+  } = {},
+): GameState {
+  const { held = [], wants = {} } = options;
+  const state = inTurn([options.home ?? "Kansas City", "Dallas"], {
     own: options.own ?? [toChicago],
-    cash: [options.cash ?? 2000],
+    cash: [options.cash ?? 0],
     round: options.round,
   });
-  const make = ([from, to]: Pair): Ticket => {
-    const made = withOffer(state, from, to);
-    state = made.state;
-    return made.ticket;
-  };
-  const held = (options.held ?? []).map(make);
-  const offered = (options.offered ?? []).map(make);
-  const { cities } = boardOf(state);
-  for (const region of Object.keys(state.offers))
-    state.offers[region] = offered.filter(
-      ({ from }) => cities.get(from)!.region === region,
-    );
-  state.players[0]!.trains[0]!.tickets = held;
-  return { state, offered };
+  for (const { id, makes } of boardOf(state).cities.values())
+    state.orders[id] =
+      makes === "oil"
+        ? { cargo: "grain", loads: 3 }
+        : { cargo: "oil", loads: 1 };
+  for (const [city, [cargo, loads]] of Object.entries(wants))
+    state.orders[city] = { cargo, loads };
+  const train = state.players[0]!.trains[0]!;
+  train.slots = options.slots ?? 2;
+  train.cargo = held;
+  return state;
 }
 
+const plan = (
+  state: GameState,
+  style: BotStyle = "roamer",
+  last: CityId | null = null,
+) => planTrain(state, 0, style, last);
+
 describe("planTrain", () => {
-  it("heads for the destination of the ticket it holds", () => {
-    const { state } = scene({ held: [["Kansas City", "Chicago"]] });
-    expect(planTrain(state, 0, "roamer", null)).toStrictEqual({
+  it("delivers what it holds", () => {
+    const state = scene({ held: ["coal"], wants: { Chicago: ["coal", 1] } });
+    expect(plan(state)).toStrictEqual({
       target: "Chicago",
-      pickup: null,
+      act: "deliver",
       route: {
         time: 5,
         value: 0,
@@ -56,84 +68,198 @@ describe("planTrain", () => {
     });
   });
 
-  it("picks up a ticket in the city it is in", () => {
-    const { state, offered } = scene({ offered: [["Kansas City", "Chicago"]] });
-    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
+  it("loads where it stands when someone wants it", () => {
+    const state = scene({ wants: { Chicago: ["logs", 1] } });
+    expect(plan(state)).toMatchObject({
       target: "Kansas City",
-      pickup: offered[0]!.id,
+      act: "load",
+      route: { time: 0, firstTrack: null },
     });
   });
 
-  it("stops on the way for another ticket", () => {
-    const { state, offered } = scene({
-      held: [["Kansas City", "Chicago"]],
-      offered: [["St. Louis", "Chicago"]],
-    });
-    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
-      target: "St. Louis",
-      pickup: offered[0]!.id,
-      route: { firstTrack: trackId("Kansas City", "St. Louis") },
-    });
+  it("collects a full order before leaving", () => {
+    const state = scene({ held: ["logs"], wants: { Chicago: ["logs", 2] } });
+    expect(plan(state)).toMatchObject({ target: "Kansas City", act: "load" });
   });
 
-  it("picks up nothing with full slots", () => {
-    const { state } = scene({
-      held: [
-        ["Kansas City", "Chicago"],
-        ["Springfield", "Chicago"],
-      ],
-      offered: [["Kansas City", "Chicago"]],
+  it("passes a small sale to fill a big one", () => {
+    const state = scene({
+      slots: 3,
+      held: ["coal", "coal", "coal"],
+      wants: { "St. Louis": ["coal", 1], Chicago: ["coal", 3] },
     });
-    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
-      target: "Chicago",
-      pickup: null,
-    });
+    expect(plan(state)).toMatchObject({ target: "Chicago", act: "deliver" });
   });
 
-  it("has no plan without tickets", () => {
-    expect(planTrain(scene({}).state, 0, "roamer", null)).toBeNull();
+  it("makes a small sale on the way when it has a load to spare", () => {
+    const state = scene({
+      held: ["coal", "coal"],
+      wants: { "St. Louis": ["coal", 1], Chicago: ["coal", 1] },
+    });
+    expect(plan(state)).toMatchObject({ target: "St. Louis", act: "deliver" });
   });
 
-  it.each(["held", "offered"] as const)(
-    "ignores a %s ticket it cannot deliver in time",
-    (where) => {
-      const { state } = scene({
-        round: 20,
-        [where]: [["Kansas City", "Chicago"]],
+  /** Two sales, with moves left for only one of them. */
+  const oneOf = (options: Parameters<typeof scene>[0]) => {
+    const state = scene({ own: [kansasForks], round: 20, ...options });
+    state.finalRound = 20;
+    state.players[0]!.trains[0]!.movesLeft = 2;
+    return state;
+  };
+
+  it("a homebody prefers a sale near home that a roamer passes up", () => {
+    const state = oneOf({
+      own: [toChicago, [["Kansas City", "Tulsa"]]],
+      cash: 100,
+      held: ["coal", "coal"],
+      wants: { "St. Louis": ["coal", 1], Tulsa: ["coal", 2] },
+    });
+    expect(plan(state, "homebody")?.target).toBe("St. Louis");
+    expect(plan(state, "roamer")?.target).toBe("Tulsa");
+  });
+
+  it("a hauler prefers a big order that a roamer passes up", () => {
+    const state = oneOf({
+      held: ["coal", "coal"],
+      wants: { "St. Louis": ["coal", 1], Wichita: ["coal", 2] },
+    });
+    state.rules.orderPay1 = 900;
+    expect(plan(state, "hauler")?.target).toBe("Wichita");
+    expect(plan(state, "roamer")?.target).toBe("St. Louis");
+  });
+
+  it("a specialist prefers to sell its own cargo", () => {
+    const state = oneOf({
+      held: ["coal", "logs"],
+      wants: { "St. Louis": ["coal", 1], Wichita: ["logs", 1] },
+    });
+    expect(plan(state, "specialist")?.target).toBe("Wichita");
+    expect(plan(state, "roamer")?.target).toBe("St. Louis");
+  });
+
+  it("counts double pay for a connected specialty", () => {
+    const own: Pair[] = [
+      ...kansasForks,
+      ["Kansas City", "Omaha"],
+      ["Kansas City", "Des Moines"],
+      ["Kansas City", "Springfield"],
+    ];
+    const options = {
+      held: ["coal", "logs"] as Cargo[],
+      wants: {
+        "St. Louis": ["coal", 1],
+        Wichita: ["logs", 1],
+      } as Record<CityId, [Cargo, number]>,
+    };
+    expect(plan(oneOf({ ...options, own: [own] }))?.target).toBe("Wichita");
+    expect(plan(oneOf({ ...options, own: [own.slice(0, -1)] }))?.target).toBe(
+      "St. Louis",
+    );
+  });
+
+  it("loads nothing nobody wants", () => {
+    // One load of logs is wanted, and it is already aboard.
+    const state = scene({
+      held: ["logs"],
+      wants: { Wichita: ["logs", 1] },
+      own: [kansasForks],
+    });
+    expect(plan(state)).toMatchObject({ target: "Wichita", act: "deliver" });
+  });
+
+  it("does not load for an order bigger than its slots", () => {
+    const state = scene({ wants: { Chicago: ["logs", 3] } });
+    expect(plan(state)).toBeNull();
+    state.players[0]!.trains[0]!.slots = 3;
+    expect(plan(state)).toMatchObject({ target: "Kansas City", act: "load" });
+  });
+
+  it("loads nothing with full slots", () => {
+    const state = scene({
+      held: ["coal", "grain"],
+      wants: { Chicago: ["coal", 1], Milwaukee: ["logs", 1] },
+      own: [[...toChicago, ["Chicago", "Milwaukee"]]],
+    });
+    expect(plan(state)).toMatchObject({ target: "Chicago", act: "deliver" });
+  });
+
+  it("has no plan with nothing to sell or load", () => {
+    expect(plan(scene())).toBeNull();
+  });
+
+  it("does not chase a delivery it cannot reach before the last round", () => {
+    const state = scene({
+      round: 20,
+      held: ["coal"],
+      wants: { Chicago: ["coal", 1] },
+    });
+    state.finalRound = 20;
+    expect(plan(state)).not.toBeNull();
+    state.players[0]!.trains[0]!.movesLeft = 4;
+    expect(plan(state)).toBeNull();
+    state.finalRound = 21;
+    expect(plan(state)).not.toBeNull();
+  });
+
+  describe("past a city's limit", () => {
+    /** St. Louis has given its one load this turn. */
+    const taken = () => {
+      const state = scene({
+        home: "St. Louis",
+        held: ["logs"],
+        wants: { Chicago: ["logs", 2] },
+        own: [[["St. Louis", "Chicago"]]],
       });
-      state.finalRound = 20;
-      expect(planTrain(state, 0, "roamer", null)).not.toBeNull();
-      state.players[0]!.trains[0]!.movesLeft = 4;
-      expect(planTrain(state, 0, "roamer", null)).toBeNull();
-    },
-  );
+      state.phase = {
+        kind: "turn",
+        buildsLeft: 1,
+        upgraded: false,
+        taken: { "St. Louis": 1 },
+      };
+      return state;
+    };
+
+    it("waits for the next turn", () => {
+      expect(plan(taken())).toMatchObject({ target: "St. Louis", act: "load" });
+    });
+
+    it("has no plan when there is no next turn", () => {
+      const state = taken();
+      state.finalRound = state.round;
+      expect(plan(state)).toBeNull();
+    });
+
+    it("loses the moves left this turn by waiting", () => {
+      // Chicago is 3 spaces away, so 2 turns are enough only by waiting.
+      const state = taken();
+      state.finalRound = state.round + 1;
+      expect(plan(state)).not.toBeNull();
+      state.players[0]!.trains[0]!.speed = 2;
+      expect(plan(state)).toBeNull();
+    });
+  });
 
   it("counts the pay of one delivery toward the tolls of the next", () => {
-    const { state } = scene({
-      own: [
-        [
-          ["Kansas City", "St. Louis"],
-          ["Kansas City", "Wichita"],
-        ],
-        [["St. Louis", "Chicago"]],
-      ],
-      cash: 0,
-      held: [
-        ["Kansas City", "St. Louis"],
-        ["Kansas City", "Wichita"],
-      ],
+    const state = scene({
+      own: [kansasForks, [["St. Louis", "Chicago"]]],
+      slots: 3,
+      held: ["coal", "grain", "grain"],
+      wants: {
+        "St. Louis": ["coal", 1],
+        Wichita: ["coal", 1],
+        Chicago: ["grain", 2],
+      },
     });
-    const { tickets } = state.players[0]!.trains[0]!;
-    tickets[1]!.payout = 300;
-    const target = () => planTrain(state, 0, "roamer", null)?.target;
+    state.rules.orderPay2 = 5000;
+    const target = () => plan(state, "roamer", "Wichita")?.target;
+    state.rules.toll = 401;
     expect(target()).toBe("Wichita");
-    // Only the St. Louis pay covers the toll on the way to Chicago.
-    tickets.push({ ...tickets[0]!, id: 999, to: "Chicago", payout: 1000 });
+    state.rules.toll = 400;
     expect(target()).toBe("St. Louis");
   });
 
   it("takes the long way on own track when building does not pay", () => {
-    const { state } = scene({
+    const state = scene({
       own: [
         [
           ["Kansas City", "Des Moines"],
@@ -141,10 +267,14 @@ describe("planTrain", () => {
           ["Chicago", "St. Louis"],
         ],
       ],
+      cash: 2000,
       round: 12,
-      held: [["Kansas City", "St. Louis"]],
+      held: ["coal"],
+      wants: { "St. Louis": ["coal", 1] },
     });
-    expect(planTrain(state, 0, "roamer", null)?.route).toStrictEqual({
+    // Too dear to build at all.
+    state.rules.trackCostPerSpace = 2000;
+    expect(plan(state)?.route).toStrictEqual({
       time: 8,
       value: 0,
       cash: 0,
@@ -153,95 +283,61 @@ describe("planTrain", () => {
   });
 
   it("builds at a loss when nothing else is possible", () => {
-    const { state } = scene({
+    const state = scene({
       own: [[], [["St. Louis", "Memphis"]]],
+      cash: 400,
       round: 12,
-      held: [["Kansas City", "St. Louis"]],
+      held: ["coal"],
+      wants: { "St. Louis": ["coal", 1] },
     });
-    state.players[0]!.trains[0]!.tickets[0]!.payout = 50;
-    expect(planTrain(state, 0, "roamer", null)).toMatchObject({
+    state.rules.orderPay1 = 50;
+    state.rules.landGrant = 0;
+    state.finalRound = 12;
+    expect(plan(state)).toMatchObject({
       target: "St. Louis",
+      act: "deliver",
       route: { cash: 400, firstTrack: trackId("Kansas City", "St. Louis") },
     });
   });
 
   it("sticks with its last target when the choice is close", () => {
-    // Both destinations are 2 spaces away.
-    const { state } = scene({
-      own: [
-        [
-          ["Kansas City", "St. Louis"],
-          ["Kansas City", "Wichita"],
-        ],
-      ],
-      round: 20,
-      held: [
-        ["Kansas City", "St. Louis"],
-        ["Kansas City", "Wichita"],
-      ],
+    const state = oneOf({
+      held: ["coal", "coal"],
+      wants: { "St. Louis": ["coal", 1], Wichita: ["coal", 1] },
     });
-    state.players[0]!.trains[0]!.movesLeft = 2;
-    const target = (last: string | null) =>
-      planTrain(state, 0, "roamer", last)?.target;
-    expect(target(null)).toBe("St. Louis");
-    expect(target("Wichita")).toBe("Wichita");
+    expect(plan(state, "roamer", null)?.target).toBe("St. Louis");
+    expect(plan(state, "roamer", "Wichita")?.target).toBe("Wichita");
   });
 
-  it("leaves a ticket to the other train if that is heading there", () => {
-    const { state, offered } = scene({
-      offered: [["St. Louis", "Chicago"]],
-    });
-    state.players[0]!.trains.push(newTrain(state.rules, "Kansas City"));
-    const plan = (train: number, other: string | null) =>
-      planTrain(state, train, "roamer", null, other);
-    expect(plan(1, null)?.pickup).toBe(offered[0]!.id);
-    expect(plan(1, "Chicago")?.pickup).toBe(offered[0]!.id);
-    expect(plan(1, "St. Louis")).toBeNull();
+  it("leaves a load to the other train if that is heading there", () => {
+    const state = scene({ wants: { "Kansas City": ["grain", 1] } });
+    state.players[0]!.trains.push(newTrain(state.rules, "St. Louis"));
+    const second = (other: CityId | null) =>
+      planTrain(state, 1, "roamer", null, other);
+    expect(second(null)).toMatchObject({ target: "Chicago", act: "load" });
+    expect(second("St. Louis")).toMatchObject({ target: "Chicago" });
+    expect(second("Chicago")).toBeNull();
 
-    state.players[0]!.trains[1]!.position = { at: "city", city: "St. Louis" };
-    expect(plan(1, "St. Louis")?.pickup).toBe(offered[0]!.id);
-  });
-
-  it("ignores tickets that start more than 12 spaces away", () => {
-    const north: Pair[] = [
-      ["Dallas", "Tulsa"],
-      ["Kansas City", "Tulsa"],
-      ["Kansas City", "Des Moines"],
-      ["Des Moines", "Milwaukee"],
-      ["Milwaukee", "Green Bay"],
-    ];
-    const plan = (home: string) =>
-      planTrain(
-        scene({
-          home,
-          own: [[["Dallas", "San Antonio"], ...north]],
-          offered: [["Green Bay", "Kansas City"]],
-        }).state,
-        0,
-        "roamer",
-        null,
-      );
-    expect(plan("Dallas")?.target).toBe("Green Bay");
-    expect(plan("San Antonio")).toBeNull();
+    // Already there, it takes the load.
+    state.players[0]!.trains[1]!.position = { at: "city", city: "Chicago" };
+    expect(second("Chicago")).toMatchObject({ target: "Chicago", act: "load" });
   });
 
   it("refuses to plan for a train partway along a track", () => {
-    const { state } = scene({});
+    const state = scene();
     state.players[0]!.trains[0]!.position = {
       at: "track",
       track: trackId("Kansas City", "St. Louis"),
       to: "St. Louis",
       left: 1,
     };
-    expect(() => planTrain(state, 0, "roamer", null)).toThrow(/in a city/);
+    expect(() => plan(state)).toThrow(/in a city/);
   });
-});
 
-describe("planTrain with frozen input", () => {
   it("never writes to the state it is given", () => {
-    const { state } = scene({
-      held: [["Kansas City", "Chicago"]],
-      offered: [["St. Louis", "Chicago"]],
+    const state = scene({
+      held: ["logs"],
+      wants: { Chicago: ["logs", 2] },
     });
     deepFreeze(state);
     expect(() =>

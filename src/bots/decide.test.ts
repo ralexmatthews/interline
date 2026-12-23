@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { CityId } from "../data/railMap.ts";
+import type { Cargo, CityId } from "../data/railMap.ts";
 import {
   allSettled,
   boardOf,
@@ -11,13 +11,7 @@ import {
   type Action,
   type GameState,
 } from "../engine/index.ts";
-import {
-  deepFreeze,
-  inTurn,
-  must,
-  trackId,
-  withOffer,
-} from "../engine/testUtils.ts";
+import { deepFreeze, inTurn, must, trackId } from "../engine/testUtils.ts";
 import { extraBuild, givesAwayTheWin } from "./builds.ts";
 import { decide, newMemories, newMemory, type BotMemory } from "./decide.ts";
 import { pickHome, pickStarter } from "./opening.ts";
@@ -65,23 +59,27 @@ const lastTrack = trackId("Memphis", "Jackson");
 
 const upgrade = (kind: string) => ({ type: "upgrade", upgrade: kind });
 
-/** Player 0's turn, with a bot in every seat and nothing on offer. */
+const TO_CHICAGO: Pair[] = [
+  ["Kansas City", "St. Louis"],
+  ["St. Louis", "Chicago"],
+];
+
+/** Player 0's turn, with a bot in every seat. Two slots fill no other order. */
 function scene(
   options: Parameters<typeof inTurn>[1] & {
     home?: CityId;
     style?: BotStyle;
-    held?: Pair[];
+    held?: Cargo[];
+    wants?: Record<CityId, [Cargo, number]>;
   } = {},
 ): GameState {
-  let state = inTurn([options.home ?? homes[0]!, homes[1]!], options);
-  const held = (options.held ?? []).map(([from, to]) => {
-    const made = withOffer(state, from, to);
-    state = made.state;
-    return made.ticket;
-  });
-  state.players[0]!.trains[0]!.tickets = held;
+  const state = inTurn([options.home ?? homes[0]!, homes[1]!], options);
+  state.players[0]!.trains[0]!.cargo = options.held ?? [];
   for (const player of state.players) player.bot = options.style ?? "roamer";
-  for (const region of Object.keys(state.offers)) state.offers[region] = [];
+  for (const { id, makes } of boardOf(state).cities.values())
+    state.orders[id] = { cargo: makes === "oil" ? "grain" : "oil", loads: 3 };
+  for (const [city, [cargo, loads]] of Object.entries(options.wants ?? {}))
+    state.orders[city] = { cargo, loads };
   return state;
 }
 
@@ -100,14 +98,15 @@ function playTurn(start: GameState, from: BotMemory = newMemory(1)) {
   return { state, memory, actions };
 }
 
-function playBots(players: BotStyle[], seed: number) {
+/** To the end, or through round `last`. */
+function playBots(players: BotStyle[], seed: number, last = MAX_ROUNDS) {
   let state = createGame({
     seed,
     players: players.map((bot, i) => ({ name: `P${i}`, bot })),
   });
   const memories = players.map((_, i) => newMemory(seed + i));
   const illegal: Action[] = [];
-  while (state.phase.kind !== "gameOver") {
+  while (state.phase.kind !== "gameOver" && state.round <= last) {
     const seat = state.current;
     const { action, memory } = decide(state, memories[seat]!);
     const wanted = JSON.stringify(action, Object.keys(action).toSorted());
@@ -126,16 +125,23 @@ describe("full bot games", () => {
     styles.flatMap((style) =>
       [2, 3, 4, 5, 6].map((players) => ({ style, players })),
     ),
-  )("$style with $players players makes only legal moves", (table) => {
-    const { style, players } = table;
-    const { state, illegal } = playBots(
-      Array.from({ length: players }, () => style),
-      players,
-    );
-    expect(illegal).toStrictEqual([]);
-    expect(state.round).toBeLessThan(MAX_ROUNDS);
-    expect(state.players.some((p) => p.delivered > 0)).toBe(true);
-  });
+  )(
+    "$style with $players players makes only legal moves",
+    (table) => {
+      const { style, players } = table;
+      const { state, illegal } = playBots(
+        Array.from({ length: players }, () => style),
+        players,
+        // Games of 6 are long. play.test.ts plays them to the end.
+        players === 6 ? 15 : MAX_ROUNDS,
+      );
+      expect(illegal).toStrictEqual([]);
+      expect(state.round).toBeLessThan(MAX_ROUNDS);
+      for (const { ledger } of state.players)
+        expect(ledger.deliveries).toBeGreaterThan(0);
+    },
+    30_000,
+  );
 });
 
 describe("decide", () => {
@@ -204,12 +210,16 @@ describe("decide", () => {
   it.each([null, "goober", "constructor"])(
     "plays as a roamer when the style is %s",
     (bot) => {
-      // Of the styles that buy a second train first, only roamer does at $3800.
-      const state = scene({ cash: [3800] });
-      state.players[0]!.bot = bot;
-      expect(decide(state, newMemory(1)).action).toMatchObject(
-        upgrade("train"),
-      );
+      const next = (state: GameState) => {
+        state.players[0]!.bot = bot;
+        return decide(state, newMemory(1)).action;
+      };
+      // Only a roamer or a specialist buys a second train first.
+      expect(next(scene({ cash: [3800] }))).toMatchObject(upgrade("train"));
+      // Of those two, only a roamer ever wants speed 10.
+      const fast = scene({ cash: [2300] });
+      Object.assign(fast.players[0]!.trains[0]!, { speed: 7, slots: 3 });
+      expect(next(fast)).toMatchObject(upgrade("speed"));
     },
   );
 
@@ -223,49 +233,36 @@ describe("decide", () => {
     expect(() => decide(state, newMemory(1))).toThrow("over");
   });
 
-  it("remembers a target, and forgets it once the ticket is claimed", () => {
-    const own: Pair[][] = [
-      [
-        ["Kansas City", "St. Louis"],
-        ["St. Louis", "Chicago"],
-      ],
-    ];
-    const away = withOffer(scene({ own, cash: [500] }), "Chicago", "St. Louis");
-    const going = decide(away.state, newMemory(1));
+  it("remembers a target, and forgets it once it has acted there", () => {
+    const own = [TO_CHICAGO];
+    const wants: Record<CityId, [Cargo, number]> = {
+      "St. Louis": ["grain", 1],
+    };
+    const going = decide(scene({ own, cash: [0], wants }), newMemory(1));
     expect(going.action).toMatchObject({
       type: "move",
       track: trackId("Kansas City", "St. Louis"),
     });
     expect(going.memory.targets).toStrictEqual(["Chicago"]);
 
-    const here = withOffer(
-      scene({ own, cash: [500] }),
-      "Kansas City",
-      "Chicago",
-    );
-    const claiming = decide(here.state, { rng: 1, targets: ["Chicago"] });
-    expect(claiming.action).toMatchObject({
-      type: "claim",
-      ticket: here.ticket.id,
+    const here = scene({ own, cash: [0], wants, home: "Chicago" });
+    const loading = decide(here, { rng: 1, targets: ["Chicago"] });
+    expect(loading.action).toStrictEqual({
+      type: "load",
+      player: "p0",
+      train: 0,
     });
-    expect(claiming.memory.targets).toStrictEqual([null]);
+    expect(loading.memory.targets).toStrictEqual([null]);
   });
 
-  it("does not send both trains for the same city's tickets", () => {
-    const made = withOffer(
-      scene({
-        own: [
-          [
-            ["Kansas City", "St. Louis"],
-            ["St. Louis", "Chicago"],
-          ],
-        ],
-        cash: [0],
-      }),
-      "Chicago",
-      "St. Louis",
-    );
-    const { state } = made;
+  it("does not send both trains for the same load", () => {
+    const state = scene({
+      own: [TO_CHICAGO],
+      cash: [0],
+      wants: { "St. Louis": ["grain", 1] },
+    });
+    // One move short of Chicago, so still heading there.
+    state.players[0]!.trains[0]!.movesLeft = 4;
     state.players[0]!.trains.push(newTrain(state.rules, "Kansas City"));
     const { state: after } = playTurn(state);
     const [first, second] = after.players[0]!.trains;
@@ -277,7 +274,8 @@ describe("decide", () => {
     const state = scene({
       own: [[["St. Louis", "Chicago"]]],
       cash: [0],
-      held: [["Kansas City", "Chicago"]],
+      held: ["coal"],
+      wants: { Chicago: ["coal", 1] },
     });
     state.players[0]!.trains[0]!.position = {
       at: "track",
@@ -290,7 +288,117 @@ describe("decide", () => {
       type: "move",
       track: trackId("St. Louis", "Chicago"),
     });
+    expect(actions[1]).toMatchObject({ type: "deliver", train: 0 });
     expect(after.players[0]!.delivered).toBe(1);
+  });
+
+  /** Player 0's actions but `endTurn`, with everyone else passing. */
+  function playTurns(start: GameState, turns: number) {
+    let state = start;
+    let memory = newMemory(1);
+    const actions: Action[][] = [];
+    for (let turn = 0; turn < turns; turn++) {
+      const played = playTurn(state, memory);
+      memory = played.memory;
+      actions.push(played.actions.slice(0, -1));
+      state = must(played.state, { type: "endTurn", player: "p1" });
+    }
+    return { state, actions };
+  }
+
+  it("loads, then delivers, through whole turns", () => {
+    const { state, actions } = playTurns(
+      scene({
+        own: [[...TO_CHICAGO, ["Kansas City", "Omaha"]]],
+        cash: [0],
+        home: "Omaha",
+        wants: { Chicago: ["logs", 2] },
+        // Omaha gives one load and Kansas City the other.
+        rules: { cityLoads: 1, capitalLoads: 1, orderPay2: 100 },
+      }),
+      2,
+    );
+    const move = (from: CityId, to: CityId) => ({
+      type: "move",
+      track: trackId(from, to),
+    });
+    expect(actions[0]).toMatchObject([
+      { type: "load" },
+      move("Omaha", "Kansas City"),
+      { type: "load" },
+      move("Kansas City", "St. Louis"),
+      move("St. Louis", "Chicago"),
+    ]);
+    expect(actions[1]!.slice(0, 2)).toMatchObject([
+      move("St. Louis", "Chicago"),
+      { type: "deliver" },
+    ]);
+    expect(state.players[0]!.ledger.deliveries).toBeGreaterThanOrEqual(100);
+  });
+
+  it("waits for a city to give another load next turn", () => {
+    const { actions } = playTurns(
+      scene({
+        own: [[["St. Louis", "Chicago"]]],
+        cash: [0],
+        home: "St. Louis",
+        wants: { Chicago: ["logs", 2] },
+      }),
+      2,
+    );
+    expect(actions[0]!.map((a) => a.type)).toStrictEqual(["load"]);
+    expect(actions[1]!.map((a) => a.type).slice(0, 3)).toStrictEqual([
+      "load",
+      "move",
+      "deliver",
+    ]);
+  });
+
+  it("throws a load away when full and stuck", () => {
+    const state = scene({
+      own: [TO_CHICAGO],
+      cash: [0],
+      held: ["coal", "coal"],
+      wants: { Chicago: ["logs", 1] },
+    });
+    const { actions, state: after } = playTurn(state);
+    expect(actions[0]).toStrictEqual({
+      type: "dump",
+      player: "p0",
+      train: 0,
+      cargo: "coal",
+    });
+    expect(actions.length).toBeLessThan(20);
+    expect(actions.filter((a) => a.type === "dump")).toHaveLength(1);
+    expect(after.players[0]!.delivered).toBe(1);
+  });
+
+  it("throws away what is wanted least", () => {
+    const dumped = (held: Cargo[]) =>
+      decide(
+        // Two slots fill neither.
+        scene({
+          cash: [0],
+          held,
+          wants: { Chicago: ["logs", 3], Milwaukee: ["logs", 3] },
+        }),
+        newMemory(1),
+      ).action;
+    expect(dumped(["logs", "coal"])).toMatchObject({ cargo: "coal" });
+    expect(dumped(["coal", "logs"])).toMatchObject({ cargo: "coal" });
+  });
+
+  it("keeps cargo when a plan exists", () => {
+    const { actions } = playTurn(
+      scene({
+        own: [TO_CHICAGO],
+        cash: [0],
+        held: ["coal", "grain"],
+        wants: { Chicago: ["grain", 1] },
+      }),
+    );
+    expect(actions.map((a) => a.type)).toContain("deliver");
+    expect(actions.map((a) => a.type)).not.toContain("dump");
   });
 
   it("ends the turn when it cannot pay a toll", () => {
@@ -299,26 +407,28 @@ describe("decide", () => {
         scene({
           own: [[], [["Kansas City", "St. Louis"]]],
           cash: [cash],
-          held: [["Kansas City", "St. Louis"]],
+          held: ["coal"],
+          wants: { "St. Louis": ["coal", 1] },
         }),
       ).actions.map((a) => a.type);
     expect(at(99)).toStrictEqual(["endTurn"]);
-    expect(at(100)).toContain("move");
+    expect(at(100).slice(0, 2)).toStrictEqual(["move", "deliver"]);
   });
 
   it("lets the second train act when the first is stuck", () => {
     const state = scene({
       own: [[["Dallas", "Houston"]]],
       cash: [0],
-      held: [["Kansas City", "St. Louis"]],
+      held: ["coal"],
+      wants: { "St. Louis": ["coal", 1], Houston: ["logs", 1] },
     });
     const second = newTrain(state.rules, "Dallas");
-    const made = withOffer(state, "Dallas", "Houston");
-    second.tickets = [made.ticket];
+    second.cargo = ["logs"];
     state.players[0]!.trains.push(second);
-    const { actions, state: after } = playTurn(state);
-    expect(actions[0]).toMatchObject({ type: "move", train: 1 });
-    expect(after.players[0]!.delivered).toBe(1);
+    expect(playTurn(state).actions.slice(0, 2)).toMatchObject([
+      { type: "move", train: 1 },
+      { type: "deliver", train: 1 },
+    ]);
   });
 });
 
@@ -417,7 +527,8 @@ describe("givesAwayTheWin", () => {
           home: "Jackson",
           cash: [1000, rivalCash],
           round: 5,
-          held: [["Jackson", "Memphis"]],
+          held: ["coal"],
+          wants: { Memphis: ["coal", 1] },
         });
         if (when === "as an extra build")
           state.players[0]!.trains[0]!.movesLeft = 0;
@@ -687,6 +798,8 @@ describe("opening", () => {
   it("prefers starter track in the home region", () => {
     const state = scene({ home: "Little Rock" });
     state.phase = { kind: "starterTrack", pick: 0 };
+    // So that orders count for nothing.
+    state.rules.orderPay3 = 0;
     const { cities, tracks } = boardOf(state);
     const local = Array.from({ length: 200 }, (_, seed) =>
       tracks.get(pickStarter(state, seed)[0]),
@@ -707,7 +820,7 @@ describe("opening", () => {
   it("prefers longer starter track, since it is free", () => {
     const state = scene({ home: "Chicago" });
     state.phase = { kind: "starterTrack", pick: 0 };
-    for (const region of Object.keys(state.offers)) state.offers[region] = [];
+    state.rules.orderPay3 = 0;
     const { tracks } = boardOf(state);
     const long = Array.from({ length: 200 }, (_, seed) =>
       tracks.get(pickStarter(state, seed)[0])!,
