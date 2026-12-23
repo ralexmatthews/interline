@@ -27,11 +27,13 @@ Changed on 2026-12-22: cargo replaces tickets, and the third slot costs $1,500. 
 
 Every game ended on its own. Score, loads, tracks and regions are per player; income counts deliveries and tolls. The win rates are rough: give or take 0.3 with 4 players, and 0.3 to 0.7 with the others. The middle length with 6 players is anywhere from 23 to 30 rounds.
 
+A second look with 4 players agrees. Over 360 games, with 180 new ones: roamer 0.96, homebody 1.04, hauler 0.94, specialist 0.76, sprawler 1.30, each give or take 0.2. In a separate 90 games the sprawler won about 1.57, so its lead is real and near the limit of 1.5.
+
 **What changed in the bots**
 
 - Homebody and hauler buy a second train, and homebody and specialist buy the fastest speed. Without them, homebody won 0.18 times its share with 4 players.
 - The specialist favors its own cargo less (1.2 times, was 1.5).
-- A bot in the lead works toward the spike with 7 turns left, not 3. This looked good at first, but games ended up about as long as before.
+- A bot in the lead works toward the spike with 7 turns left, not 3. On the same seeds, that makes games about 1 round shorter with 4 players and 1 to 2 with 6.
 
 **Tried and undone**
 
@@ -43,9 +45,34 @@ Every game ended on its own. Score, loads, tracks and regions are per player; in
 
 - **Money swamps regions.** Bots earn over twice what they did with tickets, and regions are 16% of the score with 4 players, down from 31%.
 - **One train cannot keep up.** The hauler with one train won about 0.5 times its share with 4 players, and none of 40 games with 6. Now every style buys two.
-- **Upgrades are not a choice.** Nearly everyone buys nearly everything by about round 10. The slot is never the first upgrade, but only because bots list speed first, so that says nothing about its price.
+- **Upgrades are not a choice.** With 3 or more players, nearly everyone but the sprawler has a third slot, two speed steps and a second train by round 10. The slot is never the first upgrade, but only because bots list speed first, so that says nothing about its price.
 - **Games of 6 drag.** In two of three games followed turn by turn, regions nobody needed stayed empty while cash piled up. Then the leader linked them, one track a turn.
+- **The styles have grown alike.** Four of the five now want the same upgrades, all but the sprawler. The hauler is close to a roamer that prefers big orders.
+- **Whoever drives the spike usually wins:** 3.16 times their share with 4 players, or about 79% of games. It was 62% in the first version.
 - The specialist is the weakest style with 2 to 5 players.
+
+**What lower pay would do (not adopted)**
+
+180 games with 4 players at each pay, on the same seeds:
+
+| Pay for 1 / 2 / 3 loads | $400 / $1,000 / $2,000 (now) | $250 / $625 / $1,250 |
+|---|---|---|
+| Rounds p10 / p50 / p90 | 14 / 17 / 22 | 15 / 20 / 26 |
+| Income per round | $3,950 | $2,046 |
+| Share from regions | 17% | 29% |
+| Ever buys a second train | 97% | 65% |
+| Roamer win/fair | 0.99 | 1.17 |
+| Homebody | 0.99 | 1.40 |
+| Hauler | 0.88 | 0.84 |
+| Specialist | 0.81 | 0.63 |
+| Sprawler | 1.30 | 0.98 |
+| Hauler that never buys a second train | 0.34 | 0.72 |
+
+The last row comes from separate games where only the hauler changed. Win rates are give or take about 0.3.
+
+With 6 players, 40 games at $250 had a middle length of 34 rounds, over the limit of 27.3. At $400 it was 27.
+
+So lower pay makes one train a fair choice again and regions matter more, but games of 6 get longer. The bots were tuned at $400, so results at $250 could still shift.
 
 ## Rules v2: longer games
 

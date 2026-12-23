@@ -132,7 +132,7 @@ describe("full bot games", () => {
       const { state, illegal } = playBots(
         Array.from({ length: players }, () => style),
         players,
-        // Big games are long. play.test.ts plays them to the end.
+        // Big games are long. play.test.ts finishes mixed ones.
         players >= 5 ? 12 : MAX_ROUNDS,
       );
       expect(illegal).toStrictEqual([]);
