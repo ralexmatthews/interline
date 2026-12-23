@@ -665,6 +665,12 @@ button.message {
     column-gap: 7px;
   }
 
+  /* Below the players plate, which can take two lines. */
+  .sheet {
+    top: calc(84px + env(safe-area-inset-top));
+    max-height: calc(100dvh - 164px);
+  }
+
   .satchel {
     gap: 4px;
     padding: 6px 8px;

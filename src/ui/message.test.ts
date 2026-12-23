@@ -19,13 +19,28 @@ describe("the message bar", () => {
   it("walks a player through setup", () => {
     let game = newGame(2);
     expect(message(game)).toBe("P0: tap a city to make it your home.");
-    game = withOrder(game, "Omaha", "coal", 2);
-    expect(message(game, { kind: "city", city: "Omaha" })).toBe(
-      "Omaha makes logs and wants 2 loads of coal for $1,000.",
-    );
     game = must(game, { type: "chooseHome", player: "p0", city: "Dallas" });
     game = must(game, { type: "chooseHome", player: "p1", city: "Chicago" });
     expect(message(game)).toBe("P0: place 3 more free tracks. Tap the ties.");
+  });
+
+  it("says where a city is while a home is being picked", () => {
+    const game = newGame(2);
+    expect(message(game, { kind: "city", city: "Dallas" })).toBe(
+      "Dallas is the capital of Texas/Oklahoma and makes oil.",
+    );
+    expect(message(game, { kind: "city", city: "Houston" })).toBe(
+      "Houston is in Texas/Oklahoma and makes oil.",
+    );
+  });
+
+  it("says what a city makes and wants during play", () => {
+    let game = inTurn(["Dallas", "Chicago"]);
+    game = withOrder(game, "Omaha", "coal", 2);
+    game.players[0]!.trains[0]!.position = { at: "city", city: "Omaha" };
+    expect(message(game, { kind: "city", city: "Omaha" })).toBe(
+      "Omaha makes logs and wants 2 loads of coal for $1,000.",
+    );
   });
 
   it("greets each person, with a hint in the first round", () => {

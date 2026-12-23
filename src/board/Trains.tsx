@@ -32,7 +32,7 @@ function Ring() {
     invalidate();
   });
   return (
-    <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={LAYER.label + 0.02}>
+    <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={LAYER.trainRing}>
       <ringGeometry args={[1.3, 1.62, 56]} />
       <meshBasicMaterial color={ACCENT} toneMapped={false} />
     </mesh>

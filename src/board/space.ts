@@ -14,6 +14,8 @@ export const LAYER = {
   label: 0.24,
   /** Over the city dots and track posts, and under the trains. */
   cargo: 0.27,
+  /** Over the cargo rows, so they never hide it. */
+  trainRing: 0.29,
 } as const;
 
 export function toWorld({ x, y }: Point, height = 0): [number, number, number] {

@@ -23,6 +23,12 @@ function aboutCity(game: GameState, city: CityId): string {
   return `${city} makes ${makes} and wants ${wanted} for ${money(pay)}.`;
 }
 
+function aboutHome(game: GameState, city: CityId): string {
+  const { isCapital, region, makes } = boardOf(game).cities.get(city)!;
+  const where = isCapital ? `the capital of ${region}` : `in ${region}`;
+  return `${city} is ${where} and makes ${makes}.`;
+}
+
 function aboutTrack(game: GameState, track: number): string {
   const info = boardOf(game).tracks.get(track)!;
   const cost = money(trackCost(game.rules, info));
@@ -81,7 +87,7 @@ export function messageFor(
   switch (game.phase.kind) {
     case "chooseHome":
       return selection?.kind === "city"
-        ? aboutCity(game, selection.city)
+        ? aboutHome(game, selection.city)
         : `${player.name}: tap a city to make it your home.`;
     case "starterTrack": {
       const left = game.rules.starterTracks - tracksOf(game, player.id).length;
