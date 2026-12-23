@@ -40,14 +40,15 @@ export function Info({ game }: { game: GameState }) {
       <section>
         <h3>
           {settled.size} of {plural(regions.length, "region")} settled. The
-          game's last rounds begin when all are.
+          game's last rounds begin when all are. Link all of a region's cities
+          with your own track to earn its reward:
         </h3>
         <ul className="regions">
           {regions.map((region) => (
             <li key={region} data-settled={settled.has(region)}>
               <span>
                 {region}
-                {settled.has(region) && " ✓"}
+                {settled.has(region) && ", settled"}
               </span>
               <small>{rewardFor(game, region)}</small>
             </li>
