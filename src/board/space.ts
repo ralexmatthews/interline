@@ -12,6 +12,8 @@ export const LAYER = {
   highlight: 0.05,
   ring: 0.06,
   label: 0.24,
+  /** Over the city dots and track posts, and under the trains. */
+  cargo: 0.27,
 } as const;
 
 export function toWorld({ x, y }: Point, height = 0): [number, number, number] {

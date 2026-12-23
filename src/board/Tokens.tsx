@@ -109,9 +109,9 @@ function itemFor(
     gameStore.getState();
   const player = game.players[game.current]!;
   const faded = (why: string | null) => (why === null ? "" : " faded");
-  const { position, cargo: aboard } = player.trains[selected] ?? {
-    cargo: [],
-  };
+  const train = player.trains[selected];
+  const position = train?.position;
+  const aboard = train?.cargo ?? [];
   // The cards slide over when the load changes, so they come back as new ones.
   const card = (name: string): Pin => {
     const place = position?.at === "city" ? position.city : "";
@@ -201,17 +201,17 @@ function itemFor(
         face: <Disc icon="wrench" />,
       };
     case "train": {
-      const { train } = token;
-      const at = trainSpots(board, game.players)[game.current]![train]!;
+      const other = token.train;
+      const at = trainSpots(board, game.players)[game.current]![other]!;
       return {
-        pin: { key: `train ${train}`, kind: "train", at },
+        pin: { key: `train ${other}`, kind: "train", at },
         className: "disc mine",
-        label: `Play train ${train + 1}`,
+        label: `Play train ${other + 1}`,
         press: () => {
-          selectTrain(train);
+          selectTrain(other);
           lookAt([at]);
         },
-        face: <Disc icon="train" tag={`Train ${train + 1}`} />,
+        face: <Disc icon="train" tag={`Train ${other + 1}`} />,
       };
     }
     case "home":

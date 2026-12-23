@@ -80,16 +80,17 @@ function drawText(text: string, { color, weight, halo, plate }: Look) {
   if (plate) {
     context.fillStyle = plate;
     context.beginPath();
-    context.roundRect(0, 4, width, height - 8, 14);
+    // No taller than the line, so it stays off whatever is under it.
+    context.roundRect(0, (height - TEXT_PX) / 2, width, TEXT_PX, 14);
     context.fill();
   }
   if (halo) {
     context.strokeStyle = halo;
     context.lineWidth = 14;
-    context.strokeText(text, pad, height / 2 + 3);
+    context.strokeText(text, pad, height / 2);
   }
   context.fillStyle = color;
-  context.fillText(text, pad, height / 2 + 3);
+  context.fillText(text, pad, height / 2);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;

@@ -61,7 +61,6 @@ function drawRow(makes: Cargo, { cargo, loads }: Order): Row {
   const material = new MeshBasicMaterial({
     map,
     transparent: true,
-    depthTest: false,
     depthWrite: false,
     toneMapped: false,
   });
@@ -96,7 +95,7 @@ export function CityCargo(props: {
         key={id}
         geometry={PLANE}
         material={material}
-        position={toWorld(middle, LAYER.label)}
+        position={toWorld(middle, LAYER.cargo)}
         scale={[width * SCALE, 1, TALL * SCALE]}
         renderOrder={3}
       />
