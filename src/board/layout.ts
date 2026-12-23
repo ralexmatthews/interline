@@ -5,7 +5,8 @@ export type Screen = { width: number; height: number };
 export type Pin = { key: string } & (
   | { kind: "arrow"; to: Point }
   | { kind: "workshop" }
-  | { kind: "stub" }
+  /** A city's cargo or order, or cargo aboard. */
+  | { kind: "cargo" }
   | { kind: "home" | "build" | "ride" | "train" | "pointer"; at: Point }
 );
 /** In screen pixels. `turn` is where an arrow points. */
@@ -21,7 +22,7 @@ const SIZES: Record<Pin["kind"], Rect> = {
   train: DISC,
   build: DISC,
   ride: WIDE,
-  stub: { x0: -56, x1: 56, y0: -23, y1: 23 },
+  cargo: { x0: -56, x1: 56, y0: -23, y1: 23 },
   pointer: { x0: -66, x1: 66, y0: -17, y1: 17 },
 };
 const TRAIN: Rect = { x0: -45, x1: 45, y0: -34, y1: 26 };
@@ -67,15 +68,21 @@ export function spread(angles: number[], gap: number): number[] {
 const hits = (a: Rect, b: Rect): boolean =>
   a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
-/** The free spot nearest to where the pin wants to be. */
-function settle(pin: Pin, spot: Point, taken: Rect[], screen: Screen): Point {
+/** The free spot nearest to where the pin wants to be, on `screen` if given. */
+function settle(
+  pin: Pin,
+  spot: Point,
+  taken: Rect[],
+  screen: Screen | null,
+): Point {
   const free = (at: Point) => {
     const box = boxAt(pin, at);
     const inside =
-      box.x0 >= 0 &&
-      box.y0 >= 0 &&
-      box.x1 <= screen.width &&
-      box.y1 <= screen.height;
+      !screen ||
+      (box.x0 >= 0 &&
+        box.y0 >= 0 &&
+        box.x1 <= screen.width &&
+        box.y1 <= screen.height);
     return inside && !taken.some((other) => hits(box, other));
   };
   for (let reach = 0; reach <= 420; reach += 12)
@@ -116,10 +123,10 @@ export function layoutPins(
 
   const ring: { pin: Pin; turn: number }[] = [];
   const free: { pin: Pin; spot: Point }[] = [];
-  const stubs: Pin[] = [];
+  const cards: Pin[] = [];
   const pointers: { pin: Pin; spot: Point }[] = [];
   for (const pin of pins) {
-    if (pin.kind === "stub") stubs.push(pin);
+    if (pin.kind === "cargo") cards.push(pin);
     else if (pin.kind === "workshop") ring.push({ pin, turn: -Math.PI / 2 });
     else {
       const spot = toScreen(pin.kind === "arrow" ? pin.to : pin.at);
@@ -157,27 +164,24 @@ export function layoutPins(
       y0: middle.y + TRAIN.y0,
       y1: middle.y + TRAIN.y1,
     });
-    const box = SIZES.stub;
+    const box = SIZES.cargo;
     const wide = box.x1 - box.x0 + GAP;
     const tall = box.y1 - box.y0 + GAP;
     const perRow = Math.max(1, Math.floor((width - GAP) / wide));
     const top = middle.y + reach + DISC.y1 + GAP - box.y0;
-    stubs.forEach((pin, i) => {
+    cards.forEach((pin, i) => {
       const row = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, stubs.length - row * perRow);
+      const inRow = Math.min(perRow, cards.length - row * perRow);
       const x = middle.x + ((i % perRow) - (inRow - 1) / 2) * wide;
       const spot = { x, y: top + row * tall };
       put(pin, onScreen(middle) ? settle(pin, spot, taken, screen) : spot);
     });
   }
 
-  for (const { pin, spot } of free)
-    put(
-      pin,
-      onScreen({ x: spot.x, y: spot.y - DROP })
-        ? settle(pin, spot, taken, screen)
-        : spot,
-    );
+  for (const { pin, spot } of free) {
+    const inView = onScreen({ x: spot.x, y: spot.y - DROP });
+    put(pin, settle(pin, spot, taken, inView ? screen : null));
+  }
 
   const center = { x: width / 2, y: height / 2 };
   for (const { pin, spot } of pointers) {

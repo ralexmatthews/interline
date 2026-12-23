@@ -13,6 +13,8 @@ import {
 
 const DESKTOP: Screen = { width: 1280, height: 760 };
 const PHONE: Screen = { width: 375, height: 700 };
+const FULL_DESKTOP: Screen = { width: 1280, height: 800 };
+const FULL_PHONE: Screen = { width: 375, height: 812 };
 
 function overlaps(pins: Pin[], placed: Map<string, Placed>): string[] {
   const boxes = pins
@@ -57,6 +59,11 @@ describe("spread", () => {
   });
 });
 
+/** What the city makes and wants, and three different cargos aboard. */
+const CARGO = ["load", "deliver", "dump 1", "dump 2", "dump 3"].map(
+  (key): Pin => ({ key, kind: "cargo" }),
+);
+
 /** Looks at a city, as at the start of a turn. */
 function lookingAt(center: Point, screen: Screen) {
   const pxPerUnit = screen.height / 220;
@@ -69,10 +76,13 @@ function lookingAt(center: Point, screen: Screen) {
 describe("where tokens go", () => {
   const board = boardFor(6);
   const crowds = [...board.cities.values()].flatMap((city) =>
-    [DESKTOP, PHONE].map((screen) => [city.id, screen.width, screen] as const),
+    [DESKTOP, FULL_DESKTOP, PHONE, FULL_PHONE].map(
+      (screen) =>
+        [city.id, `${screen.width} x ${screen.height}`, screen] as const,
+    ),
   );
 
-  it.each(crowds)("nothing overlaps around %s at %i px", (id, _w, screen) => {
+  it.each(crowds)("nothing overlaps around %s at %s", (id, _size, screen) => {
     const center = board.cities.get(id)!;
     const far = [...board.tracksAt.get(id)!].map((track) => {
       const { from, to } = board.tracks.get(track)!;
@@ -83,7 +93,7 @@ describe("where tokens go", () => {
     const pins: Pin[] = [
       ...far.map((to): Pin => ({ key: `arrow ${to.id}`, kind: "arrow", to })),
       { key: "workshop", kind: "workshop" },
-      ...[1, 2, 3].map((n): Pin => ({ key: `stub ${n}`, kind: "stub" })),
+      ...CARGO,
       { key: "build", kind: "build", at: middle },
       { key: "ride", kind: "ride", at: near },
     ];
@@ -175,15 +185,11 @@ describe("tokens and corner plates", () => {
     }
   });
 
-  it("finds room for tickets when the train is low on the screen", () => {
-    const stubs = [0, 1, 2, 3].map((i): Pin => ({
-      key: `stub ${i}`,
-      kind: "stub",
-    }));
+  it("finds room for cargo when the train is low on the screen", () => {
     const train = spotAt(187, 470);
-    expect(clear(stubs, train)).toEqual([]);
-    const placed = layoutPins(stubs, train, toScreen, PHONE, plates);
-    expect(overlaps(stubs, placed)).toEqual([]);
+    expect(clear(CARGO, train)).toEqual([]);
+    const placed = layoutPins(CARGO, train, toScreen, PHONE, plates);
+    expect(overlaps(CARGO, placed)).toEqual([]);
   });
 });
 

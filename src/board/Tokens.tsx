@@ -1,11 +1,19 @@
 import { invalidate, useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Vector3 } from "three";
 import type { Token } from "../app/tokens.ts";
 import type { Goal } from "../app/view.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
-import type { Board, CityId } from "../data/railMap.ts";
+import type { Board, Cargo, CityId } from "../data/railMap.ts";
 import type { GameState, Ticket, TripRoute } from "../engine/index.ts";
+import { CargoIcon } from "../ui/cargo.tsx";
 import { playerColor } from "../ui/colors.ts";
 import { money, plural, trackName } from "../ui/describe.ts";
 import { Icon } from "../ui/Icon.tsx";
@@ -68,12 +76,48 @@ function rideTag(route: TripRoute): string {
   return cost > 0 ? `${time} · ${money(cost)}` : time;
 }
 
-function itemFor(token: Token, board: Board, game: GameState): Item {
+const Loads = ({ cargo, count }: { cargo: Cargo; count: number }) =>
+  Array.from({ length: count }, (_, i) => <CargoIcon key={i} cargo={cargo} />);
+
+/** The token that was tapped once and needs a second tap. */
+type Armed = { key: string | null; arm: (key: string | null) => void };
+
+/** Any click that is not on the armed token calls it off. */
+function useArmed(): Armed {
+  const [key, arm] = useState<string | null>(null);
+  useEffect(() => {
+    if (key === null) return;
+    const callOff = ({ target }: MouseEvent) => {
+      const token = (target as Element).closest<HTMLElement>("[data-pin]");
+      if (token?.dataset.pin !== key) arm(null);
+    };
+    document.addEventListener("click", callOff, true);
+    return () => document.removeEventListener("click", callOff, true);
+  }, [key]);
+  return { key, arm };
+}
+
+function itemFor(
+  token: Token,
+  board: Board,
+  game: GameState,
+  selected: number,
+  armed: Armed,
+): Item {
   const cityAt = (id: CityId): Point => board.cities.get(id)!;
   const { act, openSheet, selectTrain, chooseRoute, startGo } =
     gameStore.getState();
   const player = game.players[game.current]!;
   const faded = (why: string | null) => (why === null ? "" : " faded");
+  const { position, cargo: aboard } = player.trains[selected] ?? {
+    cargo: [],
+  };
+  // The cards slide over when the load changes, so they come back as new ones.
+  const card = (name: string): Pin => {
+    const place = position?.at === "city" ? position.city : "";
+    const key = `${name} ${selected} ${aboard.length} ${place}`;
+    return { key, kind: "cargo" };
+  };
   switch (token.kind) {
     case "arrow": {
       const { to, toll, action, why, track } = token;
@@ -85,19 +129,65 @@ function itemFor(token: Token, board: Board, game: GameState): Item {
         face: <Disc icon="arrow" tag={toll > 0 ? money(toll) : undefined} />,
       };
     }
-    case "stub": {
-      const { ticket, action, why } = token;
-      // The rest slide over after a claim, so they come back as new buttons.
-      const held = player.trains.reduce((n, t) => n + t.tickets.length, 0);
+    case "load": {
+      const { cargo, left, action, why } = token;
       return {
-        pin: { key: `stub ${ticket.id} ${held}`, kind: "stub" },
-        className: `stub${faded(why)}`,
-        label: `Claim the ticket to ${ticket.to} for ${money(ticket.payout)}`,
+        pin: card("load"),
+        className: `card${faded(why)}`,
+        label: `Load ${cargo}, ${left} left`,
         press: () => act(action),
         face: (
           <>
-            <span>to {ticket.to}</span>
-            <b>{money(ticket.payout)}</b>
+            <b>Load {cargo}</b>
+            <span>
+              <CargoIcon cargo={cargo} />
+              {left > 0 ? `${left} left` : "None left"}
+            </span>
+          </>
+        ),
+      };
+    }
+    case "deliver": {
+      const { order, pay, action, why } = token;
+      const { cargo, loads } = order;
+      return {
+        pin: card("deliver"),
+        className: `card ${why === null ? "mine" : "faded"}`,
+        label: `Deliver ${plural(loads, "load")} of ${cargo} for ${money(pay)}`,
+        press: () => act(action),
+        face: (
+          <>
+            <b>
+              {why === null ? "Deliver" : "Wants"} {money(pay)}
+            </b>
+            <span>
+              <Loads cargo={cargo} count={loads} />
+            </span>
+          </>
+        ),
+      };
+    }
+    case "dump": {
+      const { cargo, action } = token;
+      const pin = card(`dump ${cargo}`);
+      const sure = armed.key === pin.key;
+      const held = aboard.filter((c) => c === cargo).length;
+      return {
+        pin,
+        className: `card${sure ? " sure" : ""}`,
+        label: sure
+          ? `Throw away? Press again to lose 1 load of ${cargo}`
+          : `Throw away 1 load of ${cargo}`,
+        press: () => {
+          armed.arm(sure ? null : pin.key);
+          if (sure) act(action);
+        },
+        face: (
+          <>
+            <b>{sure ? "Throw away?" : "On board"}</b>
+            <span>
+              <Loads cargo={cargo} count={sure ? 1 : held} />
+            </span>
           </>
         ),
       };
@@ -219,8 +309,11 @@ export function Tokens(props: {
   // A notice changes how much room there is.
   useGame((s) => s.notice);
   const layer = useRef<HTMLDivElement>(null);
+  const armed = useArmed();
   const items = [
-    ...(going ? [] : tokens.map((token) => itemFor(token, board, game))),
+    ...(going
+      ? []
+      : tokens.map((token) => itemFor(token, board, game, train, armed))),
     ...pointersTo(goals, flagged, board),
   ];
 

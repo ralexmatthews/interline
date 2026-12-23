@@ -3,8 +3,11 @@ import { boardFor, trackBetween, type City } from "../data/railMap.ts";
 import {
   boundsOf,
   CAPITAL_SIZE,
+  CARGO_ROW_HEIGHT,
+  CARGO_ROW_WIDTH,
   CITY_SIZE,
   dotsOf,
+  LABEL_HEIGHT,
   labelSpots,
   pickAt,
   type Rect,
@@ -74,6 +77,13 @@ describe("drawing", () => {
     const [dot] = dotsOf(board, dallasHouston);
     expect(partway.x).toBeCloseTo(dot!.x);
     expect(partway.y).toBeCloseTo(dot!.y);
+  });
+
+  it.each(BOARDS)("leaves room for cargo under every name, %i", (_n, b) => {
+    for (const { x0, x1, y0, y1 } of labelSpots(b).values()) {
+      expect(y1 - y0).toBeCloseTo(LABEL_HEIGHT + CARGO_ROW_HEIGHT);
+      expect(x1 - x0).toBeGreaterThanOrEqual(CARGO_ROW_WIDTH - 1e-9);
+    }
   });
 
   it.each(BOARDS)("keeps labels off cities and each other, %i", (_n, b) => {

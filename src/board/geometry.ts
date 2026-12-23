@@ -12,7 +12,10 @@ import type { TrainPosition } from "../engine/index.ts";
 /** In map units, as in rail-map.json. */
 export type Point = { x: number; y: number };
 export type Rect = { x0: number; y0: number; x1: number; y1: number };
-/** `align` is how the text sits in the rectangle, so that it hugs its city. */
+/**
+ * Covers a name and the cargo row under it. `align` is how they sit in the
+ * rectangle, so that they hug their city.
+ */
 export type LabelSpot = Rect & { align: "left" | "center" | "right" };
 export type Picked =
   { kind: "city"; city: CityId } | { kind: "track"; track: TrackId };
@@ -22,6 +25,9 @@ export const CITY_SIZE = 5;
 /** The same for a capital, which is drawn bigger. */
 export const CAPITAL_SIZE = 7;
 export const LABEL_HEIGHT = 10;
+/** What a city makes and wants, drawn under its name. */
+export const CARGO_ROW_HEIGHT = 9;
+export const CARGO_ROW_WIDTH = 44;
 const LETTER_WIDTH = 5.6;
 /** Between a city's dot and its name. */
 const LABEL_GAP = 2.5;
@@ -181,8 +187,9 @@ const gapToCity = (city: City, { x0, x1, y0, y1 }: Rect): number =>
 /** Where a name could go, always right next to its city, best looking first. */
 function labelOptions(city: City): LabelSpot[] {
   const { id, x, y, isCapital } = city;
-  const w = id.length * LETTER_WIDTH * (isCapital ? 1.12 : 1);
-  const h = LABEL_HEIGHT;
+  const name = id.length * LETTER_WIDTH * (isCapital ? 1.12 : 1);
+  const w = Math.max(name, CARGO_ROW_WIDTH);
+  const h = LABEL_HEIGHT + CARGO_ROW_HEIGHT;
   const spots: LabelSpot[] = [];
   const add = (x0: number, y0: number, align: LabelSpot["align"]) =>
     spots.push({ x0, y0, x1: x0 + w, y1: y0 + h, align });

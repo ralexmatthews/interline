@@ -222,29 +222,47 @@ button.primary {
   background: #d8dad0;
 }
 
-.stub {
+.card {
   display: grid;
   align-content: center;
+  justify-items: center;
   width: 112px;
   height: 46px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 3px;
-  box-shadow: none;
-  text-align: left;
+  border-radius: 8px;
   line-height: 1.2;
-  font-size: 12.5px;
+  font-size: 13px;
   white-space: nowrap;
-  background:
-    radial-gradient(circle at 0 50%, transparent 5px, var(--paper) 5.5px) left /
-      51% 100% no-repeat,
-    radial-gradient(circle at 100% 50%, transparent 5px, var(--paper) 5.5px)
-      right / 51% 100% no-repeat;
-  filter: drop-shadow(0 0 1px var(--ink)) drop-shadow(0 2px 0 #1d2a2e80);
 }
 
-.stub b {
-  font-size: 16px;
+.card span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.card .icon {
+  width: 19px;
+  height: 19px;
+}
+
+.card.mine {
+  background: var(--mine);
+  border-color: #fff;
+  color: #fff;
+}
+
+.card.sure {
+  background: var(--accent);
+}
+
+.card.faded {
+  background: #e4e6dc;
+  color: var(--quiet);
+}
+
+/* What a city wants matters before it can be filled. */
+.card.faded > * {
+  opacity: 1;
 }
 
 .pointer {

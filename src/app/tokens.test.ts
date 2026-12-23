@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { CityId } from "../data/railMap.ts";
+import type { Cargo, CityId } from "../data/railMap.ts";
 import type { GameState } from "../engine/index.ts";
 import {
   inTurn,
   must,
   newGame,
   trackId,
+  withCargo,
   withOffer,
+  withOrder,
 } from "../engine/testUtils.ts";
 import { tokensFor, type Token } from "./tokens.ts";
 import type { Selection } from "./trip.ts";
@@ -95,26 +97,130 @@ describe("arrows", () => {
   });
 });
 
-describe("ticket stubs", () => {
-  it("lie only in the city the train is in", () => {
-    const base = inTurn(["Dallas", "Chicago"]);
-    for (const region of Object.keys(base.offers)) base.offers[region] = [];
-    const here = withOffer(base, "Dallas", "Houston");
-    const { state } = withOffer(here.state, "Chicago", "Dallas");
-    expect(only("stub", tokens(state))).toMatchObject([
-      { ticket: here.ticket, why: null, action: { type: "claim" } },
+describe("cargo", () => {
+  /** Oil is made in Dallas and Houston. */
+  const inDallas = () =>
+    withOrder(
+      inTurn(["Dallas", "Chicago"], { own: [OWN] }),
+      "Dallas",
+      "coal",
+      2,
+    );
+
+  it("the city's cargo and order lie beside the train", () => {
+    const game = withOrder(inDallas(), "Houston", "logs", 1);
+    const list = tokens(game);
+    expect(only("load", list)).toEqual([
+      {
+        kind: "load",
+        cargo: "oil",
+        left: 2,
+        action: { type: "load", player: "p0", train: 0 },
+        why: null,
+      },
+    ]);
+    expect(only("deliver", list)).toMatchObject([
+      {
+        order: { cargo: "coal", loads: 2 },
+        pay: 1000,
+        action: { type: "deliver", player: "p0", train: 0 },
+      },
+    ]);
+
+    game.players[0]!.trains[0]!.position = {
+      at: "track",
+      track: trackId("Dallas", "Houston"),
+      to: "Houston",
+      left: 1,
+    };
+    const between = tokens(game);
+    expect(only("load", between)).toEqual([]);
+    expect(only("deliver", between)).toEqual([]);
+
+    game.players[0]!.trains[0]!.position = { at: "city", city: "Houston" };
+    const next = tokens(game);
+    expect(only("load", next)).toMatchObject([{ cargo: "oil", left: 1 }]);
+    expect(only("deliver", next)).toMatchObject([
+      { order: { cargo: "logs", loads: 1 }, pay: 400 },
     ]);
   });
 
-  it("are faded when the train is full", () => {
-    const { state, ticket } = withOffer(
-      inTurn(["Dallas", "Chicago"]),
-      "Dallas",
-      "Houston",
-    );
-    state.players[0]!.trains[0]!.tickets = [ticket, ticket];
-    for (const stub of only("stub", tokens(state)))
-      expect(stub.why).toBe("That train cannot hold another ticket.");
+  it("loading is faded with the engine's reason when full", () => {
+    const game = withCargo(inDallas(), 0, 0, ["logs", "grain"]);
+    expect(only("load", tokens(game))).toMatchObject([
+      { left: 2, why: "That train has no room left." },
+    ]);
+  });
+
+  it("loading is faded when the city has given its share", () => {
+    const game = inTurn(["Houston", "Chicago"]);
+    const after = must(game, { type: "load", player: "p0", train: 0 });
+    expect(only("load", tokens(after))).toMatchObject([
+      { left: 0, why: "Houston has no more oil for you this turn." },
+    ]);
+  });
+
+  it("an order is faded until the train can fill it", () => {
+    const short = withCargo(inDallas(), 0, 0, ["coal"]);
+    expect(only("deliver", tokens(short))).toMatchObject([
+      { why: "Dallas wants 2 loads of coal." },
+    ]);
+    const ready = withCargo(short, 0, 0, ["coal", "coal"]);
+    expect(only("deliver", tokens(ready))).toMatchObject([{ why: null }]);
+  });
+
+  it("an order shows double pay from a connected region", () => {
+    const heartland: [CityId, CityId][] = [
+      ["Kansas City", "St. Louis"],
+      ["Kansas City", "Omaha"],
+      ["Kansas City", "Des Moines"],
+      ["Kansas City", "Wichita"],
+      ["Kansas City", "Springfield"],
+    ];
+    const game = inTurn(["Dallas", "Chicago"], { own: [heartland] });
+    const pay = (cargo: Cargo) =>
+      only("deliver", tokens(withOrder(game, "Dallas", cargo, 2)))[0]!.pay;
+    expect(pay("logs")).toBe(2000);
+    expect(pay("coal")).toBe(1000);
+  });
+
+  it("each cargo aboard can be thrown away", () => {
+    const base = inDallas();
+    expect(only("dump", tokens(base))).toEqual([]);
+    base.players[0]!.trains[0]!.slots = 3;
+    const game = withCargo(base, 0, 0, ["coal", "logs", "coal"]);
+    const dump = (cargo: Cargo) => ({
+      kind: "dump",
+      cargo,
+      action: { type: "dump", player: "p0", train: 0, cargo },
+    });
+    const both = [dump("coal"), dump("logs")];
+    expect(only("dump", tokens(game))).toEqual(both);
+
+    game.players[0]!.trains[0]!.position = {
+      at: "track",
+      track: trackId("Dallas", "Houston"),
+      to: "Houston",
+      left: 1,
+    };
+    expect(only("dump", tokens(game))).toEqual(both);
+  });
+
+  it("belongs to the selected train", () => {
+    const base = inDallas();
+    const { trains } = base.players[0]!;
+    trains.push(structuredClone(trains[0]!));
+    const game = withCargo(base, 0, 1, ["logs"]);
+    expect(only("dump", tokens(game))).toEqual([]);
+    const second = tokens(game, { train: 1 });
+    expect(only("dump", second)).toMatchObject([{ action: { train: 1 } }]);
+    expect(only("load", second)).toMatchObject([{ action: { train: 1 } }]);
+  });
+
+  it("a bot's turn shows none of them", () => {
+    const game = withCargo(inDallas(), 0, 0, ["coal", "coal"]);
+    game.players[0]!.bot = "roamer";
+    expect(tokens(game)).toEqual([]);
   });
 });
 
@@ -233,7 +339,7 @@ describe("riding further", () => {
     expect(only("ride", list)[0]!.stop).toBeNull();
   });
 
-  it("goes to the pickup first, then leaves claiming to the stub", () => {
+  it("goes to the pickup first, and no further", () => {
     const { state, ticket } = withOffer(
       inTurn(["Dallas", "Chicago"], { own: [OWN] }),
       "Houston",
@@ -242,9 +348,7 @@ describe("riding further", () => {
     const selection: Selection = { kind: "ticket", ticket: ticket.id };
     expect(only("ride", tokens(state, { selection }))[0]!.at).toBe("Houston");
     state.players[0]!.trains[0]!.position = { at: "city", city: "Houston" };
-    const there = tokens(state, { selection });
-    expect(only("ride", there)).toEqual([]);
-    expect(only("stub", there).length).toBeGreaterThan(0);
+    expect(only("ride", tokens(state, { selection }))).toEqual([]);
   });
 
   it("offers nothing for the city the train is in", () => {

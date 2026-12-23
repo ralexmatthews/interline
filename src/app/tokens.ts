@@ -1,17 +1,24 @@
-import { otherEnd, type CityId, type TrackId } from "../data/railMap.ts";
+import {
+  otherEnd,
+  type Cargo,
+  type CityId,
+  type TrackId,
+} from "../data/railMap.ts";
 import {
   allSettled,
   boardOf,
   checkAction,
   grantFor,
+  loadsLeft,
   ownerOf,
+  payFor,
   trackCost,
   upgradePrice,
   UPGRADES,
   type Action,
   type GameState,
+  type Order,
   type RouteChoices,
-  type Ticket,
   type TripRoute,
 } from "../engine/index.ts";
 import { nextMove, tripFor, type Selection, type Trip } from "./trip.ts";
@@ -26,7 +33,23 @@ export type Token =
       action: Action;
       why: string | null;
     }
-  | { kind: "stub"; ticket: Ticket; action: Action; why: string | null }
+  /** `left` is how many loads the city still has for the player. */
+  | {
+      kind: "load";
+      cargo: Cargo;
+      left: number;
+      action: Action;
+      why: string | null;
+    }
+  | {
+      kind: "deliver";
+      order: Order;
+      pay: number;
+      action: Action;
+      why: string | null;
+    }
+  /** Throws away one load. */
+  | { kind: "dump"; cargo: Cargo; action: Action }
   | { kind: "workshop"; train: number }
   /** Picks the player's other train. */
   | { kind: "train"; train: number }
@@ -109,31 +132,50 @@ function arrows(game: GameState, index: number): Token[] {
   });
 }
 
-/** Tickets and the workshop, where the train stands. */
+/** The city's cargo, its order and the workshop, where the train stands. */
 function atStation(game: GameState, index: number): Token[] {
   if (game.phase.kind !== "turn") return [];
   const player = game.players[game.current]!;
   const train = player.trains[index]!;
   if (train.position.at !== "city") return [];
   const { city: here } = train.position;
-  const { region, isCapital } = boardOf(game).cities.get(here)!;
-  const tokens: Token[] = game.offers[region]!.filter(
-    (ticket) => ticket.from === here,
-  ).map((ticket) => {
-    const action: Action = {
-      type: "claim",
-      player: player.id,
-      train: index,
-      ticket: ticket.id,
-    };
-    return { kind: "stub", ticket, action, why: reason(game, action) };
-  });
+  const { isCapital, makes } = boardOf(game).cities.get(here)!;
+  const order = game.orders[here]!;
+  const load: Action = { type: "load", player: player.id, train: index };
+  const deliver: Action = { type: "deliver", player: player.id, train: index };
+  const tokens: Token[] = [
+    {
+      kind: "load",
+      cargo: makes,
+      left: loadsLeft(game, here),
+      action: load,
+      why: reason(game, load),
+    },
+    {
+      kind: "deliver",
+      order,
+      pay: payFor(game, player.id, order),
+      action: deliver,
+      why: reason(game, deliver),
+    },
+  ];
   const more = UPGRADES.some(
     (upgrade) => upgradePrice(game.rules, player, train, upgrade) !== null,
   );
   if (isCapital && more && !game.phase.upgraded)
     tokens.push({ kind: "workshop", train: index });
   return tokens;
+}
+
+/** One for each different cargo aboard. */
+function dumps(game: GameState, index: number): Token[] {
+  const player = game.players[game.current]!;
+  const { cargo: aboard } = player.trains[index]!;
+  return [...new Set(aboard)].map((cargo) => ({
+    kind: "dump",
+    cargo,
+    action: { type: "dump", player: player.id, train: index, cargo },
+  }));
 }
 
 const tracksIn = (route: TripRoute): string =>
@@ -147,7 +189,7 @@ function rides(
   const { choices, stops, pickup, train } = trip;
   const { position } = game.players[game.current]!.trains[train]!;
   const here = position.at === "city" ? position.city : null;
-  // The ticket stub takes over at the pickup.
+  // The ticket has to be claimed first.
   if (pickup && here === pickup.from) return [];
   if (here === stops.at(-1)) return [];
   const same = tracksIn(choices.fastest) === tracksIn(choices.cheapest);
@@ -194,6 +236,7 @@ export function tokensFor(
         ...others.map((i): Token => ({ kind: "train", train: i })),
         ...arrows(game, train),
         ...atStation(game, train),
+        ...dumps(game, train),
       ];
       if (trip) tokens.push(...rides(game, trip, routeChoice));
       if (

@@ -14,6 +14,7 @@ import {
 import { WATER } from "../ui/colors.ts";
 import { Camera } from "./Camera.tsx";
 import { Cities } from "./Cities.tsx";
+import { CityCargo } from "./CityCargo.tsx";
 import { FIELD_OF_VIEW } from "./frame.ts";
 import { labelSpots, pickAt, trainSpot, type Point } from "./geometry.ts";
 import { Land } from "./Land.tsx";
@@ -149,6 +150,7 @@ export function BoardView({ game }: { game: GameState }) {
           labels={labels}
           selected={selection?.kind === "city" ? selection.city : null}
         />
+        <CityCargo board={board} orders={game.orders} labels={labels} />
         <Markers
           board={board}
           goals={goals}

@@ -46,7 +46,7 @@ function Discs(props: { cities: City[]; look: typeof TOWN }) {
 }
 
 function Name({ city, spot }: { city: City; spot: LabelSpot }) {
-  const { x0, x1, y0, y1, align } = spot;
+  const { x0, x1, y0, align } = spot;
   const x = { left: x0, center: (x0 + x1) / 2, right: x1 }[align];
   const look = city.isCapital
     ? { color: "#ffffff", plate: ENAMEL, weight: 700 }
@@ -54,7 +54,7 @@ function Name({ city, spot }: { city: City; spot: LabelSpot }) {
   return (
     <Words
       text={city.id}
-      at={{ x, y: (y0 + y1) / 2 }}
+      at={{ x, y: y0 + LABEL_HEIGHT / 2 }}
       align={align}
       size={LABEL_HEIGHT}
       height={LAYER.label}
