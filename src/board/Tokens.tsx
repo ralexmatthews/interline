@@ -307,10 +307,9 @@ export function Tokens(props: {
       for (const el of layer.current!.children as Iterable<HTMLElement>) {
         const { pin, float } = el.dataset;
         if (pin !== undefined) {
-          const { x, y, turn, shown } = placed.get(pin)!;
+          const { x, y, turn } = placed.get(pin)!;
           el.style.translate = `${x}px ${y}px`;
           el.style.setProperty("--turn", `${turn}rad`);
-          el.hidden = !shown;
         } else {
           const found = floats.find(({ id }) => String(id) === float);
           if (!found) continue;

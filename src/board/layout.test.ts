@@ -17,9 +17,9 @@ const FULL_DESKTOP: Screen = { width: 1280, height: 800 };
 const FULL_PHONE: Screen = { width: 375, height: 812 };
 
 function overlaps(pins: Pin[], placed: Map<string, Placed>): string[] {
-  const boxes = pins
-    .filter((pin) => placed.get(pin.key)!.shown)
-    .map((pin) => [pin.key, boxAt(pin, placed.get(pin.key)!)] as const);
+  const boxes = pins.map(
+    (pin) => [pin.key, boxAt(pin, placed.get(pin.key)!)] as const,
+  );
   return boxes.flatMap(([a, p], i) =>
     boxes
       .slice(i + 1)

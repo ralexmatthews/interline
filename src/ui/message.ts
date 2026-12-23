@@ -62,7 +62,8 @@ function aboutTrip(
   const { position } = game.players[game.current]!.trains[train]!;
   const here = position.at === "city" ? position.city : null;
   if (here === stops.at(-1)) return aboutCity(game, here);
-  return `To ${stops.at(-1)}: ${aboutRoute(choices[choice])}`;
+  const city = stops.at(-1)!;
+  return `To ${city}: ${aboutRoute(choices[choice])} ${aboutCity(game, city)}`;
 }
 
 /** The one line shown under the board. */

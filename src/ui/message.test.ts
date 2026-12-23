@@ -43,6 +43,14 @@ describe("the message bar", () => {
     );
   });
 
+  it("adds the city's cargo to a trip that ends somewhere else", () => {
+    let game = inTurn(["Dallas", "Chicago"]);
+    game = withOrder(game, "Omaha", "coal", 2);
+    expect(message(game, { kind: "city", city: "Omaha" })).toMatch(
+      /^To Omaha: .+\. Omaha makes logs and wants 2 loads of coal for \$1,000\.$/,
+    );
+  });
+
   it("greets each person, with a hint in the first round", () => {
     expect(message(inTurn(["Dallas", "Chicago"]))).toBe(
       "P0's turn. Tap an arrow to ride, or bare ties to build.",
@@ -72,7 +80,7 @@ describe("the message bar", () => {
       own: [[], [["Dallas", "Houston"]]],
     });
     expect(message(game, { kind: "city", city: "New Orleans" })).toBe(
-      "To New Orleans: 5 spaces, 1 turn, $100 tolls, $600 of track. You are $200 short.",
+      "To New Orleans: 5 spaces, 1 turn, $100 tolls, $600 of track. You are $200 short. New Orleans makes oil and wants 1 load of grain for $400.",
     );
   });
 

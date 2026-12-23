@@ -24,13 +24,27 @@ const refuse = (message: string): LoadResult => ({ kind: "refused", message });
 const UNREADABLE = "The saved game could not be read.";
 const OTHER_VERSION = "The saved game is from another version of the game.";
 
+const PHASES: Record<GameState["phase"]["kind"], true> = {
+  chooseHome: true,
+  starterTrack: true,
+  turn: true,
+  gameOver: true,
+};
+
+const isObject = (value: unknown): boolean =>
+  typeof value === "object" && value !== null;
+
+/** Checks what the app cannot start without, not every field. */
 function isSave(value: unknown): value is Save {
   const { state, bots, log } = value as Partial<Save>;
   return (
     Array.isArray(state?.players) &&
-    typeof state.phase?.kind === "string" &&
+    Object.hasOwn(PHASES, String(state.phase?.kind)) &&
+    isObject(state.orders) &&
+    isObject(state.rules) &&
     Array.isArray(bots) &&
     bots.length === state.players.length &&
+    bots.every((bot) => Array.isArray(bot?.targets)) &&
     Array.isArray(log)
   );
 }

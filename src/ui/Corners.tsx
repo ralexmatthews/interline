@@ -1,6 +1,6 @@
 import { isBotTurn, type Sheet } from "../app/store.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
-import { viewerOf } from "../app/view.ts";
+import { turnLeft, viewerOf } from "../app/view.ts";
 import type { GameState, Player } from "../engine/index.ts";
 import { CargoIcon } from "./cargo.tsx";
 import { playerColor } from "./colors.ts";
@@ -105,15 +105,13 @@ export function TurnPlate({ game }: { game: GameState }) {
   if (isBotTurn(game)) return <SkipAhead player={player} />;
   if (game.phase.kind !== "turn") return null;
   const train = player.trains[selected] ?? player.trains[0]!;
-  const moves = player.trains.reduce((sum, t) => sum + t.movesLeft, 0);
   return (
     <EndTurn
       key={`${game.round} ${game.current}`}
       player={player.id}
       train={train}
       buildsLeft={game.phase.buildsLeft}
-      done={moves === 0 && game.phase.buildsLeft === 0}
-      left={`${plural(moves, "move")} and ${plural(game.phase.buildsLeft, "build")} left`}
+      {...turnLeft(game)}
     />
   );
 }

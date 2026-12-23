@@ -45,8 +45,11 @@ export function Info({ game }: { game: GameState }) {
         <ul className="regions">
           {regions.map((region) => (
             <li key={region} data-settled={settled.has(region)}>
-              {region}
-              {settled.has(region) && " ✓"}
+              <span>
+                {region}
+                {settled.has(region) && " ✓"}
+              </span>
+              <small>{rewardFor(game, region)}</small>
             </li>
           ))}
         </ul>

@@ -10,7 +10,7 @@ export type Pin = { key: string } & (
   | { kind: "home" | "build" | "ride" | "train"; at: Point }
 );
 /** In screen pixels. `turn` is where an arrow points. */
-export type Placed = Point & { turn: number; shown: boolean };
+export type Placed = Point & { turn: number };
 
 /** Reach from the middle of each kind of token, with its price below it. */
 const DISC: Rect = { x0: -27, x1: 27, y0: -27, y1: 40 };
@@ -108,9 +108,9 @@ export function layoutPins(
   const { width, height } = screen;
   const placed = new Map<string, Placed>();
   const taken: Rect[] = [...plates];
-  const put = (pin: Pin, { x, y }: Point, turn = 0, shown = true) => {
-    placed.set(pin.key, { x, y, turn, shown });
-    if (shown) taken.push(boxAt(pin, { x, y }));
+  const put = (pin: Pin, { x, y }: Point, turn = 0) => {
+    placed.set(pin.key, { x, y, turn });
+    taken.push(boxAt(pin, { x, y }));
   };
   const onScreen = ({ x, y }: Point) =>
     x >= 0 && x <= width && y >= 0 && y <= height;

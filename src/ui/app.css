@@ -167,10 +167,6 @@ button.primary {
   animation: appear 0.16s 0.28s ease-out backwards;
 }
 
-.token[hidden] {
-  display: none;
-}
-
 .token:active {
   box-shadow: none;
 }
@@ -561,13 +557,17 @@ button.message {
 }
 
 .regions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  display: grid;
+  gap: 4px;
   margin-top: 6px;
 }
 
 .regions li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  column-gap: 8px;
   padding: 2px 9px;
   border: 1px solid var(--line);
   border-radius: 6px;

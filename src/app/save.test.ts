@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { newMemories } from "../bots/decide.ts";
-import { changesBetween, createGame, applyAction } from "../engine/index.ts";
+import {
+  applyAction,
+  changesBetween,
+  createGame,
+  type GameState,
+} from "../engine/index.ts";
 import { loadGame, SAVE_KEY, writeGame, type Save } from "./save.ts";
 import { memoryStorage } from "./testStorage.ts";
 
@@ -59,6 +64,14 @@ describe("saving", () => {
     ["no state", (s) => delete s.state, /read/],
     ["too few bot memories", (s) => (s.bots = []), /read/],
     ["no log", (s) => delete s.log, /read/],
+    ["no orders", (s) => delete (s.state as Partial<GameState>).orders, /read/],
+    ["no rules", (s) => delete (s.state as Partial<GameState>).rules, /read/],
+    ["null bot memories", (s) => (s.bots = [null, null]), /read/],
+    [
+      "an unknown phase",
+      (s) => ((s.state as { phase: { kind: string } }).phase.kind = "lunch"),
+      /read/,
+    ],
   ])("refuses a save with %s, and keeps it", (_what, change, message) => {
     const storage = tampered(change);
     const stored = storage.getItem(SAVE_KEY);

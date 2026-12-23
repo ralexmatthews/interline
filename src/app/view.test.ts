@@ -9,7 +9,7 @@ import {
   withCargo,
   withOrder,
 } from "../engine/testUtils.ts";
-import { floatsBetween, openOrders, viewerOf } from "./view.ts";
+import { floatsBetween, openOrders, turnLeft, viewerOf } from "./view.ts";
 
 const at = (city: string) => {
   const { x, y } = boardFor(2).cities.get(city)!;
@@ -163,5 +163,62 @@ describe("money that floats up", () => {
     const action = { type: "endTurn", player: "p0" } as const;
     const after = must(before, action);
     expect(floatsBetween(before, after, action)).toEqual([]);
+  });
+});
+
+describe("what is left of a turn", () => {
+  /** No moves, no builds, and nothing more to load in Dallas. */
+  const spent = () => {
+    const game = logsWanted(inTurn(["Dallas", "Chicago"]));
+    game.players[0]!.trains[0]!.movesLeft = 0;
+    game.phase = {
+      kind: "turn",
+      buildsLeft: 0,
+      upgraded: false,
+      taken: { Dallas: 2 },
+    };
+    return game;
+  };
+  const nothing = "0 moves and 0 builds left";
+
+  it("is done when nothing can be used", () => {
+    expect(turnLeft(spent())).toStrictEqual({ done: true, left: nothing });
+  });
+
+  it("is not done with moves and builds left", () => {
+    expect(turnLeft(inTurn(["Dallas", "Chicago"]))).toStrictEqual({
+      done: false,
+      left: "5 moves and 1 build left",
+    });
+  });
+
+  it("is not done while an order can be filled", () => {
+    let game = withOrder(spent(), "Dallas", "grain", 1);
+    game = withCargo(game, 0, 0, ["grain"]);
+    expect(turnLeft(game)).toStrictEqual({
+      done: false,
+      left: `${nothing}, an order to fill`,
+    });
+  });
+
+  it("is not done while there is cargo to load", () => {
+    const game = spent();
+    if (game.phase.kind === "turn") game.phase.taken = {};
+    expect(turnLeft(game)).toStrictEqual({ done: false, left: nothing });
+  });
+
+  it("looks at every train", () => {
+    const game = spent();
+    const { trains } = game.players[0]!;
+    trains.push({ ...trains[0]!, position: { at: "city", city: "Houston" } });
+    expect(turnLeft(game).done).toBe(false);
+
+    trains[1]!.cargo = ["grain", "grain"];
+    expect(turnLeft(game).done).toBe(true);
+    const wanting = withOrder(game, "Houston", "grain", 2);
+    expect(turnLeft(wanting)).toStrictEqual({
+      done: false,
+      left: `${nothing}, an order to fill`,
+    });
   });
 });

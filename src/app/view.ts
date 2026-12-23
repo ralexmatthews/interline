@@ -4,6 +4,7 @@ import {
   boardOf,
   canFill,
   changesBetween,
+  legalActions,
   payFor,
   type Action,
   type GameChange,
@@ -11,7 +12,7 @@ import {
   type Order,
   type PlayerId,
 } from "../engine/index.ts";
-import { money } from "../ui/describe.ts";
+import { money, plural } from "../ui/describe.ts";
 
 /** The seat of the person looking: playing now, or the last who did. */
 export function viewerOf({ players, current }: GameState): number {
@@ -64,6 +65,22 @@ export function openOrders(
         a.away - b.away ||
         a.city.localeCompare(b.city),
     );
+}
+
+/** What the player can still use this turn, and how to say it. */
+export function turnLeft(game: GameState): { done: boolean; left: string } {
+  const moves = game.players[game.current]!.trains.reduce(
+    (sum, t) => sum + t.movesLeft,
+    0,
+  );
+  const builds = game.phase.kind === "turn" ? game.phase.buildsLeft : 0;
+  const can = new Set(legalActions(game).map((action) => action.type));
+  const order = can.has("deliver") ? ", an order to fill" : "";
+  return {
+    done:
+      moves === 0 && builds === 0 && !can.has("deliver") && !can.has("load"),
+    left: `${plural(moves, "move")} and ${plural(builds, "build")} left${order}`,
+  };
 }
 
 /** Money shown rising from the board. */
