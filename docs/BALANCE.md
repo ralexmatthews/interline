@@ -2,6 +2,53 @@
 
 From roughly 200,000 games in the C simulator. These are bots, so trust them for broken math, not for whether the game is fun.
 
+## Dearer upgrades
+
+Changed on 2026-12-23, after Alex suggested it instead of cutting pay. Orders still pay $400 a load. "Rules v3: cargo" below has the numbers from before.
+
+| | Before | Now |
+|---|---|---|
+| Extra build | $1,000 | $2,000 |
+| Speed, first / second step | $1,000 / $2,000 | $3,000 / $5,000 |
+| Third slot | $1,500 | $5,000 |
+| Second train | $3,500 | $7,000 |
+
+**How the prices were found.** Bots buy whatever they can afford, so how often they buy does not show what an upgrade is worth. Instead, random players in each game were barred from one upgrade. This is how often they won compared with a fair share, over 180 games with 4 players per price set, all on the same seeds:
+
+| Speed / slot / train | Bars nothing | No slot | No speed | No second step | No second train |
+|---|---|---|---|---|---|
+| $2,000, $4,000 / $3,000 / $7,000 (all doubled) | 1.32 | 0.52 | 0.89 | 1.11 | 1.13 |
+| $2,000, $4,000 / $5,000 / $7,000 | 1.29 | 0.74 | 0.68 | 1.13 | 1.16 |
+| **$3,000, $5,000 / $5,000 / $7,000** | 1.04 | 0.62 | 1.20 | 0.98 | 1.13 |
+| $3,000, $6,000 / $4,500 / $7,000 | 1.29 | 0.68 | 1.03 | 0.89 | 1.10 |
+| $3,000, $5,000 / $6,000 / $7,000 | 0.91 | 0.68 | 1.11 | 1.09 | 1.19 |
+| $4,000, $8,000 / $6,000 / $7,000 | 1.11 | 0.83 | 1.08 | 1.09 | 0.88 |
+
+Each is give or take about 0.3. Speed and the second train are fair to skip at the chosen prices. Skipping the slot still hurts at every price tried, and at $6,000 few players buy it.
+
+**Recheck** on new seeds (from 4001 up), with a random style in every seat:
+
+| | 2 players (60 games) | 3 (60) | 4 (180) | 5 (40) | 6 (40) |
+|---|---|---|---|---|---|
+| Rounds p10 / p50 / p90 | 10 / 13 / 19 | 11 / 15 / 20 | 13 / 18 / 23 | 16 / 21 / 33 | 19 / 28 / 41 |
+| Longest | 25 | 23 | 32 | 38 | 47 |
+| Score | 70 | 84 | 114 | 158 | 249 |
+| Share from regions | 40% | 38% | 32% | 24% | 16% |
+| Income per round | $1,381 | $1,699 | $2,074 | $2,297 | $2,711 |
+| Buys a third slot | 23% | 43% | 60% | 66% | 73% |
+| Buys any speed | 88% | 87% | 92% | 92% | 94% |
+| Buys a second train | 1% | 10% | 19% | 22% | 35% |
+| First to connect win/fair | 0.98 | 1.02 | 1.00 | 1.00 | 0.60 |
+| Roamer win/fair | 0.75 | 0.97 | 0.82 | 0.79 | 1.35 |
+| Homebody | 1.00 | 1.10 | 1.26 | 1.19 | 1.14 |
+| Hauler | 1.12 | 0.99 | 0.72 | 0.61 | 1.32 |
+| Specialist | 0.89 | 0.85 | 0.85 | 0.78 | 0.27 |
+| Sprawler | 1.20 | 1.12 | 1.38 | 1.76 | 0.79 |
+
+Every game ended on its own. Win rates are give or take 0.3 with 4 players, and 0.3 to 0.8 with the others.
+
+**Still off:** games of 6 are a little over the limit of 27.3 rounds. Nobody buys a second train with 2 players. The sprawler with 5 players and the specialist with 6 are outside the targets set for 4, but 40 games are too few to be sure.
+
 ## Rules v3: cargo
 
 Changed on 2026-12-22: cargo replaces tickets, and the third slot costs $1,500. These games use seeds that were never used for tuning (from 1001 up), with a random style in every seat:

@@ -67,7 +67,7 @@ Double pay does not stack: connecting both coal regions still pays double, not 4
 
 ### Upgrades
 
-The third slot goes from $750 to $1,500. The others keep their prices for now.
+Raised on 2026-12-23, after the balance tests: extra build $2,000, speed $3,000 then $5,000, third slot $5,000, second train $7,000. See `docs/BALANCE.md`.
 
 ### What stays the same
 
