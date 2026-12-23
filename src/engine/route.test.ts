@@ -183,6 +183,21 @@ describe("planRoutes", () => {
     });
   });
 
+  it("builds where the train stands before a trip that comes back", () => {
+    const state = inTurn(["Chicago", "Boston"], {
+      own: [[], [["Dallas", "San Antonio"]]],
+    });
+    state.players[0]!.trains[0]!.position = { at: "city", city: "Dallas" };
+    const { fastest } = plan(state, "San Antonio", "Memphis");
+    expect(cities(fastest)).toEqual([
+      "San Antonio",
+      "Dallas",
+      "Little Rock",
+      "Memphis",
+    ]);
+    expect(fastest.turns).toBe(2);
+  });
+
   it("flags a route that arrives after the last round", () => {
     const state = inTurn(["Dallas", "Chicago"], { round: 20 });
     expect(plan(state, "New Orleans").fastest.tooLate).toBe(false);

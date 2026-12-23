@@ -96,9 +96,15 @@ export function planRoutes(
       stops: nextStop(to, leg.stops),
     };
     if (owner === null && !leg.built.has(track)) {
-      const buildAhead = [leg.city, to].some(
-        (city) => network.has(city) || leg.reach.has(city),
-      );
+      const ends = [leg.city, to];
+      const buildNow =
+        position.at === "city" &&
+        ends.includes(start) &&
+        leg.buildTurn === 1 &&
+        leg.buildsUsed < phase.buildsLeft;
+      const buildAhead =
+        buildNow ||
+        ends.some((city) => network.has(city) || leg.reach.has(city));
       const earliest = buildAhead ? 1 : turnAt(leg.time);
       if (earliest > leg.buildTurn) {
         next.buildTurn = earliest;
