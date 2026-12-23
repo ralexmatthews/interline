@@ -270,6 +270,32 @@ describe("decide", () => {
     expect(second!.position).toStrictEqual({ at: "city", city: "Kansas City" });
   });
 
+  it("does not keep both trains waiting for one load", () => {
+    const start = scene({
+      own: [[["St. Louis", "Chicago"]]],
+      cash: [0],
+      home: "St. Louis",
+      held: ["logs"],
+      wants: { Chicago: ["logs", 2] },
+    });
+    const second = newTrain(start.rules, "St. Louis");
+    second.cargo = ["logs"];
+    start.players[0]!.trains.push(second);
+    if (start.phase.kind === "turn") start.phase.taken = { "St. Louis": 1 };
+
+    const { state, memory, actions } = playTurn(start);
+    expect(memory.targets).toStrictEqual(["St. Louis", null]);
+    expect(actions.map((a) => a.type)).toStrictEqual(["endTurn"]);
+
+    // The first is still free to take the load it waited for.
+    const next = must(state, { type: "endTurn", player: "p1" });
+    expect(playTurn(next, memory).actions.slice(0, 3)).toMatchObject([
+      { type: "load", train: 0 },
+      { type: "move", train: 0 },
+      { type: "deliver", train: 0 },
+    ]);
+  });
+
   it("carries on along a track, then acts in the city", () => {
     const state = scene({
       own: [[["St. Louis", "Chicago"]]],

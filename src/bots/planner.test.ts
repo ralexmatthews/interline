@@ -318,9 +318,10 @@ describe("planTrain", () => {
     expect(second("St. Louis")).toMatchObject({ target: "Chicago" });
     expect(second("Chicago")).toBeNull();
 
-    // Already there, it takes the load.
+    // Even when it is already there.
     state.players[0]!.trains[1]!.position = { at: "city", city: "Chicago" };
-    expect(second("Chicago")).toMatchObject({ target: "Chicago", act: "load" });
+    expect(second(null)).toMatchObject({ target: "Chicago", act: "load" });
+    expect(second("Chicago")).toBeNull();
   });
 
   it("refuses to plan for a train partway along a track", () => {

@@ -139,11 +139,7 @@ function searchFor(
   const cities = [...boardOf(state).cities.values()];
   const positions = cityPositions(boardOf(state));
   const keep = lastTarget === null ? -1 : positions.get(lastTarget)!;
-  // A load where the train already stands costs the other train nothing.
-  const avoid =
-    otherTarget === null || otherTarget === city
-      ? -1
-      : positions.get(otherTarget)!;
+  const avoid = otherTarget === null ? -1 : positions.get(otherTarget)!;
 
   const turns = turnsLeft(state);
   const endOf = (turn: number) => movesLeft + turn * speed;
