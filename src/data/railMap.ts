@@ -4,10 +4,13 @@ export type CityId = string;
 export type RegionId = string;
 /** Index into rail-map.json `tracks`. */
 export type TrackId = number;
+export const CARGOS = ["grain", "coal", "oil", "logs"] as const;
+export type Cargo = (typeof CARGOS)[number];
 export type City = {
   id: CityId;
   region: RegionId;
   isCapital: boolean;
+  makes: Cargo;
   x: number;
   y: number;
 };
@@ -17,6 +20,7 @@ export type Board = {
   cities: ReadonlyMap<CityId, City>;
   /** Capital first. */
   citiesByRegion: ReadonlyMap<RegionId, readonly CityId[]>;
+  specialties: ReadonlyMap<RegionId, Cargo | null>;
   /** Only tracks in play. */
   tracks: ReadonlyMap<TrackId, Track>;
   tracksAt: ReadonlyMap<CityId, readonly TrackId[]>;
@@ -25,20 +29,26 @@ export type Board = {
 type MapData = {
   regions: Record<
     string,
-    { capital: string; cities: Record<string, { x: number; y: number }> }
+    {
+      capital: string;
+      specialty: Cargo | null;
+      cities: Record<string, { x: number; y: number; makes: Cargo }>;
+    }
   >;
   tracks: { from: string; to: string; spaces: number }[];
   boards: Record<string, string[]>;
 };
-const map: MapData = data;
+// JSON types cargos as plain strings.
+const map = data as MapData;
 
 /** Of everything a saved game depends on. Where cities are drawn is left out. */
 export function fingerprint({ regions, tracks, boards }: MapData): string {
   const text = JSON.stringify([
-    Object.entries(regions).map(([region, { capital, cities }]) => [
+    Object.entries(regions).map(([region, { capital, specialty, cities }]) => [
       region,
       capital,
-      Object.keys(cities),
+      specialty,
+      Object.entries(cities).map(([city, { makes }]) => [city, makes]),
     ]),
     tracks.map(({ from, to, spaces }) => [from, to, spaces]),
     boards,
@@ -70,15 +80,17 @@ export function boardFor(players: number): Board {
 
   const cities = new Map<CityId, City>();
   const citiesByRegion = new Map<RegionId, CityId[]>();
+  const specialties = new Map<RegionId, Cargo | null>();
   for (const region of regions) {
-    const { capital, cities: inRegion } = map.regions[region]!;
+    const { capital, specialty, cities: inRegion } = map.regions[region]!;
+    specialties.set(region, specialty);
     const ids = Object.keys(inRegion).sort(
       (a, b) => Number(b === capital) - Number(a === capital),
     );
     citiesByRegion.set(region, ids);
     for (const id of ids) {
-      const { x, y } = inRegion[id]!;
-      cities.set(id, { id, region, isCapital: id === capital, x, y });
+      const { x, y, makes } = inRegion[id]!;
+      cities.set(id, { id, region, isCapital: id === capital, makes, x, y });
     }
   }
 
@@ -93,7 +105,14 @@ export function boardFor(players: number): Board {
     tracksAt.get(to)!.push(id);
   });
 
-  const board = { regions, cities, citiesByRegion, tracks, tracksAt };
+  const board = {
+    regions,
+    cities,
+    citiesByRegion,
+    specialties,
+    tracks,
+    tracksAt,
+  };
   distancesOf.set(board, shortestDistances(board));
   boards.set(players, board);
   return board;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import data from "../../data/rail-map.json" with { type: "json" };
 import {
   boardFor,
+  CARGOS,
   distance,
   fingerprint,
   mapFingerprint,
@@ -107,6 +108,52 @@ describe("rail map", () => {
   });
 });
 
+describe("cargo", () => {
+  it.each([
+    [2, { grain: 6, coal: 6, oil: 6, logs: 6 }],
+    [3, { grain: 10, coal: 10, oil: 8, logs: 8 }],
+    [4, { grain: 15, coal: 11, oil: 11, logs: 11 }],
+    [5, { grain: 16, coal: 17, oil: 14, logs: 13 }],
+    [6, { grain: 18, coal: 18, oil: 18, logs: 18 }],
+  ])("%i players: cities making each cargo", (players, counts) => {
+    const made = [...boardFor(players).cities.values()].map((c) => c.makes);
+    expect(
+      Object.fromEntries(
+        CARGOS.map((cargo) => [cargo, made.filter((m) => m === cargo).length]),
+      ),
+    ).toEqual(counts);
+  });
+
+  const makes = (region: string) =>
+    full.citiesByRegion.get(region)!.map((id) => full.cities.get(id)!.makes);
+
+  it("gives a specialty region 4 cities making it, the capital among them", () => {
+    const specialised = full.regions.filter((r) => full.specialties.get(r));
+    expect(specialised).toHaveLength(8);
+    for (const region of specialised) {
+      const cargo = full.specialties.get(region);
+      expect(makes(region)[0]).toBe(cargo);
+      expect(makes(region).filter((m) => m === cargo)).toHaveLength(4);
+    }
+  });
+
+  it("makes all four cargos in a region with no specialty", () => {
+    const plain = full.regions.filter((r) => full.specialties.get(r) === null);
+    expect(plain).toHaveLength(4);
+    for (const region of plain)
+      expect(new Set(makes(region))).toEqual(new Set(CARGOS));
+  });
+
+  it("never joins two regions with the same specialty, none included", () => {
+    const regionOf = (id: string) => full.cities.get(id)!.region;
+    const clashes = [...full.tracks.values()].filter(({ from, to }) => {
+      const [a, b] = [regionOf(from), regionOf(to)];
+      return a !== b && full.specialties.get(a) === full.specialties.get(b);
+    });
+    expect(clashes).toEqual([]);
+  });
+});
+
 describe("the map fingerprint", () => {
   const copy = () => structuredClone(data) as Parameters<typeof fingerprint>[0];
 
@@ -114,6 +161,15 @@ describe("the map fingerprint", () => {
     const moved = copy();
     moved.regions["Gulf"]!.cities["Memphis"]!.x += 5;
     expect(fingerprint(moved)).toBe(mapFingerprint());
+  });
+
+  it("changes with what a city makes or a region's specialty", () => {
+    const made = copy();
+    made.regions["Gulf"]!.cities["Memphis"]!.makes = "oil";
+    const special = copy();
+    special.regions["Gulf"]!.specialty = "oil";
+    const prints = [made, special].map(fingerprint);
+    expect(new Set([...prints, mapFingerprint()]).size).toBe(3);
   });
 
   it("changes with a track, a capital, a city name or a board", () => {

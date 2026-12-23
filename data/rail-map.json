@@ -2,38 +2,45 @@
  "regions": {
   "Northwest": {
    "capital": "Seattle",
+   "specialty": "logs",
    "cities": {
     "Seattle": {
+     "makes": "logs",
      "lat": 47.61,
      "lon": -122.33,
      "x": 72.0,
      "y": 0.0
     },
     "Portland": {
+     "makes": "logs",
      "lat": 45.52,
      "lon": -122.68,
      "x": 51.0,
      "y": 50.3
     },
     "Spokane": {
+     "makes": "grain",
      "lat": 47.66,
      "lon": -117.43,
      "x": 155.9,
      "y": 20.2
     },
     "Boise": {
+     "makes": "coal",
      "lat": 43.62,
      "lon": -116.2,
      "x": 154.9,
      "y": 127.4
     },
     "Medford": {
+     "makes": "logs",
      "lat": 42.33,
      "lon": -122.87,
      "x": 24.5,
      "y": 129.1
     },
     "Missoula": {
+     "makes": "logs",
      "lat": 46.87,
      "lon": -113.99,
      "x": 211.3,
@@ -43,38 +50,45 @@
   },
   "California/Nevada": {
    "capital": "Los Angeles",
+   "specialty": "oil",
    "cities": {
     "Los Angeles": {
+     "makes": "oil",
      "lat": 34.05,
      "lon": -118.24,
      "x": 59.6,
      "y": 362.7
     },
     "San Francisco": {
+     "makes": "oil",
      "lat": 37.77,
      "lon": -122.42,
      "x": 0.0,
      "y": 246.4
     },
     "Sacramento": {
+     "makes": "grain",
      "lat": 38.58,
      "lon": -121.49,
      "x": 23.8,
      "y": 231.0
     },
     "San Diego": {
+     "makes": "oil",
      "lat": 32.72,
      "lon": -117.16,
      "x": 74.4,
      "y": 401.8
     },
     "Fresno": {
+     "makes": "oil",
      "lat": 36.74,
      "lon": -119.78,
      "x": 45.1,
      "y": 286.5
     },
     "Reno": {
+     "makes": "logs",
      "lat": 39.53,
      "lon": -119.81,
      "x": 62.6,
@@ -84,38 +98,45 @@
   },
   "Southwest": {
    "capital": "Phoenix",
+   "specialty": null,
    "cities": {
     "Phoenix": {
+     "makes": "grain",
      "lat": 33.45,
      "lon": -112.07,
      "x": 186.0,
      "y": 404.5
     },
     "Las Vegas": {
+     "makes": "oil",
      "lat": 36.17,
      "lon": -115.14,
      "x": 135.3,
      "y": 322.6
     },
     "Albuquerque": {
+     "makes": "coal",
      "lat": 35.08,
      "lon": -106.65,
      "x": 306.2,
      "y": 378.5
     },
     "El Paso": {
+     "makes": "oil",
      "lat": 31.76,
      "lon": -106.49,
      "x": 300.0,
      "y": 465.1
     },
     "Tucson": {
+     "makes": "coal",
      "lat": 32.22,
      "lon": -110.97,
      "x": 204.3,
      "y": 440.1
     },
     "Flagstaff": {
+     "makes": "logs",
      "lat": 35.2,
      "lon": -111.65,
      "x": 202.4,
@@ -125,38 +146,45 @@
   },
   "Mountain": {
    "capital": "Denver",
+   "specialty": "coal",
    "cities": {
     "Denver": {
+     "makes": "coal",
      "lat": 39.74,
      "lon": -104.99,
      "x": 352.5,
      "y": 260.5
     },
     "Salt Lake City": {
+     "makes": "coal",
      "lat": 40.76,
      "lon": -111.89,
      "x": 221.7,
      "y": 216.3
     },
     "Cheyenne": {
+     "makes": "coal",
      "lat": 41.14,
      "lon": -104.82,
      "x": 359.3,
      "y": 224.3
     },
     "Billings": {
+     "makes": "oil",
      "lat": 45.78,
      "lon": -108.5,
      "x": 304.2,
      "y": 96.3
     },
     "Grand Junction": {
+     "makes": "coal",
      "lat": 39.06,
      "lon": -108.55,
      "x": 280.2,
      "y": 270.2
     },
     "Idaho Falls": {
+     "makes": "logs",
      "lat": 43.49,
      "lon": -112.04,
      "x": 230.8,
@@ -166,38 +194,45 @@
   },
   "North Plains": {
    "capital": "Minneapolis",
+   "specialty": "grain",
    "cities": {
     "Minneapolis": {
+     "makes": "grain",
      "lat": 44.98,
      "lon": -93.27,
      "x": 580.2,
      "y": 131.3
     },
     "Fargo": {
+     "makes": "grain",
      "lat": 46.88,
      "lon": -96.79,
      "x": 516.0,
      "y": 82.7
     },
     "Sioux Falls": {
+     "makes": "grain",
      "lat": 43.54,
      "lon": -96.73,
      "x": 516.4,
      "y": 169.4
     },
     "Rapid City": {
+     "makes": "logs",
      "lat": 44.08,
      "lon": -103.23,
      "x": 395.8,
      "y": 150.3
     },
     "Bismarck": {
+     "makes": "oil",
      "lat": 46.81,
      "lon": -100.78,
      "x": 444.8,
      "y": 82.4
     },
     "Duluth": {
+     "makes": "grain",
      "lat": 46.79,
      "lon": -92.1,
      "x": 599.7,
@@ -207,38 +242,45 @@
   },
   "Heartland": {
    "capital": "Kansas City",
+   "specialty": "logs",
    "cities": {
     "Kansas City": {
+     "makes": "logs",
      "lat": 39.1,
      "lon": -94.58,
      "x": 558.4,
      "y": 285.4
     },
     "St. Louis": {
+     "makes": "logs",
      "lat": 38.63,
      "lon": -90.2,
      "x": 646.5,
      "y": 294.4
     },
     "Des Moines": {
+     "makes": "coal",
      "lat": 41.59,
      "lon": -93.62,
      "x": 575.9,
      "y": 219.9
     },
     "Omaha": {
+     "makes": "logs",
      "lat": 41.26,
      "lon": -95.93,
      "x": 531.4,
      "y": 229.1
     },
     "Wichita": {
+     "makes": "grain",
      "lat": 37.69,
      "lon": -97.34,
      "x": 502.8,
      "y": 322.4
     },
     "Springfield": {
+     "makes": "logs",
      "lat": 37.21,
      "lon": -93.29,
      "x": 585.6,
@@ -248,38 +290,45 @@
   },
   "Texas/Oklahoma": {
    "capital": "Dallas",
+   "specialty": "oil",
    "cities": {
     "Dallas": {
+     "makes": "oil",
      "lat": 32.78,
      "lon": -96.8,
      "x": 512.7,
      "y": 451.1
     },
     "Houston": {
+     "makes": "oil",
      "lat": 29.76,
      "lon": -95.37,
      "x": 544.3,
      "y": 529.8
     },
     "San Antonio": {
+     "makes": "coal",
      "lat": 29.42,
      "lon": -98.49,
      "x": 473.8,
      "y": 538.0
     },
     "Oklahoma City": {
+     "makes": "oil",
      "lat": 35.47,
      "lon": -97.52,
      "x": 498.2,
      "y": 380.6
     },
     "Tulsa": {
+     "makes": "oil",
      "lat": 36.15,
      "lon": -95.99,
      "x": 530.3,
      "y": 363.0
     },
     "Amarillo": {
+     "makes": "grain",
      "lat": 35.19,
      "lon": -101.85,
      "x": 407.1,
@@ -289,38 +338,45 @@
   },
   "Gulf": {
    "capital": "New Orleans",
+   "specialty": null,
    "cities": {
     "New Orleans": {
+     "makes": "oil",
      "lat": 29.95,
      "lon": -90.07,
      "x": 663.3,
      "y": 520.8
     },
     "Memphis": {
+     "makes": "logs",
      "lat": 35.15,
      "lon": -90.05,
      "x": 655.2,
      "y": 385.3
     },
     "Little Rock": {
+     "makes": "grain",
      "lat": 34.75,
      "lon": -92.29,
      "x": 608.6,
      "y": 398.1
     },
     "Birmingham": {
+     "makes": "coal",
      "lat": 33.52,
      "lon": -86.8,
      "x": 727.5,
      "y": 422.3
     },
     "Jackson": {
+     "makes": "grain",
      "lat": 32.3,
      "lon": -90.18,
      "x": 657.1,
      "y": 459.8
     },
     "Mobile": {
+     "makes": "coal",
      "lat": 30.69,
      "lon": -88.04,
      "x": 707.2,
@@ -330,38 +386,45 @@
   },
   "Great Lakes": {
    "capital": "Chicago",
+   "specialty": null,
    "cities": {
     "Chicago": {
+     "makes": "grain",
      "lat": 41.88,
      "lon": -87.63,
      "x": 690.5,
      "y": 205.8
     },
     "Milwaukee": {
+     "makes": "grain",
      "lat": 43.04,
      "lon": -87.91,
      "x": 682.6,
      "y": 176.0
     },
     "Detroit": {
+     "makes": "coal",
      "lat": 42.33,
      "lon": -83.05,
      "x": 776.3,
      "y": 184.3
     },
     "Indianapolis": {
+     "makes": "coal",
      "lat": 39.77,
      "lon": -86.16,
      "x": 724.3,
      "y": 258.0
     },
     "Green Bay": {
+     "makes": "logs",
      "lat": 44.51,
      "lon": -88.01,
      "x": 677.5,
      "y": 138.0
     },
     "Grand Rapids": {
+     "makes": "oil",
      "lat": 42.96,
      "lon": -85.67,
      "x": 724.9,
@@ -371,38 +434,45 @@
   },
   "Ohio Valley": {
    "capital": "Pittsburgh",
+   "specialty": "coal",
    "cities": {
     "Pittsburgh": {
+     "makes": "coal",
      "lat": 40.44,
      "lon": -79.99,
      "x": 842.2,
      "y": 224.2
     },
     "Cleveland": {
+     "makes": "oil",
      "lat": 41.5,
      "lon": -81.69,
      "x": 805.2,
      "y": 202.0
     },
     "Cincinnati": {
+     "makes": "coal",
      "lat": 39.1,
      "lon": -84.51,
      "x": 758.8,
      "y": 271.8
     },
     "Louisville": {
+     "makes": "coal",
      "lat": 38.25,
      "lon": -85.76,
      "x": 736.5,
      "y": 296.8
     },
     "Nashville": {
+     "makes": "logs",
      "lat": 36.16,
      "lon": -86.78,
      "x": 721.3,
      "y": 353.5
     },
     "Columbus": {
+     "makes": "coal",
      "lat": 39.96,
      "lon": -83.0,
      "x": 785.7,
@@ -412,38 +482,45 @@
   },
   "Southeast": {
    "capital": "Atlanta",
+   "specialty": "grain",
    "cities": {
     "Atlanta": {
+     "makes": "grain",
      "lat": 33.75,
      "lon": -84.39,
      "x": 778.3,
      "y": 410.7
     },
     "Charlotte": {
+     "makes": "grain",
      "lat": 35.23,
      "lon": -80.84,
      "x": 847.5,
      "y": 361.7
     },
     "Jacksonville": {
+     "makes": "logs",
      "lat": 30.33,
      "lon": -81.66,
      "x": 849.7,
      "y": 490.9
     },
     "Miami": {
+     "makes": "oil",
      "lat": 25.76,
      "lon": -80.19,
      "x": 901.7,
      "y": 602.3
     },
     "Tampa": {
+     "makes": "grain",
      "lat": 27.95,
      "lon": -82.46,
      "x": 840.7,
      "y": 554.6
     },
     "Raleigh": {
+     "makes": "grain",
      "lat": 35.78,
      "lon": -78.64,
      "x": 890.4,
@@ -453,38 +530,45 @@
   },
   "Northeast": {
    "capital": "New York",
+   "specialty": null,
    "cities": {
     "New York": {
+     "makes": "oil",
      "lat": 40.71,
      "lon": -74.01,
      "x": 955.4,
      "y": 194.1
     },
     "Boston": {
+     "makes": "logs",
      "lat": 42.36,
      "lon": -71.06,
      "x": 1000.0,
      "y": 138.3
     },
     "Philadelphia": {
+     "makes": "oil",
      "lat": 39.95,
      "lon": -75.17,
      "x": 937.6,
      "y": 218.5
     },
     "Washington": {
+     "makes": "coal",
      "lat": 38.91,
      "lon": -77.04,
      "x": 907.0,
      "y": 252.9
     },
     "Buffalo": {
+     "makes": "grain",
      "lat": 42.89,
      "lon": -78.88,
      "x": 852.1,
      "y": 157.4
     },
     "Albany": {
+     "makes": "logs",
      "lat": 42.65,
      "lon": -73.75,
      "x": 948.5,
