@@ -11,10 +11,9 @@ export const LAYER = {
   regionName: 0.035,
   highlight: 0.05,
   ring: 0.06,
-  label: 0.24,
   /** Over the city dots and track posts, and under the trains. */
-  cargo: 0.27,
-  /** Over the cargo rows, so they never hide it. */
+  card: 0.27,
+  /** Over the city cards, so they never hide it. */
   trainRing: 0.29,
 } as const;
 

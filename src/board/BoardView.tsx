@@ -9,7 +9,7 @@ import { boardOf, legalActions, type GameState } from "../engine/index.ts";
 import { WATER } from "../ui/colors.ts";
 import { Camera } from "./Camera.tsx";
 import { Cities } from "./Cities.tsx";
-import { CityCargo } from "./CityCargo.tsx";
+import { CityCards } from "./CityCards.tsx";
 import { FIELD_OF_VIEW } from "./frame.ts";
 import { labelSpots, pickAt, trainSpot, type Point } from "./geometry.ts";
 import { Land } from "./Land.tsx";
@@ -136,10 +136,9 @@ export function BoardView({ game }: { game: GameState }) {
         <Cities
           board={board}
           game={game}
-          labels={labels}
           selected={selection?.kind === "city" ? selection.city : null}
         />
-        <CityCargo board={board} orders={game.orders} labels={labels} />
+        <CityCards board={board} orders={game.orders} labels={labels} />
         <Trains board={board} game={game} selected={train} />
         <Camera board={board} turn={turn} start={start} follow={follow} />
         <TokenDriver drawRef={drawRef} />

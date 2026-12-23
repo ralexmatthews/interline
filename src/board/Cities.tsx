@@ -3,10 +3,9 @@ import { CylinderGeometry, Matrix4, MeshStandardMaterial } from "three";
 import type { Board, City, CityId } from "../data/railMap.ts";
 import type { GameState } from "../engine/index.ts";
 import { ACCENT, ENAMEL, INK, PAPER, playerColor } from "../ui/colors.ts";
-import { LABEL_HEIGHT, type LabelSpot } from "./geometry.ts";
 import { Many, type Copy } from "./Many.tsx";
 import { HomeRing } from "./pieces/HomeRing.tsx";
-import { Spot, Words } from "./shapes.tsx";
+import { Spot } from "./shapes.tsx";
 import { LAYER, toWorld } from "./space.ts";
 
 const PAINT = new MeshStandardMaterial({ roughness: 0.7 });
@@ -45,31 +44,12 @@ function Discs(props: { cities: City[]; look: typeof TOWN }) {
   );
 }
 
-function Name({ city, spot }: { city: City; spot: LabelSpot }) {
-  const { x0, x1, y0, align } = spot;
-  const x = { left: x0, center: (x0 + x1) / 2, right: x1 }[align];
-  const look = city.isCapital
-    ? { color: "#ffffff", plate: ENAMEL, weight: 700 }
-    : { color: INK, halo: "#f4f4e8", weight: 600 };
-  return (
-    <Words
-      text={city.id}
-      at={{ x, y: y0 + LABEL_HEIGHT / 2 }}
-      align={align}
-      size={LABEL_HEIGHT}
-      height={LAYER.label}
-      {...look}
-    />
-  );
-}
-
 export function Cities(props: {
   board: Board;
   game: GameState;
-  labels: ReadonlyMap<CityId, LabelSpot>;
   selected: CityId | null;
 }) {
-  const { board, game, labels, selected } = props;
+  const { board, game, selected } = props;
   const all = useMemo(() => [...board.cities.values()], [board]);
   const towns = useMemo(() => all.filter((c) => !c.isCapital), [all]);
   const capitals = useMemo(() => all.filter((c) => c.isCapital), [all]);
@@ -77,9 +57,6 @@ export function Cities(props: {
     <>
       <Discs cities={towns} look={TOWN} />
       <Discs cities={capitals} look={CAPITAL} />
-      {all.map((city) => (
-        <Name key={city.id} city={city} spot={labels.get(city.id)!} />
-      ))}
       {selected !== null && (
         <Spot
           at={board.cities.get(selected)!}
