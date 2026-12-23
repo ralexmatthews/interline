@@ -32,6 +32,12 @@ function expectAllLegalApply(state: GameState, actions: Action[]): void {
   expect(JSON.stringify(state)).toBe(before);
 }
 
+function expectCargoPlay(actions: Action[]): void {
+  const types = new Set(actions.map((a) => a.type));
+  for (const type of ["load", "deliver", "dump"] as const)
+    expect(types).toContain(type);
+}
+
 /** So that random play cannot quietly stop reaching them. */
 function expectDeliveriesAndTolls(finals: GameState[]): void {
   const players = finals.flatMap((final) => final.players);
@@ -107,6 +113,7 @@ describe("random games", () => {
 describe("random games with money to burn", () => {
   it("reach every upgrade and the spike, and stay sound", () => {
     const bought = new Set<string>();
+    const played: Action[] = [];
     let spikes = 0;
     const finals: GameState[] = [];
     for (const players of PLAYER_COUNTS) {
@@ -118,6 +125,7 @@ describe("random games with money to burn", () => {
         );
         for (const action of actions)
           if (action.type === "upgrade") bought.add(action.upgrade);
+        played.push(...actions);
         if (final.spikeBy !== null) spikes++;
         finals.push(final);
         expect(endTurns).toStrictEqual(evenTurns(final));
@@ -131,6 +139,7 @@ describe("random games with money to burn", () => {
     ]);
     expect(spikes).toBeGreaterThan(0);
     expectDeliveriesAndTolls(finals);
+    expectCargoPlay(played);
   }, 30_000);
 });
 
@@ -159,6 +168,7 @@ const BAD_TRACKS = [9999, -1, NaN, "0", "constructor"];
 const BAD_TRAINS = [99, -1, 0.5, NaN, "0", "__proto__"];
 const BAD_TICKETS = [999999, -1, NaN, "0"];
 const BAD_UPGRADES = ["wings", "constructor", "__proto__", ["speed"]];
+const BAD_CARGOS = ["gold", "constructor", "__proto__", ["coal"], undefined];
 const BAD_TYPES = ["fly", "constructor", "__proto__", ["endTurn"], undefined];
 
 /** Actions that are wrong in one way, each sent by `player`. */
@@ -168,6 +178,9 @@ function malformed(player: string): unknown[] {
     { type: "placeStarter", player, track: 0 },
     { type: "move", player, train: 0, track: 0 },
     { type: "claim", player, train: 0, ticket: 0 },
+    { type: "load", player, train: 0 },
+    { type: "deliver", player, train: 0 },
+    { type: "dump", player, train: 0, cargo: "coal" },
     { type: "build", player, track: 0 },
     { type: "upgrade", player, train: 0, upgrade: "speed" },
     { type: "endTurn", player },
@@ -179,6 +192,7 @@ function malformed(player: string): unknown[] {
     train: [...BAD_TRAINS, undefined],
     ticket: [...BAD_TICKETS, undefined],
     upgrade: [...BAD_UPGRADES, undefined],
+    cargo: BAD_CARGOS,
     type: BAD_TYPES,
   };
   const broken = bases.flatMap((base) =>
@@ -251,6 +265,13 @@ describe("malformed actions", () => {
         [turn!, { type: "move", train, track: 0 }],
         [turn!, { type: "claim", train, ticket: 0 }],
         [turn!, { type: "upgrade", train, upgrade: "speed" }],
+        [turn!, { type: "load", train }],
+        [turn!, { type: "deliver", train }],
+        [turn!, { type: "dump", train, cargo: "coal" }],
+      ]),
+      ...BAD_CARGOS.map((cargo): [GameState, Record<string, unknown>] => [
+        turn!,
+        { type: "dump", train: 0, cargo },
       ]),
       ...BAD_TICKETS.map((ticket): [GameState, Record<string, unknown>] => [
         turn!,

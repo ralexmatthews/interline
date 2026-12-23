@@ -21,6 +21,12 @@ const TEST_RULES: Partial<Rules> = {
   orderPay1: 400,
   orderPay2: 1000,
   orderPay3: 2000,
+  orderShare2: 0.3,
+  orderShare3: 0.1,
+  specialtyPay: 2,
+  cityLoads: 1,
+  capitalLoads: 2,
+  connectedLoads: 2,
 };
 
 export function newGame(
@@ -184,9 +190,14 @@ export function expectSound(state: GameState): void {
     expect(cargo, `order in ${city}`).not.toBe(makes);
     expect([1, 2, 3], `order in ${city}`).toContain(loads);
   }
+  const mostTaken = Math.max(
+    rules.cityLoads,
+    rules.capitalLoads,
+    rules.connectedLoads,
+  );
   if (state.phase.kind === "turn")
     for (const taken of Object.values(state.phase.taken))
-      expect(taken).toBeLessThanOrEqual(2);
+      expect(taken).toBeLessThanOrEqual(mostTaken);
 
   expect(Object.keys(state.offers)).toStrictEqual(board.regions);
   for (const region of board.regions)

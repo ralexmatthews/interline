@@ -6,7 +6,9 @@ import {
   must,
   newGame,
   trackId,
+  withCargo,
   withOffer,
+  withOrder,
 } from "../engine/testUtils.ts";
 import { floatsBetween, goalsFor, nearestFirst, viewerOf } from "./view.ts";
 
@@ -134,6 +136,17 @@ describe("money that floats up", () => {
     expect(floatsBetween(state, after, action)).toEqual([
       { at: at("Dallas"), text: "−$100 toll", player: "p0" },
       { at: at("Houston"), text: "+$200", player: "p0" },
+    ]);
+  });
+
+  it("shows the pay for an order at its city", () => {
+    let before = inTurn(["Dallas", "Chicago"]);
+    before = withOrder(before, "Dallas", "coal", 2);
+    before = withCargo(before, 0, 0, ["coal", "coal"]);
+    const action = { type: "deliver", player: "p0", train: 0 } as const;
+    const after = must(before, action);
+    expect(floatsBetween(before, after, action)).toEqual([
+      { at: at("Dallas"), text: "+$1,000", player: "p0" },
     ]);
   });
 

@@ -9,7 +9,7 @@ import {
   plural,
 } from "./describe.ts";
 
-const state = inTurn(["Dallas", "Chicago"]);
+const state = inTurn(["Dallas", "Chicago", "Boston", "Denver"]);
 state.players[0]!.name = "Ann";
 state.players[1]!.name = "Bo";
 const ticket: Ticket = {
@@ -58,6 +58,42 @@ describe("the log", () => {
     [
       { kind: "spike", ...p0, finalRound: 9 },
       "Ann drives the Golden Spike. Round 9 is the last.",
+    ],
+    [
+      { kind: "loaded", ...p0, city: "Pittsburgh", cargo: "coal" },
+      "Ann loads coal in Pittsburgh",
+    ],
+    [
+      {
+        kind: "filled",
+        ...p0,
+        city: "Omaha",
+        order: { cargo: "coal", loads: 2 },
+        pay: 1000,
+      },
+      "Ann delivers 2 loads of coal to Omaha for $1,000",
+    ],
+    [
+      {
+        kind: "filled",
+        ...p0,
+        city: "Omaha",
+        order: { cargo: "logs", loads: 1 },
+        pay: 400,
+      },
+      "Ann delivers 1 load of logs to Omaha for $400",
+    ],
+    [
+      { kind: "dumped", ...p0, cargo: "coal" },
+      "Ann throws away 1 load of coal",
+    ],
+    [
+      { kind: "connected", ...p0, region: "Great Lakes" },
+      "Ann connects Great Lakes and gets 2 loads a turn from its cities",
+    ],
+    [
+      { kind: "connected", ...p0, region: "Heartland" },
+      "Ann connects Heartland and gets double pay for logs",
     ],
     [{ kind: "turn", ...p0, round: 3 }, "Round 3: Ann"],
     [{ kind: "gameOver", winners: ["p0"] }, "Ann wins"],

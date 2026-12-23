@@ -50,6 +50,21 @@ export function describeChange(change: GameChange, state: GameState): string {
       return `${name(change.player)} delivers ${change.ticket.from} to ${change.ticket.to} for ${money(change.ticket.payout)}`;
     case "claimed":
       return `${name(change.player)} claims ${change.ticket.from} to ${change.ticket.to}`;
+    case "loaded":
+      return `${name(change.player)} loads ${change.cargo} in ${change.city}`;
+    case "filled": {
+      const { cargo, loads } = change.order;
+      return `${name(change.player)} delivers ${plural(loads, "load")} of ${cargo} to ${change.city} for ${money(change.pay)}`;
+    }
+    case "dumped":
+      return `${name(change.player)} throws away 1 load of ${change.cargo}`;
+    case "connected": {
+      const cargo = boardOf(state).specialties.get(change.region);
+      const reward = cargo
+        ? `double pay for ${cargo}`
+        : `${plural(state.rules.connectedLoads, "load")} a turn from its cities`;
+      return `${name(change.player)} connects ${change.region} and gets ${reward}`;
+    }
     case "built": {
       const grant =
         change.grant > 0 ? ` and gets a ${money(change.grant)} land grant` : "";

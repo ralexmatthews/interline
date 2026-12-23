@@ -119,6 +119,10 @@ export function floatsBetween(
         const text = `+${money(ticket.payout)}`;
         return [{ at: cityAt(ticket.to), text, player }];
       }
+      case "filled": {
+        const { player, city: to, pay } = change;
+        return [{ at: cityAt(to), text: `+${money(pay)}`, player }];
+      }
       case "toll": {
         const text = `−${money(change.amount)} toll`;
         return city ? [{ at: cityAt(city), text, player: change.from }] : [];

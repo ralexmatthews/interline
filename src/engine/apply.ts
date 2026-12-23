@@ -1,7 +1,8 @@
 import { checkAction, upgradePrice } from "./check.ts";
 import { legalActions } from "./legal.ts";
-import { otherEnd } from "../data/railMap.ts";
+import { otherEnd, type Cargo, type CityId } from "../data/railMap.ts";
 import { allSettled, boardOf, grantFor, ownerOf } from "./network.ts";
+import { drawOrder, payFor } from "./orders.ts";
 import { buildsPerTurn, trackCost } from "./rules.ts";
 import { winnersOf } from "./scoring.ts";
 import { newTrain, starterPlayer } from "./setup.ts";
@@ -55,7 +56,7 @@ const placeStarter: Apply<"placeStarter"> = (draft, { track }) => {
 };
 
 /** Pays every ticket for the city the train is in. */
-function deliver(player: Player, train: Train): void {
+function deliverTickets(player: Player, train: Train): void {
   const { position } = train;
   if (position.at !== "city") return;
   for (const ticket of train.tickets) {
@@ -98,7 +99,7 @@ const move: Apply<"move"> = (draft, action) => {
     left === 0
       ? { at: "city", city: to }
       : { at: "track", track: track.id, to, left };
-  deliver(player, train);
+  deliverTickets(player, train);
 };
 
 const claim: Apply<"claim"> = (draft, action) => {
@@ -114,6 +115,45 @@ const claim: Apply<"claim"> = (draft, action) => {
   );
   draft.offers[region]![slot] = dealt;
   draft.rng = rng;
+};
+
+/** The city a train is in; the check has made sure it is in one. */
+function cityOf({ position }: Train): CityId {
+  if (position.at !== "city") throw new Error("That train is not in a city.");
+  return position.city;
+}
+
+const load: Apply<"load"> = (draft, action) => {
+  const train = draft.players[draft.current]!.trains[action.train]!;
+  const city = cityOf(train);
+  train.cargo.push(boardOf(draft).cities.get(city)!.makes);
+  if (draft.phase.kind === "turn")
+    draft.phase.taken[city] = (draft.phase.taken[city] ?? 0) + 1;
+};
+
+const dropLoad = (train: Train, cargo: Cargo): void => {
+  train.cargo.splice(train.cargo.indexOf(cargo), 1);
+};
+
+const deliver: Apply<"deliver"> = (draft, action) => {
+  const player = draft.players[draft.current]!;
+  const train = player.trains[action.train]!;
+  const city = cityOf(train);
+  const order = draft.orders[city]!;
+  const pay = payFor(draft, player.id, order);
+  for (let i = 0; i < order.loads; i++) dropLoad(train, order.cargo);
+  player.cash += pay;
+  player.ledger.deliveries += pay;
+  player.delivered += order.loads;
+  const { makes } = boardOf(draft).cities.get(city)!;
+  const [next, rng] = drawOrder(draft.rules, makes, order.cargo, draft.rng);
+  draft.orders[city] = next;
+  draft.rng = rng;
+};
+
+const dump: Apply<"dump"> = (draft, action) => {
+  const train = draft.players[draft.current]!.trains[action.train]!;
+  dropLoad(train, action.cargo);
 };
 
 const build: Apply<"build"> = (draft, action) => {
@@ -174,6 +214,9 @@ const appliers: { [T in ActionType]: Apply<T> } = {
   placeStarter,
   move,
   claim,
+  load,
+  deliver,
+  dump,
   build,
   upgrade,
   endTurn,

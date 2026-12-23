@@ -84,6 +84,11 @@ export type Action =
   | { type: "placeStarter"; player: PlayerId; track: TrackId }
   | { type: "move"; player: PlayerId; train: number; track: TrackId }
   | { type: "claim"; player: PlayerId; train: number; ticket: TicketId }
+  /** What the city makes. */
+  | { type: "load"; player: PlayerId; train: number }
+  /** The city's whole order. */
+  | { type: "deliver"; player: PlayerId; train: number }
+  | { type: "dump"; player: PlayerId; train: number; cargo: Cargo }
   | { type: "build"; player: PlayerId; track: TrackId }
   | { type: "upgrade"; player: PlayerId; train: number; upgrade: Upgrade }
   | { type: "endTurn"; player: PlayerId };

@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import { playGame } from "../bots/play.ts";
 import { changesBetween, type GameChange } from "./changes.ts";
 import { boardOf } from "./network.ts";
-import { inTurn, must, newGame, trackId, withOffer } from "./testUtils.ts";
+import {
+  inTurn,
+  must,
+  newGame,
+  trackId,
+  withCargo,
+  withOffer,
+  withOrder,
+} from "./testUtils.ts";
 import type { Action, GameState, Upgrade } from "./types.ts";
 
 const after = (state: GameState, action: Action): GameChange[] =>
@@ -88,6 +96,58 @@ describe("changesBetween", () => {
     ]);
   });
 
+  it("reports a load, a delivery and a load thrown away", () => {
+    let state = inTurn(["St. Louis", "Chicago"]);
+    state = withOrder(state, "St. Louis", "coal", 1);
+    state = withCargo(state, 0, 0, ["coal"]);
+    const load = { type: "load", ...p0, train: 0 } as const;
+    expect(after(state, load)).toStrictEqual([
+      { kind: "loaded", player: "p0", city: "St. Louis", cargo: "logs" },
+    ]);
+    const deliver = { type: "deliver", ...p0, train: 0 } as const;
+    expect(after(state, deliver)).toStrictEqual([
+      {
+        kind: "filled",
+        player: "p0",
+        city: "St. Louis",
+        order: { cargo: "coal", loads: 1 },
+        pay: 400,
+      },
+    ]);
+    const dump = { type: "dump", ...p0, train: 0, cargo: "coal" } as const;
+    expect(after(state, dump)).toStrictEqual([
+      { kind: "dumped", player: "p0", cargo: "coal" },
+    ]);
+  });
+
+  const gulfButOne: [string, string][] = [
+    ["New Orleans", "Jackson"],
+    ["New Orleans", "Mobile"],
+    ["Mobile", "Birmingham"],
+    ["Jackson", "Little Rock"],
+  ];
+  const last = trackId("Little Rock", "Memphis");
+
+  it("reports a region connected by building", () => {
+    const state = inTurn(["New Orleans", "Chicago"], { own: [gulfButOne] });
+    state.players[0]!.trains[0]!.position = {
+      at: "city",
+      city: "Little Rock",
+    };
+    expect(
+      after(state, { type: "build", ...p0, track: last }).at(-1),
+    ).toStrictEqual({ kind: "connected", player: "p0", region: "Gulf" });
+  });
+
+  it("reports a region connected by a starter track", () => {
+    const state = inTurn(["New Orleans", "Chicago"], { own: [gulfButOne] });
+    state.round = 0;
+    state.phase = { kind: "starterTrack", pick: 0 };
+    expect(
+      after(state, { type: "placeStarter", ...p0, track: last }),
+    ).toContainEqual({ kind: "connected", player: "p0", region: "Gulf" });
+  });
+
   it.each<[Upgrade, number]>([
     ["speed", 1000],
     ["slot", 750],
@@ -128,6 +188,7 @@ describe("the changes in a full game", () => {
     const money = new Map<string, number>();
     const add = (player: string, amount: number) =>
       money.set(player, (money.get(player) ?? 0) + amount);
+    const filled = new Map<string, number>();
     const seen = new Set<string>();
     let before: GameState | null = null;
     const styles = [
@@ -155,6 +216,13 @@ describe("the changes in a full game", () => {
             case "built":
               add(change.player, change.grant - change.cost);
               break;
+            case "filled":
+              add(change.player, change.pay);
+              filled.set(
+                change.player,
+                (filled.get(change.player) ?? 0) + change.pay,
+              );
+              break;
             case "upgraded":
               add(change.player, -change.cost);
               break;
@@ -163,8 +231,10 @@ describe("the changes in a full game", () => {
         before = state;
       },
     });
-    for (const { id, cash } of final.players)
+    for (const { id, cash, ledger } of final.players) {
       expect(final.rules.startingCash + (money.get(id) ?? 0)).toBe(cash);
+      expect(filled.get(id) ?? 0).toBe(ledger.deliveries);
+    }
     for (const kind of ["home", "starter", "claimed", "turn", "gameOver"])
       expect(seen).toContain(kind);
     expect(seen.has("spike")).toBe(final.spikeBy !== null);

@@ -1,4 +1,6 @@
+import { CARGOS } from "../data/railMap.ts";
 import { boardOf, networkOf, ownerOf } from "./network.ts";
+import { canFill, loadsLeft } from "./orders.ts";
 import { trackCost, type Rules } from "./rules.ts";
 import { findOffer } from "./tickets.ts";
 import type {
@@ -49,6 +51,10 @@ const placeStarter: Check<"placeStarter"> = (state, player, action) => {
 const trainAt = (player: Player, index: number): Train | undefined =>
   Number.isInteger(index) ? player.trains[index] : undefined;
 
+/** A slot holds either a ticket or a load. */
+const isFull = (train: Train): boolean =>
+  train.tickets.length + train.cargo.length >= train.slots;
+
 const move: Check<"move"> = (state, player, action) => {
   const train = trainAt(player, action.train);
   if (!train) return fail("invalid-target", "You do not have that train.");
@@ -80,8 +86,53 @@ const claim: Check<"claim"> = (state, player, action) => {
   const { position } = train;
   if (position.at !== "city" || position.city !== ticket.from)
     return fail("not-allowed", "That train is not where the ticket starts.");
-  if (train.tickets.length >= train.slots)
+  if (isFull(train))
     return fail("not-allowed", "That train cannot hold another ticket.");
+  return null;
+};
+
+const load: Check<"load"> = (state, player, action) => {
+  const train = trainAt(player, action.train);
+  if (!train) return fail("invalid-target", "You do not have that train.");
+  const { position } = train;
+  if (position.at !== "city")
+    return fail("not-allowed", "That train is not in a city.");
+  if (isFull(train)) return fail("not-allowed", "That train has no room left.");
+  const { city } = position;
+  if (loadsLeft(state, city) === 0) {
+    const { makes } = boardOf(state).cities.get(city)!;
+    return fail(
+      "not-allowed",
+      `${city} has no more ${makes} for you this turn.`,
+    );
+  }
+  return null;
+};
+
+const deliver: Check<"deliver"> = (state, player, action) => {
+  const train = trainAt(player, action.train);
+  if (!train) return fail("invalid-target", "You do not have that train.");
+  const { position } = train;
+  if (position.at !== "city")
+    return fail("not-allowed", "That train is not in a city.");
+  const order = state.orders[position.city]!;
+  if (!canFill(train, order)) {
+    const loads = order.loads === 1 ? "load" : "loads";
+    return fail(
+      "not-allowed",
+      `${position.city} wants ${order.loads} ${loads} of ${order.cargo}.`,
+    );
+  }
+  return null;
+};
+
+const dump: Check<"dump"> = (_state, player, action) => {
+  const train = trainAt(player, action.train);
+  if (!train) return fail("invalid-target", "You do not have that train.");
+  if (typeof action.cargo !== "string" || !CARGOS.includes(action.cargo))
+    return fail("invalid-target", "There is no such cargo.");
+  if (!train.cargo.includes(action.cargo))
+    return fail("not-allowed", `That train carries no ${action.cargo}.`);
   return null;
 };
 
@@ -173,6 +224,9 @@ const phaseFor: Record<ActionType, Phase["kind"]> = {
   placeStarter: "starterTrack",
   move: "turn",
   claim: "turn",
+  load: "turn",
+  deliver: "turn",
+  dump: "turn",
   build: "turn",
   upgrade: "turn",
   endTurn: "turn",
@@ -183,6 +237,9 @@ const checks: { [T in ActionType]: Check<T> } = {
   placeStarter,
   move,
   claim,
+  load,
+  deliver,
+  dump,
   build,
   upgrade,
   endTurn,

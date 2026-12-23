@@ -1,6 +1,14 @@
-import type { CityId, TrackId } from "../data/railMap.ts";
+import type { Cargo, CityId, RegionId, TrackId } from "../data/railMap.ts";
+import { connectedRegions } from "./network.ts";
 import { starterPlayer } from "./setup.ts";
-import type { GameState, Player, PlayerId, Ticket, Upgrade } from "./types.ts";
+import type {
+  GameState,
+  Order,
+  Player,
+  PlayerId,
+  Ticket,
+  Upgrade,
+} from "./types.ts";
 
 /** Plain JSON, so it can be saved. */
 export type GameChange =
@@ -10,6 +18,16 @@ export type GameChange =
   | { kind: "toll"; from: PlayerId; to: PlayerId; amount: number }
   | { kind: "delivered"; player: PlayerId; ticket: Ticket }
   | { kind: "claimed"; player: PlayerId; ticket: Ticket }
+  | { kind: "loaded"; player: PlayerId; city: CityId; cargo: Cargo }
+  | {
+      kind: "filled";
+      player: PlayerId;
+      city: CityId;
+      order: Order;
+      pay: number;
+    }
+  | { kind: "dumped"; player: PlayerId; cargo: Cargo }
+  | { kind: "connected"; player: PlayerId; region: RegionId }
   | {
       kind: "built";
       player: PlayerId;
@@ -42,6 +60,32 @@ function upgradeBetween(before: Player, after: Player): Upgrade {
     ({ speed }, i) => speed !== before.trains[i]!.speed,
   );
   return faster ? "speed" : "slot";
+}
+
+/** A load, a delivery or a load thrown away: at most one per action. */
+function cargoChanges(before: GameState, after: GameState): GameChange[] {
+  const was = before.players[before.current]!;
+  const now = after.players[before.current]!;
+  const player = now.id;
+  const pay = now.ledger.deliveries - was.ledger.deliveries;
+  return was.trains.flatMap(({ position, cargo: had }, i): GameChange[] => {
+    const has = now.trains[i]!.cargo;
+    if (has.length === had.length) return [];
+    if (has.length > had.length) {
+      if (position.at !== "city") return [];
+      const { city } = position;
+      return [{ kind: "loaded", player, city, cargo: has.at(-1)! }];
+    }
+    if (pay > 0 && position.at === "city") {
+      const { city } = position;
+      const order = before.orders[city]!;
+      return [{ kind: "filled", player, city, order, pay }];
+    }
+    const count = (cargo: Cargo[], one: Cargo) =>
+      cargo.filter((c) => c === one).length;
+    const cargo = had.find((one) => count(has, one) < count(had, one))!;
+    return [{ kind: "dumped", player, cargo }];
+  });
 }
 
 /** Who lost a starter pick because every track in reach was taken. */
@@ -90,6 +134,10 @@ export function changesBetween(
         cost: spent("track"),
         grant: spent("grants"),
       });
+    const connected = connectedRegions(before, player);
+    for (const region of connectedRegions(after, player))
+      if (!connected.includes(region))
+        changes.push({ kind: "connected", player, region });
   }
 
   const amount = spent("tollsPaid");
@@ -105,6 +153,8 @@ export function changesBetween(
     changes.push({ kind: "delivered", player, ticket });
   for (const ticket of missingFrom(has, had))
     changes.push({ kind: "claimed", player, ticket });
+
+  changes.push(...cargoChanges(before, after));
 
   const cost = spent("upgrades");
   if (cost > 0) {
