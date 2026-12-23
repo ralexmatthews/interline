@@ -91,7 +91,7 @@ A second look with 4 players agrees. Over 360 games, with 180 new ones: roamer 0
 **Still off**
 
 - **Money swamps regions.** Bots earn over twice what they did with tickets, and regions are 16% of the score with 4 players, down from 31%.
-- **One train cannot keep up.** The hauler with one train won about 0.5 times its share with 4 players, and none of 40 games with 6. Now every style buys two.
+- **One train cannot keep up.** The hauler with one train won about 0.3 to 0.5 times its share with 4 players, and none of 40 games with 6. Now every style buys two.
 - **Upgrades are not a choice.** With 3 or more players, nearly everyone but the sprawler has a third slot, two speed steps and a second train by round 10. The slot is never the first upgrade, but only because bots list speed first, so that says nothing about its price.
 - **Games of 6 drag.** In two of three games followed turn by turn, regions nobody needed stayed empty while cash piled up. Then the leader linked them, one track a turn.
 - **The styles have grown alike.** Four of the five now want the same upgrades, all but the sprawler. The hauler is close to a roamer that prefers big orders.

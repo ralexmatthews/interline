@@ -265,28 +265,6 @@ button.primary {
   opacity: 1;
 }
 
-.pointer {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  max-width: 132px;
-  height: 34px;
-  padding: 0 11px;
-  border-color: #fff;
-  border-radius: 8px;
-  background: var(--mine);
-  color: #fff;
-  font-size: 13.5px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.pointer .icon {
-  width: 16px;
-  height: 16px;
-}
-
 .float {
   position: absolute;
   left: 0;

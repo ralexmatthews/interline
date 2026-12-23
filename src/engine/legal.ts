@@ -6,7 +6,6 @@ type Candidates = (state: GameState, player: PlayerId) => Action[];
 
 function turnActions(state: GameState, player: PlayerId): Action[] {
   const { tracks: allTracks, tracksAt } = boardOf(state);
-  const offers = Object.values(state.offers).flat();
   const actions: Action[] = [];
   const { trains } = state.players[state.current]!;
   trains.forEach(({ position, cargo: aboard }, train) => {
@@ -14,8 +13,6 @@ function turnActions(state: GameState, player: PlayerId): Action[] {
       position.at === "city" ? tracksAt.get(position.city)! : [position.track];
     for (const track of tracks)
       actions.push({ type: "move", player, train, track });
-    for (const { id } of offers)
-      actions.push({ type: "claim", player, train, ticket: id });
     actions.push({ type: "load", player, train });
     actions.push({ type: "deliver", player, train });
     for (const cargo of new Set(aboard))

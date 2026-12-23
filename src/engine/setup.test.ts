@@ -22,24 +22,6 @@ describe.each([2, 3, 4, 5, 6])("createGame for %i players", (count) => {
     }
   });
 
-  it("deals 3 tickets in every city with unique ids", () => {
-    const { regions, cities } = boardFor(count);
-    expect(Object.keys(state.offers)).toEqual(regions);
-    const origins = regions.flatMap((r) => state.offers[r]!.map((t) => t.from));
-    for (const city of cities.keys())
-      expect(origins.filter((from) => from === city)).toHaveLength(3);
-    const ids = regions.flatMap((r) => state.offers[r]!.map((t) => t.id));
-    expect(new Set(ids).size).toBe(ids.length);
-    expect(ids.every((id) => id < state.nextTicketId)).toBe(true);
-  });
-
-  it("files every offer under the region it starts in", () => {
-    const { regions, cities } = boardFor(count);
-    for (const region of regions)
-      for (const { from } of state.offers[region]!)
-        expect(cities.get(from)!.region).toBe(region);
-  });
-
   it("gives every city one order, never for what it makes", () => {
     const { cities } = boardFor(count);
     expect(Object.keys(state.orders)).toEqual([...cities.keys()]);
@@ -59,7 +41,6 @@ describe("createGame", () => {
   it("is decided by the seed", () => {
     const game = (seed: number) => createGame({ seed, players: seats(2) });
     expect(game(5)).toEqual(game(5));
-    expect(game(5).offers).not.toEqual(game(6).offers);
     expect(game(5).orders).not.toEqual(game(6).orders);
   });
 

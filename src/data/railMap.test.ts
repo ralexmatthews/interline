@@ -140,8 +140,12 @@ describe("cargo", () => {
   it("makes all four cargos in a region with no specialty", () => {
     const plain = full.regions.filter((r) => full.specialties.get(r) === null);
     expect(plain).toHaveLength(4);
-    for (const region of plain)
-      expect(new Set(makes(region))).toEqual(new Set(CARGOS));
+    for (const region of plain) {
+      const counts = CARGOS.map(
+        (cargo) => makes(region).filter((m) => m === cargo).length,
+      );
+      expect(counts.sort()).toEqual([1, 1, 2, 2]);
+    }
   });
 
   it("never joins two regions with the same specialty, none included", () => {

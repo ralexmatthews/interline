@@ -1,9 +1,6 @@
 export type Rules = {
   startingCash: number;
   trackCostPerSpace: number;
-  shortPayoutPerSpace: number;
-  longPayoutPerSpace: number;
-  longTicketFrom: number;
   toll: number;
   landGrant: number;
   speeds: number[];
@@ -18,10 +15,6 @@ export type Rules = {
   buildsWithCrew: number;
   crewCost: number;
   starterTracks: number;
-  /** Always face up in every city. */
-  ticketsPerCity: number;
-  localShare: number;
-  capitalWeight: number;
   settledCities: number;
   cashPerPoint: number;
   pointsPerRegion: number;
@@ -40,9 +33,6 @@ export type Rules = {
 export const DEFAULT_RULES: Rules = {
   startingCash: 2000,
   trackCostPerSpace: 300,
-  shortPayoutPerSpace: 100,
-  longPayoutPerSpace: 200,
-  longTicketFrom: 5,
   toll: 100,
   landGrant: 0,
   speeds: [5, 7, 10],
@@ -56,9 +46,6 @@ export const DEFAULT_RULES: Rules = {
   buildsWithCrew: 2,
   crewCost: 2000,
   starterTracks: 3,
-  ticketsPerCity: 3,
-  localShare: 0.75,
-  capitalWeight: 3,
   settledCities: 4,
   cashPerPoint: 250,
   pointsPerRegion: 15,

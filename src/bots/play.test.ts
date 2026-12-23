@@ -39,7 +39,6 @@ describe("playGame", () => {
           },
         });
         expect(firstConnected).toBe(connector);
-        expect(actions.map((a) => a.type)).not.toContain("claim");
         for (const { ledger } of final.players)
           expect(ledger.deliveries).toBeGreaterThan(0);
 
@@ -63,11 +62,11 @@ describe("playGame", () => {
       seed: 1,
       styles: ["roamer", "homebody"],
       rules: { toll: 150 },
-      maxRounds: 2,
+      maxRounds: 1,
     });
     expect(final.rules.toll).toBe(150);
     expect(final.phase.kind).toBe("turn");
-    expect(turns).toStrictEqual([2, 2]);
+    expect(turns).toStrictEqual([1, 1]);
     expect(firstConnected).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
-# Rules (v2, changed after Alex's first full game)
+# Rules (v3: cargo instead of tickets)
 
-2 to 6 players. Each player runs a railroad: build track, carry tickets between cities, and finish with the best score.
+2 to 6 players. Each player runs a railroad: build track, carry cargo to the cities that want it, and finish with the best score.
 
 ## The board
 
@@ -18,19 +18,46 @@
 - Only listed city pairs can be connected. Each pair has room for **one track, owned by one player**.
 - A track is 1 to 7 spaces long (1 space is about 100 miles). A track of N spaces is drawn with N-1 dots between its cities. Each dot or city a train moves to is 1 space.
 
-## Tickets
+## Cargo and orders
 
-- A ticket has an origin city, a destination city, and a payout.
-- **Every city always has 3 tickets face up**, and all of them start there. Everyone sees all of them. A claimed ticket is replaced right away by a new one from the same city.
-- Each new ticket is made at random, so there is no fixed deck and tickets never run out. About 75% end in the same region and 25% end in another region in play, with no forced split: if a region only has small tickets, that is a reason to travel.
-- A capital is 3 times as likely as any other city to be the destination of an out-of-region ticket.
-- Payout uses the shortest route on the board in play, no matter who owns what:
-  - under 5 spaces: $100 per space
-  - 5 spaces or more: $200 per space
+- There are four cargos: grain, coal, oil and logs.
+- Every city makes one cargo, the same in every game.
+- Every city has one open **order**: a cargo it does not make, and how many loads of it the city wants. Everyone sees every order.
+- An order is for 1 load (60%), 2 loads (30%) or 3 loads (10%).
+- A new order is made at random, so there is no fixed deck and orders never run out. It is never for what the city makes, nor for the cargo the city just received.
+
+| Order | Pay | With double pay |
+|---|---|---|
+| 1 load | $400 | $800 |
+| 2 loads | $1,000 | $2,000 |
+| 3 loads | $2,000 | $4,000 |
+
+Pay does not depend on where the cargo came from.
+
+## Regions
+
+In a region with a specialty, the capital and 3 other cities make that cargo. A region with no specialty makes all four cargos.
+
+| Specialty | Regions |
+|---|---|
+| Grain | North Plains, Southeast |
+| Coal | Ohio Valley, Mountain |
+| Oil | Texas/Oklahoma, California/Nevada |
+| Logs | Heartland, Northwest |
+| None | Great Lakes, Gulf, Northeast, Southwest |
+
+You **connect** a region when your **own** tracks link all 6 of its cities. The route may pass through other regions, and more than one player can connect the same region. The reward starts at once and lasts all game:
+
+| Region | Reward |
+|---|---|
+| Has a specialty | Orders for its cargo pay you double, anywhere, wherever you loaded it |
+| No specialty | Every city in it gives you 2 loads per turn. Its capital stays at 2 |
+
+Double pay does not stack: connecting both coal regions still pays double. The 2-player board has no grain or coal region, so those never pay double there.
 
 ## Setup
 
-1. Deal 3 tickets face up in every city in play.
+1. Deal one order to every city in play.
 2. Each player gets $2,000.
 3. In turn order, each player picks a different home city and puts a train there.
 4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3). They are free, whatever their length. The first touches home; later ones connect to your network. A starter pick is skipped if every track in reach is taken. A starter track may join two cities already in your network.
@@ -40,12 +67,13 @@
 Do these in any order, and mix them freely during movement:
 
 - **Move** each train up to its speed (starts at 5 spaces). Trains run on any built track. A train may stop partway along a track and carry on next turn in the same direction.
-- **Claim** a ticket whose origin is the city your train is in. Each train holds up to 2.
-- **Deliver** a ticket when the train carrying it reaches the destination. You are paid immediately.
+- **Load** what a city makes, with a train in that city and a free slot. Loading is free. A city gives you 1 load per turn and a capital gives 2, whichever of your trains does the loading. The limit is yours alone, so nobody can lock a rival out.
+- **Deliver** to fill the order of the city your train is in. The whole order must come from that one train: no part deliveries. You are paid immediately and the city gets a new order, which you may fill straight away. Delivering is your choice, so you can hold cargo for a better order further on.
+- **Throw away** a load, free, at any time on your turn.
 - **Build 1 track** for $300 per space. It must touch your network or a city one of your trains is in. You can build in the middle of a move and use the track right away.
 - **Upgrade** once per turn, with a train in any capital.
 
-A train with no moves left can still claim a ticket or buy an upgrade.
+A train with no moves left can still load, deliver or buy an upgrade.
 
 **Tolls:** entering a rival's track costs $100 per track, whatever its length, paid to the owner. You cannot enter if you cannot pay.
 
@@ -55,13 +83,13 @@ A train with no moves left can still claim a ticket or buy an upgrade.
 
 | Upgrade | Cost | Applies to |
 |---|---|---|
-| Speed 5 to 7 | $1,000 | The train in the capital |
-| Speed 7 to 10 | $2,000 | The train in the capital |
-| Third ticket slot | $750 | The train in the capital |
-| Second construction crew (build 2 tracks per turn) | $1,000 | The player |
-| Second train (max 2; starts at home, basic speed, 2 slots) | $3,500 | The player |
+| Speed 5 to 7 | $3,000 | The train in the capital |
+| Speed 7 to 10 | $5,000 | The train in the capital |
+| Third cargo slot | $5,000 | The train in the capital |
+| Second construction crew (build 2 tracks per turn) | $2,000 | The player |
+| Second train (max 2; starts at home, basic speed, 2 slots) | $7,000 | The player |
 
-A speed upgrade or second crew takes effect next turn. A third slot or second train works right away.
+A speed upgrade or second crew takes effect next turn. A third slot or second train works right away. Why these prices: see "Dearer upgrades" in `BALANCE.md`.
 
 ## Ending: the Golden Spike
 
@@ -75,9 +103,9 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 ## Scoring
 
 - 1 point per $250 cash left (round down)
-- 15 points per region connected: your **own** tracks link all 6 of its cities. The route may pass through other regions. More than one player can score the same region.
-- Tracks, upgrades, and undelivered tickets are worth nothing.
-- Ties go to most regions connected, then most tickets delivered, then a shared win.
+- 15 points per region connected.
+- Tracks, upgrades, and cargo still on a train are worth nothing.
+- Ties go to most regions connected, then most loads delivered, then a shared win.
 
 ## All tunable numbers
 
@@ -85,45 +113,46 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 |---|---|
 | Starting cash | 2000 |
 | Track cost per space | 300 |
-| Short / long payout per space | 100 / 200 |
-| Long ticket starts at | 5 spaces |
 | Toll per track | 100 |
 | Land grant per new city | 0 (off) |
 | Train speeds | 5 / 7 / 10 |
-| Ticket slots | 2, up to 3 |
-| Face-up tickets per city | 3 |
-| Local share of tickets | 75% |
-| Capital weight for ticket destinations | 3 |
-| Starter tracks | 3, free |
-| Builds per turn | 1 (2 with a crew) |
+| Speed upgrade costs | 3000 / 5000 |
+| Cargo slots | 2, up to 3 |
+| Third slot cost | 5000 |
 | Most trains | 2 |
+| Second train cost | 7000 |
+| Builds per turn | 1 (2 with a crew) |
+| Second crew cost | 2000 |
+| Starter tracks | 3, free |
+| Order pay for 1 / 2 / 3 loads | 400 / 1000 / 2000 |
+| Share of orders for 1 / 2 / 3 loads | 60% / 30% / 10% |
+| Specialty pay | 2x |
+| Loads per turn from a city / capital / city in a connected no-specialty region | 1 / 2 / 2 |
 | Cities needed to settle a region | 4, including the capital |
 | Cash per point | 250 |
 | Points per connected region | 15 |
-| Upgrade costs | see above |
 
 ## Not decided yet
 
-- **Ticket decks.** Random for now. Whether to use a fixed deck per region, and what is in it, comes later.
 - **What is public.** Suggested: show cash and settled regions, and let players work out the rest.
-- **Can you drop a ticket?** The simulator never does.
-- **Final city list.** Alex still wants to review the 72 cities.
+- **Final city list.** Alex still wants to review the 72 cities and what each one makes.
 - **The name of the game.**
 
 ## Ideas on hold
 
 - Free move for a stuck train to a neighboring city without track. Left out for now: it let trains cross any distance and skip tolls. Without it, simulated games came out about the same and nobody got stranded.
-- National contracts: one huge job everybody races for
+- National contracts: one huge order everybody races for
 - Bonus for your first delivery to each region
-- Unclaimed tickets slowly going up in value
-- Regions that pay during play: once you connect one, your deliveries into it earn extra
+- Unfilled orders slowly going up in value
 
 ## Rejected, with reasons
 
+- Tickets (carry one pickup to one fixed destination): fixed destinations left nothing to decide on the way
+- Pay by distance: a city does not care where its cargo came from
 - Land grants ($300 for bringing rail to a new city): they paid for most tracks, so it hardly mattered which one you built. The engine can still pay them if `landGrant` is set
 - A round cap: Alex wants the network to end the game, not a clock
 - Running out of track pieces as a limit or an ending: too Ticket to Ride
 - A fixed number of rounds as the main ending: Alex prefers an event
-- Points per ticket or per track: rewarded running in circles and building without thinking
+- Points per delivery or per track: rewarded running in circles and building without thinking
 - Scoring total money earned instead of cash left: made spending free, so everyone bought everything
 - Ending when only the capitals are linked: one player could end a 2-player game around round 2

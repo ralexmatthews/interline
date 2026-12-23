@@ -18,7 +18,7 @@ export const closeUp = ({ width, height }: Screen): number =>
 export const readableFrom = ({ height }: Screen): number =>
   height / READABLE / (2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360));
 
-/** Room to leave around a train, for its tokens and tickets. */
+/** Room to leave around a train, for its tokens and cargo. */
 export function inSight({ x, y }: Point, { width, height }: Screen): boolean {
   const side = Math.min(90, width * 0.2);
   const top = Math.min(150, height * 0.28);

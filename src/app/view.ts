@@ -10,7 +10,6 @@ import {
   type GameState,
   type Order,
   type PlayerId,
-  type TicketId,
 } from "../engine/index.ts";
 import { money } from "../ui/describe.ts";
 
@@ -21,29 +20,6 @@ export function viewerOf({ players, current }: GameState): number {
     if (players[seat]!.bot === null) return seat;
   }
   return current;
-}
-
-/** A city that a ticket is being carried to. */
-export type Goal = {
-  city: CityId;
-  player: PlayerId;
-  payout: number;
-  ticket: TicketId;
-  mine: boolean;
-};
-
-export function goalsFor(game: GameState, viewer: number): Goal[] {
-  return game.players.flatMap((player, seat) =>
-    player.trains.flatMap(({ tickets }) =>
-      tickets.map(({ id, to, payout }) => ({
-        city: to,
-        player: player.id,
-        payout,
-        ticket: id,
-        mine: seat === viewer,
-      })),
-    ),
-  );
 }
 
 export type OpenOrder = {
@@ -125,11 +101,6 @@ export function floatsBetween(
             player,
           },
         ];
-      }
-      case "delivered": {
-        const { player, ticket } = change;
-        const text = `+${money(ticket.payout)}`;
-        return [{ at: cityAt(ticket.to), text, player }];
       }
       case "filled": {
         const { player, city: to, pay } = change;

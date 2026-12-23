@@ -221,13 +221,7 @@ describe("upgrades", () => {
     state = must(state, upgrade(state, "train"));
     expect(train(state, 1)).toEqual(newTrain(state.rules, "Kansas City"));
     expect(player(state).cash).toBe(0);
-    state.offers.Heartland![0]!.from = "Kansas City";
-    state = must(state, {
-      type: "claim",
-      player: "p0",
-      train: 1,
-      ticket: state.offers.Heartland![0]!.id,
-    });
+    state = must(state, { type: "load", player: "p0", train: 1 });
     state = must(state, move(state, "Kansas City", "St. Louis", 1));
     expect(train(state, 1).movesLeft).toBe(3);
 
@@ -326,7 +320,7 @@ describe("messages", () => {
 
   it.each([
     ["speed", "That train is already at top speed."],
-    ["slot", "That train already has every ticket slot."],
+    ["slot", "That train already has every cargo slot."],
     ["crew", "You already have a second crew."],
     ["train", "You already have the most trains allowed."],
   ] as const)("names the %s limit", (name, message) => {

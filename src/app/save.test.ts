@@ -49,8 +49,8 @@ describe("saving", () => {
 
   it.each<[string, (save: Record<string, unknown>) => void, RegExp]>([
     ["another map", (s) => (s.map = "other"), /map/],
-    ["a newer save format", (s) => (s.saveVersion = 5), /version/],
-    ["a save from the ticket game", (s) => (s.saveVersion = 3), /version/],
+    ["a newer save format", (s) => (s.saveVersion = 6), /version/],
+    ["an older save format", (s) => (s.saveVersion = 4), /version/],
     [
       "another game version",
       (s) => ((s.state as { version: number }).version = 1),
@@ -70,8 +70,11 @@ describe("saving", () => {
     expect(storage.getItem(SAVE_KEY)).toBe(stored);
   });
 
-  it("refuses a save from the ticket game", () => {
-    const storage = tampered((s) => (s.saveVersion = 2));
+  it("refuses a save from before cargo", () => {
+    const storage = tampered((s) => {
+      s.saveVersion = 2;
+      (s.state as { version: number }).version = 1;
+    });
     expect(loadGame(storage)).toStrictEqual({
       kind: "refused",
       message: "The saved game is from another version of the game.",

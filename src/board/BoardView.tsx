@@ -3,7 +3,7 @@ import { useMemo, useRef } from "react";
 import { isBotTurn } from "../app/store.ts";
 import { tokensFor } from "../app/tokens.ts";
 import { gameStore, useGame, useTrip } from "../app/useGame.ts";
-import { goalsFor, viewerOf } from "../app/view.ts";
+import { viewerOf } from "../app/view.ts";
 import type { TrackId } from "../data/railMap.ts";
 import { boardOf, legalActions, type GameState } from "../engine/index.ts";
 import { WATER } from "../ui/colors.ts";
@@ -13,7 +13,6 @@ import { CityCargo } from "./CityCargo.tsx";
 import { FIELD_OF_VIEW } from "./frame.ts";
 import { labelSpots, pickAt, trainSpot, type Point } from "./geometry.ts";
 import { Land } from "./Land.tsx";
-import { Markers } from "./Markers.tsx";
 import { Regions } from "./Regions.tsx";
 import { RouteLine } from "./RouteLine.tsx";
 import { SCALE, toMap } from "./space.ts";
@@ -84,7 +83,6 @@ export function BoardView({ game }: { game: GameState }) {
   const labels = useMemo(() => labelSpots(board), [board]);
   const open = useMemo(() => openTracks(game), [game]);
   const viewer = viewerOf(game);
-  const goals = useMemo(() => goalsFor(game, viewer), [game, viewer]);
   const tokens = useMemo(
     () => tokensFor(game, { selection, train, routeChoice }, trip),
     [game, selection, train, routeChoice, trip],
@@ -142,12 +140,6 @@ export function BoardView({ game }: { game: GameState }) {
           selected={selection?.kind === "city" ? selection.city : null}
         />
         <CityCargo board={board} orders={game.orders} labels={labels} />
-        <Markers
-          board={board}
-          goals={goals}
-          flagged={null}
-          viewer={game.players[viewer]!.id}
-        />
         <Trains board={board} game={game} selected={train} />
         <Camera board={board} turn={turn} start={start} follow={follow} />
         <TokenDriver drawRef={drawRef} />
@@ -156,7 +148,6 @@ export function BoardView({ game }: { game: GameState }) {
         board={board}
         game={game}
         tokens={tokens}
-        goals={goals}
         viewer={viewer}
         drawRef={drawRef}
       />

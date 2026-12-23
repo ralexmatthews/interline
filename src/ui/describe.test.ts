@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GameChange, Ticket } from "../engine/index.ts";
+import type { GameChange } from "../engine/index.ts";
 import { inTurn, trackId } from "../engine/testUtils.ts";
 import {
   describeChange,
@@ -12,13 +12,6 @@ import {
 const state = inTurn(["Dallas", "Chicago", "Boston", "Denver"]);
 state.players[0]!.name = "Ann";
 state.players[1]!.name = "Bo";
-const ticket: Ticket = {
-  id: 1,
-  from: "Dallas",
-  to: "Chicago",
-  spaces: 9,
-  payout: 1800,
-};
 const track = trackId("Dallas", "Houston");
 const p0 = { player: "p0" } as const;
 
@@ -34,11 +27,6 @@ describe("the log", () => {
       { kind: "toll", from: "p0", to: "p1", amount: 100 },
       "Ann pays Bo a $100 toll",
     ],
-    [
-      { kind: "delivered", ...p0, ticket },
-      "Ann delivers Dallas to Chicago for $1,800",
-    ],
-    [{ kind: "claimed", ...p0, ticket }, "Ann claims Dallas to Chicago"],
     [
       { kind: "built", ...p0, track, cost: 400, grant: 0 },
       "Ann builds Dallas–Houston for $400",
@@ -121,10 +109,10 @@ describe("the order of the log", () => {
     const changes: GameChange[] = [
       { kind: "home", ...p0, city: "Dallas" },
       { kind: "turn", ...p0, round: 1 },
-      { kind: "claimed", ...p0, ticket },
-      { kind: "delivered", ...p0, ticket },
+      { kind: "loaded", ...p0, city: "Dallas", cargo: "oil" },
+      { kind: "dumped", ...p0, cargo: "oil" },
       { kind: "turn", player: "p1", round: 1 },
-      { kind: "claimed", player: "p1", ticket },
+      { kind: "dumped", player: "p1", cargo: "oil" },
     ];
     const log = changes.map((change, id) => ({ id, round: 1, change }));
     expect(newestFirst(log).map(({ id }) => id)).toEqual([4, 5, 1, 3, 2, 0]);

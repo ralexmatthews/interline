@@ -9,7 +9,6 @@ import {
 } from "react";
 import { Vector3 } from "three";
 import type { Token } from "../app/tokens.ts";
-import type { Goal } from "../app/view.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import type { Board, Cargo, CityId } from "../data/railMap.ts";
 import type { GameState, TripRoute } from "../engine/index.ts";
@@ -257,25 +256,6 @@ function itemFor(
   }
 }
 
-function pointersTo(goals: Goal[], board: Board) {
-  const wanted = goals.filter((g) => g.mine).map((g) => g.city);
-  return [...new Set(wanted)].map((city): Item => {
-    const at = board.cities.get(city)!;
-    return {
-      pin: { key: `pointer ${city}`, kind: "pointer", at },
-      className: "pointer turning",
-      label: `Show ${city}`,
-      press: () => lookAt([at]),
-      face: (
-        <>
-          <Icon name="arrow" />
-          <span>{city}</span>
-        </>
-      ),
-    };
-  });
-}
-
 /** The parts of the board under a plate or message. */
 function platesOver(layer: HTMLElement): Rect[] {
   const { left, top } = layer.getBoundingClientRect();
@@ -296,11 +276,10 @@ export function Tokens(props: {
   board: Board;
   game: GameState;
   tokens: Token[];
-  goals: Goal[];
   viewer: number;
   drawRef: Draw;
 }) {
-  const { board, game, tokens, goals, viewer, drawRef } = props;
+  const { board, game, tokens, viewer, drawRef } = props;
   const train = useGame((s) => s.train);
   const going = useGame((s) => s.going);
   const floats = useGame((s) => s.floats);
@@ -308,12 +287,9 @@ export function Tokens(props: {
   useGame((s) => s.notice);
   const layer = useRef<HTMLDivElement>(null);
   const armed = useArmed();
-  const items = [
-    ...(going
-      ? []
-      : tokens.map((token) => itemFor(token, board, game, train, armed))),
-    ...pointersTo(goals, board),
-  ];
+  const items = going
+    ? []
+    : tokens.map((token) => itemFor(token, board, game, train, armed));
 
   useLayoutEffect(() => {
     const playing = game.phase.kind === "turn" && tokens.length > 0;

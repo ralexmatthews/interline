@@ -7,7 +7,7 @@ export type Pin = { key: string } & (
   | { kind: "workshop" }
   /** A city's cargo or order, or cargo aboard. */
   | { kind: "cargo" }
-  | { kind: "home" | "build" | "ride" | "train" | "pointer"; at: Point }
+  | { kind: "home" | "build" | "ride" | "train"; at: Point }
 );
 /** In screen pixels. `turn` is where an arrow points. */
 export type Placed = Point & { turn: number; shown: boolean };
@@ -23,7 +23,6 @@ const SIZES: Record<Pin["kind"], Rect> = {
   build: DISC,
   ride: WIDE,
   cargo: { x0: -56, x1: 56, y0: -23, y1: 23 },
-  pointer: { x0: -66, x1: 66, y0: -17, y1: 17 },
 };
 const TRAIN: Rect = { x0: -45, x1: 45, y0: -34, y1: 26 };
 const RING = 102;
@@ -31,10 +30,8 @@ const RING_GAP = 0.9;
 /** Neighbors on the ring need this much between their middles. */
 const CHORD = 88;
 const GAP = 8;
-/** Below the city, as flags and clocks stand behind it. */
+/** Below the city, so its dot stays in view. */
 const DROP = 48;
-/** Pointers keep clear of the corner plates. */
-const EDGE = { x: 72, y: 92 };
 
 export const boxAt = ({ kind }: Pin, { x, y }: Point): Rect => {
   const { x0, x1, y0, y1 } = SIZES[kind];
@@ -124,7 +121,6 @@ export function layoutPins(
   const ring: { pin: Pin; turn: number }[] = [];
   const free: { pin: Pin; spot: Point }[] = [];
   const cards: Pin[] = [];
-  const pointers: { pin: Pin; spot: Point }[] = [];
   for (const pin of pins) {
     if (pin.kind === "cargo") cards.push(pin);
     else if (pin.kind === "workshop") ring.push({ pin, turn: -Math.PI / 2 });
@@ -133,8 +129,7 @@ export function layoutPins(
       const turn = middle
         ? Math.atan2(spot.y - middle.y, spot.x - middle.x)
         : 0;
-      if (pin.kind === "pointer") pointers.push({ pin, spot });
-      else if (
+      if (
         pin.kind === "arrow" ||
         (pin.kind !== "ride" && away(spot) < RING + 40)
       )
@@ -181,24 +176,6 @@ export function layoutPins(
   for (const { pin, spot } of free) {
     const inView = onScreen({ x: spot.x, y: spot.y - DROP });
     put(pin, settle(pin, spot, taken, inView ? screen : null));
-  }
-
-  const center = { x: width / 2, y: height / 2 };
-  for (const { pin, spot } of pointers) {
-    if (onScreen(spot)) {
-      put(pin, spot, 0, false);
-      continue;
-    }
-    const turn = Math.atan2(spot.y - center.y, spot.x - center.x);
-    const reach = Math.min(
-      (center.x - EDGE.x) / Math.abs(Math.cos(turn)),
-      (center.y - EDGE.y) / Math.abs(Math.sin(turn)),
-    );
-    const at = {
-      x: center.x + reach * Math.cos(turn),
-      y: center.y + reach * Math.sin(turn),
-    };
-    put(pin, settle(pin, at, taken, screen), turn);
   }
   return placed;
 }

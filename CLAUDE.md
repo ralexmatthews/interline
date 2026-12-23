@@ -6,7 +6,7 @@ Read `docs/RULES.md` before touching game logic. It is the source of truth. If c
 
 ## What the game should feel like
 
-- The fun is building a railroad network and finding clever routes: picking up tickets "on the way" and weighing a rival's quick track against your own slower track.
+- The fun is building a railroad network and finding clever routes: loading cargo and filling orders "on the way" and weighing a rival's quick track against your own slower track.
 - Competition should be strategic, not rushed or mean. Nobody can wreck your network.
 - Different strategies should be viable: compact vs. sprawling, one train vs. two.
 - Avoid Rail Baron's problems: 3-hour games, and a late game that plays itself.
@@ -17,10 +17,10 @@ Read `docs/RULES.md` before touching game logic. It is the source of truth. If c
 - `docs/BALANCE.md`: what the bot simulations showed, and what is still off
 - `docs/map.png`, `docs/player-scaling.png`: reference pictures of the board
 - `data/rail-map.json`: the board. 12 regions, 72 cities, 162 tracks. Load it; never retype it.
-  - `regions[name] = { capital, cities: { [city]: { lat, lon, x, y } } }`. `x`/`y` are ready-to-draw map coordinates: x runs 0-1000, y runs down from 0 to about 600.
+  - `regions[name] = { capital, specialty, cities: { [city]: { lat, lon, x, y, makes } } }`. `makes` is the cargo a city makes; `specialty` is a cargo or null. `x`/`y` are ready-to-draw map coordinates: x runs 0-1000, y runs down from 0 to about 600.
   - `tracks[] = { from, to, spaces }`. Undirected. Each pair appears once.
   - `boards["2".."6"]` = the regions in play for that player count
-- `sim/`: the C simulator used for balancing. A working reference for rules and bot logic, not code to ship.
+- `sim/`: the C simulator used for balancing the old ticket rules. History only, not code to ship.
 
 ## Tech
 
@@ -62,7 +62,7 @@ Hard requirements, whatever the stack:
 ## Build order
 
 1. Rules engine with tests, including full bot-vs-bot games run without a screen
-2. Board in three.js, seen from above: pan/zoom, tap a city to see its tickets, tap a ticket to highlight the best route and its tolls
+2. Board in three.js, seen from above: pan/zoom, see what each city makes and wants, tap a city to highlight the best route and its tolls
 3. Pass-and-play for 2 players on the 4-region board, start to finish
 4. Bots to play against
 5. Play it, tune the numbers, and only then add depth, art and iOS
@@ -72,7 +72,7 @@ The goal of the first prototype is to learn whether the game is fun. Do not spen
 ## Tests worth having
 
 - The map loads with 72 cities, 162 tracks, and 387 total spaces, and all five boards are fully connected
-- Money audit after every action: cash = seed + tickets + grants + tolls received - tolls paid - track - upgrades. Never negative. Starter tracks are free.
+- Money audit after every action: cash = seed + deliveries + grants + tolls received - tolls paid - track - upgrades. Never negative. Starter tracks are free.
 - A track can never have two owners
 - All players get the same number of turns in every finished game
 - Full bot games finish on their own, as there is no round cap

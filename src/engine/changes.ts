@@ -1,14 +1,7 @@
 import type { Cargo, CityId, RegionId, TrackId } from "../data/railMap.ts";
 import { connectedRegions } from "./network.ts";
 import { starterPlayer } from "./setup.ts";
-import type {
-  GameState,
-  Order,
-  Player,
-  PlayerId,
-  Ticket,
-  Upgrade,
-} from "./types.ts";
+import type { GameState, Order, Player, PlayerId, Upgrade } from "./types.ts";
 
 /** Plain JSON, so it can be saved. */
 export type GameChange =
@@ -16,8 +9,6 @@ export type GameChange =
   | { kind: "starter"; player: PlayerId; track: TrackId }
   | { kind: "starterSkipped"; player: PlayerId }
   | { kind: "toll"; from: PlayerId; to: PlayerId; amount: number }
-  | { kind: "delivered"; player: PlayerId; ticket: Ticket }
-  | { kind: "claimed"; player: PlayerId; ticket: Ticket }
   | { kind: "loaded"; player: PlayerId; city: CityId; cargo: Cargo }
   | {
       kind: "filled";
@@ -39,12 +30,6 @@ export type GameChange =
   | { kind: "spike"; player: PlayerId; finalRound: number }
   | { kind: "turn"; player: PlayerId; round: number }
   | { kind: "gameOver"; winners: PlayerId[] };
-
-const ticketsOf = (player: Player): Ticket[] =>
-  player.trains.flatMap((train) => train.tickets);
-
-const missingFrom = (tickets: Ticket[], others: Ticket[]): Ticket[] =>
-  tickets.filter(({ id }) => !others.some((other) => other.id === id));
 
 function newTrack(before: GameState, after: GameState): TrackId | null {
   const track = Object.keys(after.owners).find(
@@ -146,13 +131,6 @@ export function changesBetween(
       ledger.tollsReceived > before.players[i]!.ledger.tollsReceived,
   );
   if (payee) changes.push({ kind: "toll", from: player, to: payee.id, amount });
-
-  const had = ticketsOf(was);
-  const has = ticketsOf(now);
-  for (const ticket of missingFrom(had, has))
-    changes.push({ kind: "delivered", player, ticket });
-  for (const ticket of missingFrom(has, had))
-    changes.push({ kind: "claimed", player, ticket });
 
   changes.push(...cargoChanges(before, after));
 

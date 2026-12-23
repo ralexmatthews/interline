@@ -11,7 +11,6 @@ import {
   must,
   trackId,
   withCargo,
-  withOffer,
   withOrder,
 } from "./testUtils.ts";
 import type { Action, GameState, PlayerId } from "./types.ts";
@@ -308,25 +307,5 @@ describe("refusals", () => {
     ],
   ])("refuses %s", (_case, state, action, code, message) => {
     expect(refusal(state, action)).toStrictEqual({ code, message });
-  });
-
-  it("counts loads against the slots when claiming a ticket", () => {
-    const { state, ticket } = withOffer(start(), "St. Louis", "Omaha");
-    const full = withCargo(state, 0, 0, ["coal", "oil"]);
-    const claim = {
-      type: "claim",
-      player: "p0",
-      train: 0,
-      ticket: ticket.id,
-    } as const;
-    expect(refusal(full, claim)?.code).toBe("not-allowed");
-  });
-
-  it("counts tickets against the slots when loading", () => {
-    const { state, ticket } = withOffer(start(), "St. Louis", "Omaha");
-    train(state).tickets = [ticket, { ...ticket, id: ticket.id + 1 }];
-    expect(refusal(state, load())?.message).toBe(
-      "That train has no room left.",
-    );
   });
 });

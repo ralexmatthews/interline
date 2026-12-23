@@ -10,8 +10,7 @@ import { applyAction } from "./apply.ts";
 import { boardOf } from "./network.ts";
 import type { Rules } from "./rules.ts";
 import { createGame, newTrain } from "./setup.ts";
-import { makeTicket } from "./tickets.ts";
-import type { Action, GameState, Ticket } from "./types.ts";
+import type { Action, GameState } from "./types.ts";
 
 /** Fixed prices, so that tuning the real ones breaks no test. */
 const TEST_RULES: Partial<Rules> = {
@@ -89,21 +88,6 @@ export function inTurn(
   return state;
 }
 
-/** Replaces the city's first offer, if it has one. */
-export function withOffer(
-  state: GameState,
-  from: CityId,
-  to: CityId,
-): { state: GameState; ticket: Ticket } {
-  const next = structuredClone(state);
-  const board = boardOf(next);
-  const ticket = makeTicket(next.rules, board, next.nextTicketId++, from, to);
-  const offers = next.offers[board.cities.get(from)!.region]!;
-  const slot = offers.findIndex((t) => t.from === from);
-  offers[slot < 0 ? offers.length : slot] = ticket;
-  return { state: next, ticket };
-}
-
 export function withOrder(
   state: GameState,
   city: CityId,
@@ -158,7 +142,6 @@ export function expectSound(state: GameState): void {
     );
     const audit =
       rules.startingCash +
-      ledger.tickets +
       ledger.deliveries +
       ledger.grants +
       ledger.tollsReceived -
@@ -171,9 +154,7 @@ export function expectSound(state: GameState): void {
     received += ledger.tollsReceived;
     expect(trains.length).toBeLessThanOrEqual(rules.maxTrains);
     for (const train of trains) {
-      expect(train.tickets.length + train.cargo.length).toBeLessThanOrEqual(
-        train.slots,
-      );
+      expect(train.cargo.length).toBeLessThanOrEqual(train.slots);
       expect(train.slots).toBeLessThanOrEqual(rules.maxSlots);
       expect(train.movesLeft).toBeGreaterThanOrEqual(0);
     }
@@ -202,14 +183,6 @@ export function expectSound(state: GameState): void {
   if (state.phase.kind === "turn")
     for (const taken of Object.values(state.phase.taken))
       expect(taken).toBeLessThanOrEqual(mostTaken);
-
-  expect(Object.keys(state.offers)).toStrictEqual(board.regions);
-  for (const region of board.regions)
-    expect(state.offers[region]!.map((t) => t.from)).toStrictEqual(
-      board.citiesByRegion
-        .get(region)!
-        .flatMap((city) => Array(rules.ticketsPerCity).fill(city)),
-    );
 }
 
 /** So that any write to `value` throws. */

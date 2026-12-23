@@ -6,8 +6,7 @@ import { drawOrder, payFor } from "./orders.ts";
 import { buildsPerTurn, trackCost } from "./rules.ts";
 import { winnersOf } from "./scoring.ts";
 import { newTrain, starterPlayer } from "./setup.ts";
-import { drawTicket, findOffer } from "./tickets.ts";
-import type { Action, ApplyResult, GameState, Player, Train } from "./types.ts";
+import type { Action, ApplyResult, GameState, Train } from "./types.ts";
 
 type ActionType = Action["type"];
 /** Changes `draft`, which has already passed the check. */
@@ -55,19 +54,6 @@ const placeStarter: Apply<"placeStarter"> = (draft, { track }) => {
     startPick(draft, draft.phase.pick + 1);
 };
 
-/** Pays every ticket for the city the train is in. */
-function deliverTickets(player: Player, train: Train): void {
-  const { position } = train;
-  if (position.at !== "city") return;
-  for (const ticket of train.tickets) {
-    if (ticket.to !== position.city) continue;
-    player.cash += ticket.payout;
-    player.ledger.tickets += ticket.payout;
-    player.delivered++;
-  }
-  train.tickets = train.tickets.filter((t) => t.to !== position.city);
-}
-
 const move: Apply<"move"> = (draft, action) => {
   const player = draft.players[draft.current]!;
   const train = player.trains[action.train]!;
@@ -99,22 +85,6 @@ const move: Apply<"move"> = (draft, action) => {
     left === 0
       ? { at: "city", city: to }
       : { at: "track", track: track.id, to, left };
-  deliverTickets(player, train);
-};
-
-const claim: Apply<"claim"> = (draft, action) => {
-  const train = draft.players[draft.current]!.trains[action.train]!;
-  const { region, slot, ticket } = findOffer(draft, action.ticket)!;
-  train.tickets.push(ticket);
-  const [dealt, rng] = drawTicket(
-    draft.rules,
-    boardOf(draft),
-    ticket.from,
-    draft.nextTicketId++,
-    draft.rng,
-  );
-  draft.offers[region]![slot] = dealt;
-  draft.rng = rng;
 };
 
 /** The city a train is in; the check has made sure it is in one. */
@@ -213,7 +183,6 @@ const appliers: { [T in ActionType]: Apply<T> } = {
   chooseHome,
   placeStarter,
   move,
-  claim,
   load,
   deliver,
   dump,

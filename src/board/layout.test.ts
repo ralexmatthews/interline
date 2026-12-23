@@ -114,26 +114,6 @@ describe("where tokens go", () => {
     }
   });
 
-  it("points at goals only when they are off the screen", () => {
-    const chicago = board.cities.get("Chicago")!;
-    const pins: Pin[] = [
-      { key: "near", kind: "pointer", at: chicago },
-      { key: "far", kind: "pointer", at: board.cities.get("Miami")! },
-      { key: "farther", kind: "pointer", at: board.cities.get("Tampa")! },
-    ];
-    for (const screen of [DESKTOP, PHONE]) {
-      const toScreen = lookingAt(chicago, screen);
-      const placed = layoutPins(pins, null, toScreen, screen);
-      expect(placed.get("near")!.shown).toBe(false);
-      expect(placed.get("far")!.shown).toBe(true);
-      expect(overlaps(pins, placed)).toEqual([]);
-      const { x, y } = placed.get("far")!;
-      expect(x > 0 && x < screen.width && y > 0 && y < screen.height).toBe(
-        true,
-      );
-    }
-  });
-
   it("lets tokens leave the screen with the train", () => {
     const chicago = board.cities.get("Chicago")!;
     const away = ({ x, y }: Point) => ({ x: x - 4000, y });
@@ -170,19 +150,12 @@ describe("tokens and corner plates", () => {
     });
   };
 
-  it("keeps rides and pointers out from under them", () => {
+  it("keeps rides out from under them", () => {
     for (let x = 40; x < 375; x += 30)
       for (let y = 40; y < 700; y += 30)
         expect(
           clear([{ key: "ride", kind: "ride", at: spotAt(x, y) }], center),
         ).toEqual([]);
-    for (let turn = 0; turn < 6.28; turn += 0.2) {
-      const at = {
-        x: center.x + 900 * Math.cos(turn),
-        y: center.y + 900 * Math.sin(turn),
-      };
-      expect(clear([{ key: "p", kind: "pointer", at }], center)).toEqual([]);
-    }
   });
 
   it("finds room for cargo when the train is low on the screen", () => {

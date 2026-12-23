@@ -2,7 +2,6 @@ import { CARGOS } from "../data/railMap.ts";
 import { boardOf, networkOf, ownerOf } from "./network.ts";
 import { canFill, loadsLeft } from "./orders.ts";
 import { trackCost, type Rules } from "./rules.ts";
-import { findOffer } from "./tickets.ts";
 import type {
   Action,
   ErrorCode,
@@ -51,10 +50,6 @@ const placeStarter: Check<"placeStarter"> = (state, player, action) => {
 const trainAt = (player: Player, index: number): Train | undefined =>
   Number.isInteger(index) ? player.trains[index] : undefined;
 
-/** A slot holds either a ticket or a load. */
-const isFull = (train: Train): boolean =>
-  train.tickets.length + train.cargo.length >= train.slots;
-
 const move: Check<"move"> = (state, player, action) => {
   const train = trainAt(player, action.train);
   if (!train) return fail("invalid-target", "You do not have that train.");
@@ -77,27 +72,14 @@ const move: Check<"move"> = (state, player, action) => {
   return null;
 };
 
-const claim: Check<"claim"> = (state, player, action) => {
-  const train = trainAt(player, action.train);
-  if (!train) return fail("invalid-target", "You do not have that train.");
-  const ticket = findOffer(state, action.ticket)?.ticket;
-  if (!ticket)
-    return fail("invalid-target", "That ticket is no longer on offer.");
-  const { position } = train;
-  if (position.at !== "city" || position.city !== ticket.from)
-    return fail("not-allowed", "That train is not where the ticket starts.");
-  if (isFull(train))
-    return fail("not-allowed", "That train cannot hold another ticket.");
-  return null;
-};
-
 const load: Check<"load"> = (state, player, action) => {
   const train = trainAt(player, action.train);
   if (!train) return fail("invalid-target", "You do not have that train.");
   const { position } = train;
   if (position.at !== "city")
     return fail("not-allowed", "That train is not in a city.");
-  if (isFull(train)) return fail("not-allowed", "That train has no room left.");
+  if (train.cargo.length >= train.slots)
+    return fail("not-allowed", "That train has no room left.");
   const { city } = position;
   if (loadsLeft(state, city) === 0) {
     const { makes } = boardOf(state).cities.get(city)!;
@@ -177,7 +159,7 @@ const upgradePrices: Record<Upgrade, UpgradePrice> = {
 
 const maxedOut: Record<Upgrade, string> = {
   speed: "That train is already at top speed.",
-  slot: "That train already has every ticket slot.",
+  slot: "That train already has every cargo slot.",
   crew: "You already have a second crew.",
   train: "You already have the most trains allowed.",
 };
@@ -223,7 +205,6 @@ const phaseFor: Record<ActionType, Phase["kind"]> = {
   chooseHome: "chooseHome",
   placeStarter: "starterTrack",
   move: "turn",
-  claim: "turn",
   load: "turn",
   deliver: "turn",
   dump: "turn",
@@ -236,7 +217,6 @@ const checks: { [T in ActionType]: Check<T> } = {
   chooseHome,
   placeStarter,
   move,
-  claim,
   load,
   deliver,
   dump,

@@ -166,7 +166,6 @@ describe("replay and save", () => {
 const BAD_CITIES = ["Atlantis", "constructor", "__proto__"];
 const BAD_TRACKS = [9999, -1, NaN, "0", "constructor"];
 const BAD_TRAINS = [99, -1, 0.5, NaN, "0", "__proto__"];
-const BAD_TICKETS = [999999, -1, NaN, "0"];
 const BAD_UPGRADES = ["wings", "constructor", "__proto__", ["speed"]];
 const BAD_CARGOS = ["gold", "constructor", "__proto__", ["coal"], undefined];
 const BAD_TYPES = ["fly", "constructor", "__proto__", ["endTurn"], undefined];
@@ -177,7 +176,6 @@ function malformed(player: string): unknown[] {
     { type: "chooseHome", player, city: "Chicago" },
     { type: "placeStarter", player, track: 0 },
     { type: "move", player, train: 0, track: 0 },
-    { type: "claim", player, train: 0, ticket: 0 },
     { type: "load", player, train: 0 },
     { type: "deliver", player, train: 0 },
     { type: "dump", player, train: 0, cargo: "coal" },
@@ -190,7 +188,6 @@ function malformed(player: string): unknown[] {
     city: [...BAD_CITIES, undefined],
     track: [...BAD_TRACKS, undefined],
     train: [...BAD_TRAINS, undefined],
-    ticket: [...BAD_TICKETS, undefined],
     upgrade: [...BAD_UPGRADES, undefined],
     cargo: BAD_CARGOS,
     type: BAD_TYPES,
@@ -263,7 +260,6 @@ describe("malformed actions", () => {
       ]),
       ...BAD_TRAINS.flatMap((train): [GameState, Record<string, unknown>][] => [
         [turn!, { type: "move", train, track: 0 }],
-        [turn!, { type: "claim", train, ticket: 0 }],
         [turn!, { type: "upgrade", train, upgrade: "speed" }],
         [turn!, { type: "load", train }],
         [turn!, { type: "deliver", train }],
@@ -272,10 +268,6 @@ describe("malformed actions", () => {
       ...BAD_CARGOS.map((cargo): [GameState, Record<string, unknown>] => [
         turn!,
         { type: "dump", train: 0, cargo },
-      ]),
-      ...BAD_TICKETS.map((ticket): [GameState, Record<string, unknown>] => [
-        turn!,
-        { type: "claim", train: 0, ticket },
       ]),
       ...BAD_UPGRADES.map((upgrade): [GameState, Record<string, unknown>] => [
         turn!,

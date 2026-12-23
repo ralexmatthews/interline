@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import { applyAction } from "./apply.ts";
 import { legalActions } from "./legal.ts";
 import { boardOf } from "./network.ts";
-import { newTrain } from "./setup.ts";
-import { inTurn, must, newGame, trackId, withOffer } from "./testUtils.ts";
-import type { Action, ErrorCode, GameState, Ticket } from "./types.ts";
+import { inTurn, must, newGame, trackId } from "./testUtils.ts";
+import type { Action, ErrorCode, GameState } from "./types.ts";
 
 type Pair = [string, string];
 
@@ -17,11 +16,10 @@ const move = (state: GameState, a: string, b: string, train = 0): Action => ({
   track: trackId(a, b),
 });
 
-const claim = (state: GameState, ticket: number, train = 0): Action => ({
-  type: "claim",
+const load = (state: GameState, train = 0): Action => ({
+  type: "load",
   player: current(state),
   train,
-  ticket,
 });
 
 const endTurn = (state: GameState): GameState =>
@@ -42,20 +40,6 @@ function errorOf(state: GameState, action: Action): ErrorCode | undefined {
 
 const train = (state: GameState, player = 0, index = 0) =>
   state.players[player]!.trains[index]!;
-
-/** Offers a ticket and puts it on the current player's train. */
-function holding(
-  state: GameState,
-  from: string,
-  to: string,
-  index = 0,
-): { state: GameState; ticket: Ticket } {
-  const offered = withOffer(state, from, to);
-  return {
-    state: must(offered.state, claim(offered.state, offered.ticket.id, index)),
-    ticket: offered.ticket,
-  };
-}
 
 const line: Pair[] = [
   ["Kansas City", "St. Louis"],
@@ -94,15 +78,14 @@ describe("moving", () => {
   it("keeps a train partway on its own track", () => {
     let state = onLine();
     for (const [a, b] of line) state = must(state, move(state, a, b));
-    const offered = withOffer(pass(state), "Memphis", "Chicago");
-    state = offered.state;
+    state = pass(state);
     expect(errorOf(state, move(state, "Kansas City", "St. Louis"))).toBe(
       "not-allowed",
     );
     expect(errorOf(state, move(state, "St. Louis", "Memphis"))).toBe(
       "not-allowed",
     );
-    expect(errorOf(state, claim(state, offered.ticket.id))).toBe("not-allowed");
+    expect(errorOf(state, load(state))).toBe("not-allowed");
   });
 
   it("refuses bad moves", () => {
@@ -123,14 +106,11 @@ describe("moving", () => {
   });
 
   it.each([-1, 1, 99, 0.5, NaN])("refuses train %s", (index) => {
-    const offered = withOffer(onLine(), "Kansas City", "Chicago");
-    const { state, ticket } = offered;
+    const state = onLine();
     expect(errorOf(state, move(state, "Kansas City", "St. Louis", index))).toBe(
       "invalid-target",
     );
-    expect(errorOf(state, claim(state, ticket.id, index))).toBe(
-      "invalid-target",
-    );
+    expect(errorOf(state, load(state, index))).toBe("invalid-target");
   });
 });
 
@@ -165,106 +145,6 @@ describe("tolls", () => {
     expect(train(state).position).toEqual({ at: "city", city: "Miami" });
     expect(state.players[0]!.ledger.tollsPaid).toBe(100);
     expect(state.players[1]!.cash).toBe(2100);
-  });
-});
-
-describe("claiming", () => {
-  it("takes the ticket and deals a new one into the same slot", () => {
-    const offered = withOffer(onLine(), "Kansas City", "Chicago");
-    const before = offered.state;
-    const state = must(before, claim(before, offered.ticket.id));
-    expect(train(state).tickets).toEqual([offered.ticket]);
-    const offers = state.offers.Heartland!;
-    expect(offers).toHaveLength(before.offers.Heartland!.length);
-    expect(offers[0]!.id).toBe(before.nextTicketId);
-    expect(offers[0]!.from).toBe("Kansas City");
-    expect(offers.slice(1)).toEqual(before.offers.Heartland!.slice(1));
-    expect(state.nextTicketId).toBe(before.nextTicketId + 1);
-    expect(state.rng).not.toBe(before.rng);
-    expect(errorOf(state, claim(state, offered.ticket.id))).toBe(
-      "invalid-target",
-    );
-  });
-
-  it("needs the train to be in the origin city", () => {
-    const { state, ticket } = withOffer(onLine(), "St. Louis", "Chicago");
-    expect(errorOf(state, claim(state, ticket.id))).toBe("not-allowed");
-  });
-
-  it("stops at the train's slots", () => {
-    let { state } = holding(onLine(), "Kansas City", "Chicago");
-    state = holding(state, "Kansas City", "Dallas").state;
-    const third = withOffer(state, "Kansas City", "Houston");
-    expect(errorOf(third.state, claim(third.state, third.ticket.id))).toBe(
-      "not-allowed",
-    );
-  });
-
-  it("works with no moves left", () => {
-    const state = onLine();
-    train(state).movesLeft = 0;
-    const next = holding(state, "Kansas City", "Chicago").state;
-    expect(train(next).tickets).toHaveLength(1);
-  });
-});
-
-describe("delivery", () => {
-  it("pays on arrival", () => {
-    const held = holding(onLine(), "Kansas City", "St. Louis");
-    const state = must(
-      held.state,
-      move(held.state, "Kansas City", "St. Louis"),
-    );
-    const player = state.players[0]!;
-    expect(player.cash).toBe(2000 + held.ticket.payout);
-    expect(player.ledger.tickets).toBe(held.ticket.payout);
-    expect(player.delivered).toBe(1);
-    expect(train(state).tickets).toEqual([]);
-  });
-
-  it("pays on the turn that finishes a partway track", () => {
-    const held = holding(onLine(), "Kansas City", "Jackson");
-    let state = held.state;
-    for (const [a, b] of line) state = must(state, move(state, a, b));
-    expect(train(state).position).toMatchObject({ at: "track", left: 1 });
-    expect(state.players[0]!.delivered).toBe(0);
-
-    state = pass(state);
-    state = must(state, move(state, "Memphis", "Jackson"));
-    expect(train(state).position).toEqual({ at: "city", city: "Jackson" });
-    expect(state.players[0]!.ledger.tickets).toBe(held.ticket.payout);
-    expect(train(state).tickets).toEqual([]);
-  });
-
-  it("pays every ticket for the city and keeps the others", () => {
-    const first = holding(onLine(), "Kansas City", "St. Louis");
-    let state = holding(first.state, "Kansas City", "St. Louis").state;
-    train(state).slots = 3;
-    const other = holding(state, "Kansas City", "Chicago");
-    state = must(other.state, move(other.state, "Kansas City", "St. Louis"));
-    expect(state.players[0]!.cash).toBe(2000 + 2 * first.ticket.payout);
-    expect(state.players[0]!.delivered).toBe(2);
-    expect(train(state).tickets).toEqual([other.ticket]);
-  });
-
-  it("is not made by the player's other train", () => {
-    const base = onLine();
-    base.players[0]!.trains.push(newTrain(base.rules, "Kansas City"));
-    const held = holding(base, "Kansas City", "St. Louis", 1);
-    const state = must(
-      held.state,
-      move(held.state, "Kansas City", "St. Louis"),
-    );
-    expect(state.players[0]!.delivered).toBe(0);
-    expect(train(state, 0, 1).tickets).toEqual([held.ticket]);
-  });
-
-  it("comes after the toll", () => {
-    const held = holding(rival(), "Kansas City", "St. Louis");
-    held.state.players[0]!.cash = 50;
-    expect(
-      errorOf(held.state, move(held.state, "Kansas City", "St. Louis")),
-    ).toBe("cannot-afford");
   });
 });
 
@@ -340,8 +220,9 @@ describe("legalActions in a turn", () => {
     }
     expect([...seen].sort()).toEqual([
       "build",
-      "claim",
+      "dump",
       "endTurn",
+      "load",
       "move",
       "upgrade",
     ]);

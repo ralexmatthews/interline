@@ -2,8 +2,7 @@ import { boardFor, type CityId } from "../data/railMap.ts";
 import { drawOrder } from "./orders.ts";
 import { checkSeed } from "./rng.ts";
 import { DEFAULT_RULES, type Rules } from "./rules.ts";
-import { drawTicket } from "./tickets.ts";
-import type { GameState, Order, Player, Ticket, Train } from "./types.ts";
+import type { GameState, Order, Player, Train } from "./types.ts";
 
 export type PlayerSetup = { name: string; bot: string | null };
 
@@ -14,7 +13,6 @@ export function newTrain(rules: Rules, city: CityId): Train {
     position: { at: "city", city },
     speed,
     slots: rules.startingSlots,
-    tickets: [],
     cargo: [],
     movesLeft: speed,
   };
@@ -57,7 +55,6 @@ export function createGame(options: {
     hasCrew: false,
     delivered: 0,
     ledger: {
-      tickets: 0,
       deliveries: 0,
       grants: 0,
       tollsReceived: 0,
@@ -68,24 +65,6 @@ export function createGame(options: {
   }));
 
   let rng = seed >>> 0;
-  let nextTicketId = 0;
-  const offers: Record<string, Ticket[]> = {};
-  for (const region of board.regions) {
-    offers[region] = board.citiesByRegion.get(region)!.flatMap((city) =>
-      Array.from({ length: rules.ticketsPerCity }, () => {
-        const [ticket, next] = drawTicket(
-          rules,
-          board,
-          city,
-          nextTicketId++,
-          rng,
-        );
-        rng = next;
-        return ticket;
-      }),
-    );
-  }
-
   const orders: Record<string, Order> = {};
   for (const city of board.cities.values()) {
     const [order, next] = drawOrder(rules, city.makes, null, rng);
@@ -94,7 +73,7 @@ export function createGame(options: {
   }
 
   return {
-    version: 3,
+    version: 4,
     seed,
     rng,
     rules,
@@ -103,8 +82,6 @@ export function createGame(options: {
     round: 0,
     phase: { kind: "chooseHome" },
     owners: {},
-    offers,
-    nextTicketId,
     orders,
     spikeBy: null,
     finalRound: null,

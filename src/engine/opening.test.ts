@@ -3,7 +3,7 @@ import { applyAction } from "./apply.ts";
 import { legalActions } from "./legal.ts";
 import { boardOf, hasRail, networkOf, ownerOf, tracksOf } from "./network.ts";
 import { starterPlayer } from "./setup.ts";
-import { inTurn, must, newGame, trackId, withOffer } from "./testUtils.ts";
+import { inTurn, must, newGame, trackId } from "./testUtils.ts";
 import type { Action, ErrorCode, GameState } from "./types.ts";
 
 const home = (state: GameState, city: string): GameState =>
@@ -36,7 +36,6 @@ describe("choosing homes", () => {
         position: { at: "city", city: "Kansas City" },
         speed: 5,
         slots: 2,
-        tickets: [],
         cargo: [],
         movesLeft: 5,
       },
@@ -230,19 +229,6 @@ describe("test helpers", () => {
     });
     expect(ownerOf(state, trackId("Dallas", "Houston"))).toBe("p1");
     expect(inTurn(["Kansas City", "Dallas"]).round).toBe(1);
-  });
-
-  it("withOffer replaces the first offer with a new ticket", () => {
-    const base = inTurn(["Kansas City", "Dallas"]);
-    const before = structuredClone(base);
-    const { state, ticket } = withOffer(base, "Kansas City", "Chicago");
-    expect(ticket).toMatchObject({ id: base.nextTicketId, payout: 1000 });
-    expect(state.nextTicketId).toBe(base.nextTicketId + 1);
-    expect(state.offers.Heartland).toEqual([
-      ticket,
-      ...base.offers.Heartland!.slice(1),
-    ]);
-    expect(base).toEqual(before);
   });
 
   it("trackId throws for cities with no track", () => {

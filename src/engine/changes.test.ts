@@ -8,7 +8,6 @@ import {
   newGame,
   trackId,
   withCargo,
-  withOffer,
   withOrder,
 } from "./testUtils.ts";
 import type { Action, GameState, Upgrade } from "./types.ts";
@@ -59,32 +58,6 @@ describe("changesBetween", () => {
     expect(
       after(state, { type: "move", ...p0, train: 0, track }),
     ).toStrictEqual([{ kind: "toll", from: "p0", to: "p1", amount: 100 }]);
-  });
-
-  it("reports a claim, then both deliveries on arrival", () => {
-    let state = inTurn(["Dallas", "Chicago"], {
-      own: [[["Dallas", "Houston"]]],
-    });
-    const tickets = [1, 2].map(() => {
-      const offer = withOffer(state, "Dallas", "Houston");
-      const claim = {
-        type: "claim",
-        ...p0,
-        train: 0,
-        ticket: offer.ticket.id,
-      } as const;
-      expect(after(offer.state, claim)).toStrictEqual([
-        { kind: "claimed", player: "p0", ticket: offer.ticket },
-      ]);
-      state = must(offer.state, claim);
-      return offer.ticket;
-    });
-    const track = trackId("Dallas", "Houston");
-    expect(
-      after(state, { type: "move", ...p0, train: 0, track }),
-    ).toStrictEqual(
-      tickets.map((ticket) => ({ kind: "delivered", player: "p0", ticket })),
-    );
   });
 
   it("reports a build with its cost and land grant", () => {
@@ -211,9 +184,6 @@ describe("the changes in a full game", () => {
               case "toll":
                 add(change.from, -change.amount);
                 add(change.to, change.amount);
-                break;
-              case "delivered":
-                add(change.player, change.ticket.payout);
                 break;
               case "built":
                 add(change.player, change.grant - change.cost);

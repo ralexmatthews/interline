@@ -7,10 +7,9 @@ import {
   newGame,
   trackId,
   withCargo,
-  withOffer,
   withOrder,
 } from "../engine/testUtils.ts";
-import { floatsBetween, goalsFor, openOrders, viewerOf } from "./view.ts";
+import { floatsBetween, openOrders, viewerOf } from "./view.ts";
 
 const at = (city: string) => {
   const { x, y } = boardFor(2).cities.get(city)!;
@@ -41,35 +40,6 @@ describe("whose view it is", () => {
 
   it("is the current seat when only bots play", () => {
     expect(seats(["roamer", "roamer"], 1)).toBe(1);
-  });
-});
-
-describe("goals", () => {
-  it("lists where every ticket on a train is going", () => {
-    const { state, ticket } = withOffer(
-      inTurn(["Dallas", "Chicago"]),
-      "Dallas",
-      "Houston",
-    );
-    const other = withOffer(state, "Chicago", "Milwaukee").ticket;
-    state.players[0]!.trains[0]!.tickets = [ticket];
-    state.players[1]!.trains[0]!.tickets = [other];
-    expect(goalsFor(state, 0)).toEqual([
-      {
-        city: "Houston",
-        player: "p0",
-        payout: ticket.payout,
-        ticket: ticket.id,
-        mine: true,
-      },
-      {
-        city: "Milwaukee",
-        player: "p1",
-        payout: other.payout,
-        ticket: other.id,
-        mine: false,
-      },
-    ]);
   });
 });
 
@@ -148,19 +118,15 @@ describe("money that floats up", () => {
     ]);
   });
 
-  it("shows a payout at its city, and a toll on the train that pays", () => {
-    const { state, ticket } = withOffer(
-      inTurn(["Dallas", "Chicago"], { own: [[], [["Dallas", "Houston"]]] }),
-      "Dallas",
-      "Houston",
-    );
-    state.players[0]!.trains[0]!.tickets = [ticket];
+  it("shows a toll on the train that pays", () => {
+    const state = inTurn(["Dallas", "Chicago"], {
+      own: [[], [["Dallas", "Houston"]]],
+    });
     const track = trackId("Dallas", "Houston");
     const action = { type: "move", player: "p0", train: 0, track } as const;
     const after = must(state, action);
     expect(floatsBetween(state, after, action)).toEqual([
       { at: at("Dallas"), text: "−$100 toll", player: "p0" },
-      { at: at("Houston"), text: "+$200", player: "p0" },
     ]);
   });
 
