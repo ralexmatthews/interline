@@ -1,25 +1,17 @@
 import { useMemo } from "react";
 import { EqualStencilFunc, Shape, ShapeGeometry } from "three";
-import type { Board, CityId } from "../data/railMap.ts";
-import { PATCHES, REGION_NAME } from "../ui/colors.ts";
-import {
-  REGION_NAME_HEIGHT,
-  regionNameSpots,
-  regionPatch,
-  type Rect,
-} from "./geometry.ts";
+import type { Board } from "../data/railMap.ts";
+import { CARGO_COLORS, PLAIN_TINT } from "../ui/colors.ts";
+import { regionPatch } from "./geometry.ts";
 import { LAND_STENCIL } from "./Land.tsx";
+import { regionNameSpots } from "./nameSpots.ts";
 import { onLand } from "./outline.ts";
-import { Words } from "./shapes.tsx";
+import { RegionName } from "./RegionName.tsx";
 import { LAYER, SCALE, toWorld } from "./space.ts";
 
-export function Regions(props: {
-  board: Board;
-  labels: ReadonlyMap<CityId, Rect>;
-}) {
-  const { board, labels } = props;
+export function Regions({ board }: { board: Board }) {
   const patches = useMemo(() => {
-    const names = regionNameSpots(board, labels, onLand);
+    const names = regionNameSpots(board, onLand);
     return board.regions.map((region) => {
       const cities = board.citiesByRegion
         .get(region)!
@@ -36,12 +28,13 @@ export function Regions(props: {
         else shape.lineTo(px, py);
       });
       const geometry = new ShapeGeometry(shape).rotateX(-Math.PI / 2);
-      const { x0, y0, x1, y1 } = names.get(region)!;
-      const name = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
-      return { region, middle, name, geometry };
+      const spot = names.get(region)!;
+      const specialty = board.specialties.get(region)!;
+      const tint = specialty ? CARGO_COLORS[specialty].tint : PLAIN_TINT;
+      return { region, middle, spot, geometry, tint, specialty };
     });
-  }, [board, labels]);
-  return patches.map(({ region, middle, name, geometry }, i) => (
+  }, [board]);
+  return patches.map(({ region, middle, spot, geometry, tint, specialty }) => (
     <group key={region}>
       <mesh
         geometry={geometry}
@@ -50,7 +43,7 @@ export function Regions(props: {
         receiveShadow
       >
         <meshStandardMaterial
-          color={PATCHES[i % PATCHES.length]!}
+          color={tint}
           transparent
           opacity={0.75}
           depthWrite={false}
@@ -59,14 +52,7 @@ export function Regions(props: {
           stencilFunc={EqualStencilFunc}
         />
       </mesh>
-      <Words
-        text={region.toUpperCase()}
-        at={name}
-        size={REGION_NAME_HEIGHT}
-        color={REGION_NAME}
-        weight={800}
-        height={LAYER.regionName}
-      />
+      <RegionName spot={spot} specialty={specialty} />
     </group>
   ));
 }

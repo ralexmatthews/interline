@@ -63,6 +63,16 @@ function pieces(
   return labels;
 }
 
+/** Every city a train could ride to from here, itself included. */
+export function linkedCities(state: GameState, from: CityId): Set<CityId> {
+  const labels = pieces(
+    boardOf(state),
+    (track) => ownerOf(state, track) !== null,
+  );
+  const label = labels.get(from);
+  return new Set([...labels.keys()].filter((id) => labels.get(id) === label));
+}
+
 /** 0 to 2 land grants, for a track not built yet. */
 export function grantFor(state: GameState, track: TrackId): number {
   const { from, to } = boardOf(state).tracks.get(track)!;

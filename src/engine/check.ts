@@ -26,15 +26,18 @@ const fail = (code: ErrorCode, message: string): GameError => ({
 });
 
 const chooseHome: Check<"chooseHome"> = (state, _player, { city }) => {
-  if (!boardOf(state).cities.has(city))
-    return fail("invalid-target", "That city is not on the board.");
+  const target = boardOf(state).cities.get(city);
+  if (!target) return fail("invalid-target", "That city is not on the board.");
+  if (!target.isCapital)
+    return fail("invalid-target", "Your home must be a capital.");
   if (state.players.some((p) => p.home === city))
     return fail("invalid-target", "That city is already someone's home.");
   return null;
 };
 
 const placeStarter: Check<"placeStarter"> = (state, player, action) => {
-  const track = boardOf(state).tracks.get(action.track);
+  const { cities, tracks } = boardOf(state);
+  const track = tracks.get(action.track);
   if (!track) return fail("invalid-target", "That track is not on the board.");
   if (ownerOf(state, track.id) !== null)
     return fail("invalid-target", "That track is already built.");
@@ -43,6 +46,12 @@ const placeStarter: Check<"placeStarter"> = (state, player, action) => {
     return fail(
       "not-allowed",
       "A starter track must touch your home or your own track.",
+    );
+  const { region } = cities.get(player.home!)!;
+  if ([track.from, track.to].some((c) => cities.get(c)!.region !== region))
+    return fail(
+      "not-allowed",
+      "A starter track must stay inside your home region.",
     );
   return null;
 };
@@ -186,12 +195,8 @@ const upgrade: Check<"upgrade"> = (state, player, action) => {
     return fail("invalid-target", "There is no such upgrade.");
   if (state.phase.kind === "turn" && state.phase.upgraded)
     return fail("not-allowed", "You have already upgraded this turn.");
-  const { position } = train;
-  if (
-    position.at !== "city" ||
-    !boardOf(state).cities.get(position.city)!.isCapital
-  )
-    return fail("not-allowed", "That train is not in a capital.");
+  if (train.position.at !== "city")
+    return fail("not-allowed", "That train is not in a city.");
   const price = upgradePrice(state.rules, player, train, action.upgrade);
   if (price === null) return fail("not-allowed", maxedOut[action.upgrade]);
   if (player.cash < price)

@@ -214,8 +214,8 @@ describe("legalActions in a turn", () => {
       const actions = legalActions(state);
       for (const action of actions) {
         expect(applyAction(state, action).error).toBeUndefined();
+        seen.add(action.type);
       }
-      seen.add(actions[0]!.type);
       state = must(state, actions[0]!);
     }
     expect([...seen].sort()).toEqual([

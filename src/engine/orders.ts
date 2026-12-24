@@ -9,6 +9,7 @@ export function drawOrder(
   rules: Rules,
   makes: Cargo,
   last: Cargo | null,
+  since: number,
   rng: RngState,
 ): [Order, RngState] {
   const wanted = CARGOS.filter((cargo) => cargo !== makes && cargo !== last);
@@ -18,14 +19,17 @@ export function drawOrder(
   let loads = 1;
   if (roll < orderShare3) loads = 3;
   else if (roll < orderShare3 + orderShare2) loads = 2;
-  return [{ cargo: wanted[pick]!, loads }, next];
+  return [{ cargo: wanted[pick]!, loads, since }, next];
 }
 
 export function basePay(rules: Rules, loads: number): number {
   return [rules.orderPay1, rules.orderPay2, rules.orderPay3][loads - 1]!;
 }
 
-/** With double pay if the player has connected a region with that specialty. */
+/**
+ * With double pay if the player has connected a region with that specialty, and
+ * the extra for how long the order has waited, which is never doubled.
+ */
 export function payFor(
   state: GameState,
   player: PlayerId,
@@ -35,8 +39,9 @@ export function payFor(
   const double = connectedRegions(state, player).some(
     (region) => specialties.get(region) === order.cargo,
   );
-  const pay = basePay(state.rules, order.loads);
-  return double ? pay * state.rules.specialtyPay : pay;
+  const { rules, round } = state;
+  const pay = basePay(rules, order.loads) * (double ? rules.specialtyPay : 1);
+  return pay + rules.orderGrowth * Math.max(0, round - order.since);
 }
 
 /** Loads the current player can still take from a city this turn. */

@@ -247,10 +247,8 @@ describe("upgrades", () => {
     expect(player(state).ledger.upgrades).toBe(price);
   });
 
-  it.each(prices)("needs a train in a capital for %s", (name) => {
+  it.each(prices)("needs a train in a city for %s", (name) => {
     const state = atHome(5000);
-    train(state).position = { at: "city", city: "Omaha" };
-    expect(errorOf(state, upgrade(state, name))).toBe("not-allowed");
     train(state).position = {
       at: "track",
       track: trackId("Kansas City", "Omaha"),
@@ -258,8 +256,10 @@ describe("upgrades", () => {
       left: 1,
     };
     expect(errorOf(state, upgrade(state, name))).toBe("not-allowed");
-    train(state).position = { at: "city", city: "Chicago" };
-    must(state, upgrade(state, name));
+    for (const city of ["Omaha", "Chicago"]) {
+      train(state).position = { at: "city", city };
+      must(state, upgrade(state, name));
+    }
   });
 
   it("works with no moves left", () => {

@@ -3,11 +3,11 @@ import {
   type Board,
   type City,
   type CityId,
-  type RegionId,
   type Track,
   type TrackId,
 } from "../data/railMap.ts";
 import type { TrainPosition } from "../engine/index.ts";
+import { CARDS, PIECES } from "./space.ts";
 
 /** In map units, as in rail-map.json. */
 export type Point = { x: number; y: number };
@@ -18,22 +18,18 @@ export type Picked =
   { kind: "city"; city: CityId } | { kind: "track"; track: TrackId };
 
 /** Half the width of a city's dot. */
-export const CITY_SIZE = 5;
+export const CITY_SIZE = 5 * PIECES;
 /** The same for a capital, which is drawn bigger. */
-export const CAPITAL_SIZE = 7;
+export const CAPITAL_SIZE = 7 * PIECES;
 /** A city's name, over what it makes and wants. Long names need more width. */
-export const CARD_HEIGHT = 19;
-export const CARD_WIDTH = 48;
-const LETTER_WIDTH = 5.6;
+export const CARD_HEIGHT = 14.5 * CARDS;
+export const CARD_WIDTH = 36 * CARDS;
+const LETTER_WIDTH = 4.8 * CARDS;
 /** Between a city's dot and its name. */
-const LABEL_GAP = 2.5;
+const LABEL_GAP = 2 * CARDS;
 /** A name this close to another city's dot starts to look like that city's. */
 const CLEAR_OF_OTHERS = 12;
 const MAX_PASSES = 20;
-/** For each part of a region's name that is over water. */
-const WET_COST = 60;
-export const REGION_NAME_HEIGHT = 12;
-const REGION_LETTER_WIDTH = 8.6;
 /** Wider at the sides, where city names stick out. */
 const BOARD_MARGIN = { x: 100, y: 45 };
 /** How far a region's patch reaches past its cities. */
@@ -119,7 +115,7 @@ export function trainSpot(board: Board, position: TrainPosition): Point {
 }
 
 /** Trains sharing a place stand this far apart. */
-const TRAIN_WIDTH = 20;
+const TRAIN_WIDTH = 20 * PIECES;
 
 /** Where each player's trains are drawn, side by side when they meet. */
 export function trainSpots(
@@ -288,50 +284,4 @@ export function labelSpots(board: Board): Map<CityId, LabelSpot> {
   for (let pass = 0; pass < MAX_PASSES; pass++)
     if (!order.map(place).includes(true)) break;
   return placed;
-}
-
-/** Where each region's name goes: near its middle, in the clearest gap. */
-export function regionNameSpots(
-  board: Board,
-  labels: ReadonlyMap<CityId, Rect>,
-  onLand: (point: Point) => boolean = () => true,
-): Map<RegionId, Rect> {
-  const lines = linesOf(board);
-  const taken = [...cityBlocks(board), ...labels.values()];
-  const names = new Map<RegionId, Rect>();
-  for (const region of board.regions) {
-    const cities = board.citiesByRegion
-      .get(region)!
-      .map((city) => board.cities.get(city)!);
-    const xs = cities.map((c) => c.x);
-    const ys = cities.map((c) => c.y);
-    const middle = {
-      x: (Math.min(...xs) + Math.max(...xs)) / 2,
-      y: (Math.min(...ys) + Math.max(...ys)) / 2,
-    };
-    const w = region.length * REGION_LETTER_WIDTH;
-    const h = REGION_NAME_HEIGHT;
-    let best: Rect | null = null;
-    let least = Infinity;
-    for (let y = Math.min(...ys) - 30; y <= Math.max(...ys) + 30; y += 8)
-      for (let x = Math.min(...xs); x <= Math.max(...xs); x += 8) {
-        const spot = {
-          x0: x - w / 2,
-          x1: x + w / 2,
-          y0: y - h / 2,
-          y1: y + h / 2,
-        };
-        const wet = [-w / 2, -w / 4, 0, w / 4, w / 2].filter(
-          (dx) => !onLand({ x: x + dx, y }),
-        ).length;
-        const cost =
-          clutter(spot, taken, lines) +
-          gap({ x, y }, middle) * 0.15 +
-          wet * WET_COST;
-        if (cost < least) [best, least] = [spot, cost];
-      }
-    names.set(region, best!);
-    taken.push(best!);
-  }
-  return names;
 }

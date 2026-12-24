@@ -139,7 +139,7 @@ function atStation(game: GameState, index: number): Token[] {
   const train = player.trains[index]!;
   if (train.position.at !== "city") return [];
   const { city: here } = train.position;
-  const { isCapital, makes } = boardOf(game).cities.get(here)!;
+  const { makes } = boardOf(game).cities.get(here)!;
   const order = game.orders[here]!;
   const load: Action = { type: "load", player: player.id, train: index };
   const deliver: Action = { type: "deliver", player: player.id, train: index };
@@ -162,7 +162,7 @@ function atStation(game: GameState, index: number): Token[] {
   const more = UPGRADES.some(
     (upgrade) => upgradePrice(game.rules, player, train, upgrade) !== null,
   );
-  if (isCapital && more && !game.phase.upgraded)
+  if (more && !game.phase.upgraded)
     tokens.push({ kind: "workshop", train: index });
   return tokens;
 }

@@ -2,6 +2,118 @@
 
 Newer sections come from the TypeScript bots (`pnpm sim`). The oldest, from the first version of the rules, come from roughly 200,000 games in the C simulator, kept as history. These are all bots, so trust them for broken math, not for whether the game is fun.
 
+## A fair first upgrade
+
+Changed on 2026-12-23. Alex's goal: every upgrade is good and most players own most of them by the end, so the strategy is which to buy first. Many players buying an upgrade is therefore not a fault.
+
+| | Before | Now |
+|---|---|---|
+| Second crew | $2,000 | $3,000 |
+| Speed, first / second step | $3,000 / $5,000 | the same |
+| Third slot | $5,000 | $4,000 |
+| Second train | $7,000 | $5,000 |
+
+**How the prices were found.** Four roamers who differ only in the upgrade they buy first, waiting for it if they must. Each seed is played 4 times, so every first upgrade gets every seat. This is how often each won compared with a fair share, with 4 players:
+
+| Crew / speed / slot / train | Crew first | Speed first | Slot first | Train first |
+|---|---|---|---|---|
+| $2,000 / $3,000, $5,000 / $5,000 / $7,000 (before) | 1.45 | 1.05 | 0.74 | 0.76 |
+| $3,000 / $3,000, $5,000 / $4,000 / $6,000 | 1.23 | 0.95 | 0.89 | 0.94 |
+| $4,000 / $3,000, $5,000 / $4,000 / $6,000 | 1.14 | 1.04 | 1.09 | 0.74 |
+| **$3,000 / $3,000, $5,000 / $4,000 / $5,000** | 1.11 | 0.96 | 1.00 | 0.93 |
+| $4,000 / $4,000, $6,000 / $4,000 / $5,000 | 0.81 | 0.89 | 1.25 | 1.05 |
+
+160 games each, give or take 0.25. The chosen prices again, on new seeds:
+
+| | 2 players (320 games) | 3 (240) | 4 (320) | 5 (96) | 6 (96) |
+|---|---|---|---|---|---|
+| Crew first | 1.01 | 1.06 | 1.03 | 0.79 | 1.15 |
+| Speed first | 1.02 | 1.11 | 1.01 | 0.96 | 0.96 |
+| Slot first | 0.93 | 1.01 | 0.92 | 1.00 | 0.77 |
+| Train first | 1.04 | 0.83 | 1.04 | 1.25 | 1.12 |
+| Give or take | 0.14 | 0.19 | 0.18 | 0.3 | 0.3 |
+
+**Bots** used to buy the first thing they could afford, and only the sprawler ever bought a crew. Now each style waits for its own first upgrade, then buys what it can: roamer speed, homebody train, hauler slot, specialist and sprawler crew.
+
+**Real games** (`seed=11001`, a random style in every seat):
+
+| | 2 players (60 games) | 3 (60) | 4 (160) | 5 (40) | 6 (40) |
+|---|---|---|---|---|---|
+| Rounds p10 / p50 / p90 | 10 / 12 / 13 | 11 / 14 / 17 | 12 / 14 / 17 | 13 / 16 / 19 | 13 / 16 / 20 |
+| Longest | 18 | 19 | 19 | 22 | 23 |
+| Score | 81 | 102 | 107 | 136 | 138 |
+| Share from regions | 41% | 35% | 35% | 29% | 28% |
+| Regions | 2.21 | 2.39 | 2.51 | 2.65 | 2.55 |
+| Owns a crew | 78% | 96% | 99% | 100% | 99% |
+| Owns any speed | 93% | 96% | 97% | 99% | 98% |
+| Owns a third slot | 52% | 76% | 88% | 95% | 91% |
+| Owns a second train | 38% | 61% | 78% | 90% | 83% |
+| Roamer win/fair | 1.39 | 1.28 | 1.21 | 1.25 | 1.46 |
+| Homebody | 0.79 | 0.65 | 0.57 | 0.83 | 1.00 |
+| Hauler | 0.60 | 0.75 | 1.12 | 0.59 | 0.98 |
+| Specialist | 1.26 | 0.63 | 0.86 | 1.33 | 0.56 |
+| Sprawler | 1.04 | 1.60 | 1.30 | 1.10 | 0.97 |
+
+Every game ended on its own.
+
+**Still off**
+
+- **The homebody wins least** with 4 players. Its style is the cause, not its first upgrade: it counts pay away from its home regions as half. Alex does not think staying in one area needs to be a winning strategy.
+- **Games are shorter**, by 1 to 4 rounds at the median, as everyone now lays two tracks a turn. Whether they are too short is for Alex to judge by playing.
+
+## Rising orders, upgrades anywhere, homes with space
+
+Changed on 2026-12-23, after Alex's second full game: three regions stood empty late in a game with 6 players, and shuttling between the same few cities paid too well. An order gains $100 for each round it waits, upgrades work in any city, and bots lean toward homes away from rivals.
+
+**What each does.** 40 games with 6 players each, on the same seeds:
+
+| | Median rounds | Regions without track in round 15 |
+|---|---|---|
+| Before | 33 | 2.2 |
+| Bots lean toward space | 23 | 1.3 |
+| Orders gain $100 a round | 24 | 1.9 |
+| Upgrades in any city | 31 | 2.3 |
+| Space and rising orders | 20 | 0.5 |
+
+Paying $1,000 for a player's first delivery in each region also shortened games, to 21 rounds. It was not adopted, as it pays once and then the shuttling goes on.
+
+**With all three** (`seed=9001`, a random style in every seat):
+
+| | 2 players (60 games) | 3 (60) | 4 (120) | 5 (40) | 6 (40) |
+|---|---|---|---|---|---|
+| Rounds p10 / p50 / p90 | 10 / 13 / 18 | 11 / 15 / 19 | 14 / 16 / 22 | 17 / 19 / 24 | 16 / 20 / 27 |
+| Longest | 25 | 26 | 25 | 26 | 32 |
+| Score | 107 | 121 | 161 | 204 | 219 |
+| Share from regions | 26% | 25% | 22% | 18% | 17% |
+| Regions | 1.88 | 2.02 | 2.31 | 2.44 | 2.44 |
+| Buys a third slot | 76% | 93% | 98% | 99% | 98% |
+| Buys any speed | 99% | 99% | 100% | 100% | 100% |
+| Buys a second train | 5% | 37% | 77% | 82% | 88% |
+| Roamer win/fair | 1.10 | 0.86 | 1.04 | 0.66 | 0.75 |
+| Homebody | 0.79 | 0.51 | 0.66 | 0.37 | 0.43 |
+| Hauler | 0.87 | 0.67 | 0.73 | 0.82 | 1.24 |
+| Specialist | 1.00 | 1.28 | 0.87 | 0.53 | 0.55 |
+| Sprawler | 1.30 | 1.77 | 1.81 | 2.77 | 2.27 |
+
+Every game ended on its own. One with 6 players did not at first: the west was a network of its own, and the leader kept heading for the end of the missing track that its train could not reach. Bots now pick an end they can ride to.
+
+**Still off**
+
+- The sprawler wins too much with 3 or more players, mostly because only it bought a second crew. See "A fair first upgrade" above.
+- $100 is a first guess. Nothing between $0 and $100 has been tried.
+
+## Capital homes and local starter tracks
+
+Changed on 2026-12-23 at Alex's request, in two steps: starter tracks must stay inside the home region, then homes must be capitals, so no two players share a home region. Same seeds (from 1 up), 60 games each, with a random style in every seat:
+
+| | 2 players | 3 | 4 |
+|---|---|---|---|
+| Median rounds: before / local starters / and capital homes | 13 / 14 / 15 | 16 / 18 / 17 | 18 / 19 / 19 |
+| Score | 68 / 80 / 85 | 105 / 117 / 105 | 112 / 138 / 138 |
+| Regions per player | 1.94 / 1.92 / 2.08 | 2.27 / 2.26 / 2.21 | 2.43 / 2.46 / 2.47 |
+
+Every game ended on its own, as did 15 games with 6 players. 60 games are too few to compare styles.
+
 ## Dearer upgrades
 
 Changed on 2026-12-23, after Alex suggested it instead of cutting pay. Orders still pay $400 a load. "Rules v3: cargo" below has the numbers from before.
@@ -189,7 +301,6 @@ Typical 4-player game, per player: 14 tracks, 19 tickets, $15,700 income (80% fr
 
 ## Limits of the bots
 
-- They only buy an upgrade when a train happens to pass through a capital.
 - They plan with the tickets they can see and never predict what rivals will do.
 - They never hold back a build just to annoy someone.
 

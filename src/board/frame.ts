@@ -12,7 +12,7 @@ const READABLE = 10;
 
 /** Close, with the neighboring cities in view. Further back on a phone. */
 export const closeUp = ({ width, height }: Screen): number =>
-  46 * Math.min(1.45, Math.max(1, height / width));
+  56 * Math.min(1.45, Math.max(1, height / width));
 
 /** The furthest the camera can be with names still readable. */
 export const readableFrom = ({ height }: Screen): number =>

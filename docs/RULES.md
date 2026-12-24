@@ -20,7 +20,7 @@
 
 ## Cargo and orders
 
-- There are four cargos: grain, coal, oil and logs.
+- There are four cargos: grain, ore, oil and logs.
 - Every city makes one cargo, the same in every game.
 - Every city has one open **order**: a cargo it does not make, and how many loads of it the city wants. Everyone sees every order.
 - An order is for 1 load (60%), 2 loads (30%) or 3 loads (10%).
@@ -34,6 +34,8 @@
 
 Pay does not depend on where the cargo came from.
 
+**Waiting orders pay more.** An order gains $100 for each full round it has waited, with no limit. The orders dealt at the start count from round 1. The extra is never doubled. Filling an order starts the city's next one at its normal pay.
+
 ## Regions
 
 In a region with a specialty, the capital and 3 other cities make that cargo. A region with no specialty makes all four cargos.
@@ -41,7 +43,7 @@ In a region with a specialty, the capital and 3 other cities make that cargo. A 
 | Specialty | Regions |
 |---|---|
 | Grain | North Plains, Southeast |
-| Coal | Ohio Valley, Mountain |
+| Ore | Ohio Valley, Mountain |
 | Oil | Texas/Oklahoma, California/Nevada |
 | Logs | Heartland, Northwest |
 | None | Great Lakes, Gulf, Northeast, Southwest |
@@ -53,14 +55,14 @@ You **connect** a region when your **own** tracks link all 6 of its cities. The 
 | Has a specialty | Orders for its cargo pay you double, anywhere, wherever you loaded it |
 | No specialty | Every city in it gives you 2 loads per turn. Its capital stays at 2 |
 
-Double pay does not stack: connecting both coal regions still pays double. The 2-player board has no grain or coal region, so those never pay double there.
+Double pay does not stack: connecting both ore regions still pays double. The 2-player board has no grain or ore region, so those never pay double there.
 
 ## Setup
 
 1. Deal one order to every city in play.
 2. Each player gets $2,000.
-3. In turn order, each player picks a different home city and puts a train there.
-4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3). They are free, whatever their length. The first touches home; later ones connect to your network. A starter pick is skipped if every track in reach is taken. A starter track may join two cities already in your network.
+3. In turn order, each player picks a different capital as home and puts a train there. So no two players share a home region.
+4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3). They are free, whatever their length. The first touches home; later ones connect to your network. Both ends must be in your home region. A starter pick is skipped if every track in reach is taken. A starter track may join two cities already in your network.
 
 ## Your turn
 
@@ -71,7 +73,7 @@ Do these in any order, and mix them freely during movement:
 - **Deliver** to fill the order of the city your train is in. The whole order must come from that one train: no part deliveries. You are paid immediately and the city gets a new order, which you may fill straight away. Delivering is your choice, so you can hold cargo for a better order further on.
 - **Throw away** a load, free, at any time on your turn.
 - **Build 1 track** for $300 per space. It must touch your network or a city one of your trains is in. You can build in the middle of a move and use the track right away.
-- **Upgrade** once per turn, with a train in any capital.
+- **Upgrade** once per turn, with a train in any city.
 
 A train with no moves left can still load, deliver or buy an upgrade.
 
@@ -83,13 +85,13 @@ A train with no moves left can still load, deliver or buy an upgrade.
 
 | Upgrade | Cost | Applies to |
 |---|---|---|
-| Speed 5 to 7 | $3,000 | The train in the capital |
-| Speed 7 to 10 | $5,000 | The train in the capital |
-| Third cargo slot | $5,000 | The train in the capital |
-| Second construction crew (build 2 tracks per turn) | $2,000 | The player |
-| Second train (max 2; starts at home, basic speed, 2 slots) | $7,000 | The player |
+| Speed 5 to 7 | $3,000 | The train in the city |
+| Speed 7 to 10 | $5,000 | The train in the city |
+| Third cargo slot | $4,000 | The train in the city |
+| Second construction crew (build 2 tracks per turn) | $3,000 | The player |
+| Second train (max 2; starts at home, basic speed, 2 slots) | $5,000 | The player |
 
-A speed upgrade or second crew takes effect next turn. A third slot or second train works right away. Why these prices: see "Dearer upgrades" in `BALANCE.md`.
+A speed upgrade or second crew takes effect next turn. A third slot or second train works right away. Most players should own most upgrades by the end; the choice is which to buy first. Why these prices: see "A fair first upgrade" in `BALANCE.md`.
 
 ## Ending: the Golden Spike
 
@@ -118,13 +120,14 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 | Train speeds | 5 / 7 / 10 |
 | Speed upgrade costs | 3000 / 5000 |
 | Cargo slots | 2, up to 3 |
-| Third slot cost | 5000 |
+| Third slot cost | 4000 |
 | Most trains | 2 |
-| Second train cost | 7000 |
+| Second train cost | 5000 |
 | Builds per turn | 1 (2 with a crew) |
-| Second crew cost | 2000 |
-| Starter tracks | 3, free |
+| Second crew cost | 3000 |
+| Starter tracks | 3, free, inside the home region |
 | Order pay for 1 / 2 / 3 loads | 400 / 1000 / 2000 |
+| Extra pay for each round an order waits | 100 |
 | Share of orders for 1 / 2 / 3 loads | 60% / 30% / 10% |
 | Specialty pay | 2x |
 | Loads per turn from a city / capital / city in a connected no-specialty region | 1 / 2 / 2 |
@@ -143,7 +146,6 @@ A speed upgrade or second crew takes effect next turn. A third slot or second tr
 - Free move for a stuck train to a neighboring city without track. Left out for now: it let trains cross any distance and skip tolls. Without it, simulated games came out about the same and nobody got stranded.
 - National contracts: one huge order everybody races for
 - Bonus for your first delivery to each region
-- Unfilled orders slowly going up in value
 
 ## Rejected, with reasons
 

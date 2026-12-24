@@ -6,13 +6,13 @@ import type { GameState, TrainPosition } from "../engine/index.ts";
 import { ACCENT, playerColor } from "../ui/colors.ts";
 import { trainSpots, type Point } from "./geometry.ts";
 import { Engine } from "./pieces/Engine.tsx";
-import { LAYER, toWorld } from "./space.ts";
+import { LAYER, PIECES, toWorld } from "./space.ts";
 
 /** Bigger is faster. */
 const SLIDE = 9;
 const ON_RAILS = 0.2;
 /** The current player's train is drawn a little bigger. */
-const SIZE = { active: 1.2, other: 1 };
+const SIZE = { active: 1.2 * PIECES, other: PIECES };
 const BEATS = 3;
 const BEAT_SECONDS = 0.7;
 
@@ -33,7 +33,7 @@ function Ring() {
   });
   return (
     <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={LAYER.trainRing}>
-      <ringGeometry args={[1.3, 1.62, 56]} />
+      <ringGeometry args={[1.3 * PIECES, 1.62 * PIECES, 56]} />
       <meshBasicMaterial color={ACCENT} toneMapped={false} />
     </mesh>
   );

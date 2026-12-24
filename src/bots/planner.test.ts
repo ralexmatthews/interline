@@ -37,10 +37,10 @@ function scene(
   for (const { id, makes } of boardOf(state).cities.values())
     state.orders[id] =
       makes === "oil"
-        ? { cargo: "grain", loads: 3 }
-        : { cargo: "oil", loads: 1 };
+        ? { cargo: "grain", loads: 3, since: 1 }
+        : { cargo: "oil", loads: 1, since: 1 };
   for (const [city, [cargo, loads]] of Object.entries(wants))
-    state.orders[city] = { cargo, loads };
+    state.orders[city] = { cargo, loads, since: 1 };
   const train = state.players[0]!.trains[0]!;
   train.slots = options.slots ?? 2;
   train.cargo = held;
@@ -54,8 +54,26 @@ const plan = (
 ) => planTrain(state, 0, style, last);
 
 describe("planTrain", () => {
+  it("prefers the order that has waited longer", () => {
+    const state = scene({
+      own: [kansasForks],
+      held: ["ore"],
+      round: 6,
+      wants: { "St. Louis": ["ore", 1], Wichita: ["ore", 1] },
+    });
+    state.rules.orderGrowth = 200;
+    const waitingIn = (city: CityId) => {
+      const next = structuredClone(state);
+      for (const order of Object.values(next.orders)) order.since = 6;
+      next.orders[city]!.since = 1;
+      return plan(next)?.target;
+    };
+    expect(waitingIn("St. Louis")).toBe("St. Louis");
+    expect(waitingIn("Wichita")).toBe("Wichita");
+  });
+
   it("delivers what it holds", () => {
-    const state = scene({ held: ["coal"], wants: { Chicago: ["coal", 1] } });
+    const state = scene({ held: ["ore"], wants: { Chicago: ["ore", 1] } });
     expect(plan(state)).toStrictEqual({
       target: "Chicago",
       act: "deliver",
@@ -85,16 +103,16 @@ describe("planTrain", () => {
   it("passes a small sale to fill a big one", () => {
     const state = scene({
       slots: 3,
-      held: ["coal", "coal", "coal"],
-      wants: { "St. Louis": ["coal", 1], Chicago: ["coal", 3] },
+      held: ["ore", "ore", "ore"],
+      wants: { "St. Louis": ["ore", 1], Chicago: ["ore", 3] },
     });
     expect(plan(state)).toMatchObject({ target: "Chicago", act: "deliver" });
   });
 
   it("makes a small sale on the way when it has a load to spare", () => {
     const state = scene({
-      held: ["coal", "coal"],
-      wants: { "St. Louis": ["coal", 1], Chicago: ["coal", 1] },
+      held: ["ore", "ore"],
+      wants: { "St. Louis": ["ore", 1], Chicago: ["ore", 1] },
     });
     expect(plan(state)).toMatchObject({ target: "St. Louis", act: "deliver" });
   });
@@ -111,8 +129,8 @@ describe("planTrain", () => {
     const state = oneOf({
       own: [toChicago, [["Kansas City", "Tulsa"]]],
       cash: 100,
-      held: ["coal", "coal"],
-      wants: { "St. Louis": ["coal", 1], Tulsa: ["coal", 2] },
+      held: ["ore", "ore"],
+      wants: { "St. Louis": ["ore", 1], Tulsa: ["ore", 2] },
     });
     expect(plan(state, "homebody")?.target).toBe("St. Louis");
     expect(plan(state, "roamer")?.target).toBe("Tulsa");
@@ -120,8 +138,8 @@ describe("planTrain", () => {
 
   it("a hauler prefers a big order that a roamer passes up", () => {
     const state = oneOf({
-      held: ["coal", "coal"],
-      wants: { "St. Louis": ["coal", 1], Wichita: ["coal", 2] },
+      held: ["ore", "ore"],
+      wants: { "St. Louis": ["ore", 1], Wichita: ["ore", 2] },
     });
     state.rules.orderPay1 = 900;
     expect(plan(state, "hauler")?.target).toBe("Wichita");
@@ -130,8 +148,8 @@ describe("planTrain", () => {
 
   it("a specialist prefers to sell its own cargo", () => {
     const state = oneOf({
-      held: ["coal", "logs"],
-      wants: { "St. Louis": ["coal", 1], Wichita: ["logs", 1] },
+      held: ["ore", "logs"],
+      wants: { "St. Louis": ["ore", 1], Wichita: ["logs", 1] },
     });
     expect(plan(state, "specialist")?.target).toBe("Wichita");
     expect(plan(state, "roamer")?.target).toBe("St. Louis");
@@ -145,9 +163,9 @@ describe("planTrain", () => {
       ["Kansas City", "Springfield"],
     ];
     const options = {
-      held: ["coal", "logs"] as Cargo[],
+      held: ["ore", "logs"] as Cargo[],
       wants: {
-        "St. Louis": ["coal", 1],
+        "St. Louis": ["ore", 1],
         Wichita: ["logs", 1],
       } as Record<CityId, [Cargo, number]>,
     };
@@ -176,8 +194,8 @@ describe("planTrain", () => {
 
   it("loads nothing with full slots", () => {
     const state = scene({
-      held: ["coal", "grain"],
-      wants: { Chicago: ["coal", 1], Milwaukee: ["logs", 1] },
+      held: ["ore", "grain"],
+      wants: { Chicago: ["ore", 1], Milwaukee: ["logs", 1] },
       own: [[...toChicago, ["Chicago", "Milwaukee"]]],
     });
     expect(plan(state)).toMatchObject({ target: "Chicago", act: "deliver" });
@@ -190,8 +208,8 @@ describe("planTrain", () => {
   it("does not chase a delivery it cannot reach before the last round", () => {
     const state = scene({
       round: 20,
-      held: ["coal"],
-      wants: { Chicago: ["coal", 1] },
+      held: ["ore"],
+      wants: { Chicago: ["ore", 1] },
     });
     state.finalRound = 20;
     expect(plan(state)).not.toBeNull();
@@ -243,10 +261,10 @@ describe("planTrain", () => {
     const state = scene({
       own: [kansasForks, [["St. Louis", "Chicago"]]],
       slots: 3,
-      held: ["coal", "grain", "grain"],
+      held: ["ore", "grain", "grain"],
       wants: {
-        "St. Louis": ["coal", 1],
-        Wichita: ["coal", 1],
+        "St. Louis": ["ore", 1],
+        Wichita: ["ore", 1],
         Chicago: ["grain", 2],
       },
     });
@@ -269,8 +287,8 @@ describe("planTrain", () => {
       ],
       cash: 2000,
       round: 12,
-      held: ["coal"],
-      wants: { "St. Louis": ["coal", 1] },
+      held: ["ore"],
+      wants: { "St. Louis": ["ore", 1] },
     });
     // Too dear to build at all.
     state.rules.trackCostPerSpace = 2000;
@@ -287,8 +305,8 @@ describe("planTrain", () => {
       own: [[], [["St. Louis", "Memphis"]]],
       cash: 400,
       round: 12,
-      held: ["coal"],
-      wants: { "St. Louis": ["coal", 1] },
+      held: ["ore"],
+      wants: { "St. Louis": ["ore", 1] },
     });
     state.rules.orderPay1 = 50;
     state.rules.landGrant = 0;
@@ -302,8 +320,8 @@ describe("planTrain", () => {
 
   it("sticks with its last target when the choice is close", () => {
     const state = oneOf({
-      held: ["coal", "coal"],
-      wants: { "St. Louis": ["coal", 1], Wichita: ["coal", 1] },
+      held: ["ore", "ore"],
+      wants: { "St. Louis": ["ore", 1], Wichita: ["ore", 1] },
     });
     expect(plan(state, "roamer", null)?.target).toBe("St. Louis");
     expect(plan(state, "roamer", "Wichita")?.target).toBe("Wichita");
@@ -313,8 +331,8 @@ describe("planTrain", () => {
     const state = scene({
       own: [[]],
       cash: 400,
-      held: ["coal"],
-      wants: { "St. Louis": ["coal", 1], Wichita: ["coal", 1] },
+      held: ["ore"],
+      wants: { "St. Louis": ["ore", 1], Wichita: ["ore", 1] },
     });
     state.rules.orderPay1 = 50;
     state.rules.landGrant = 0;

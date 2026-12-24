@@ -6,49 +6,57 @@ import {
   SRGBColorSpace,
 } from "three";
 import type { Board, Cargo, City, CityId } from "../data/railMap.ts";
-import type { GameState, Order } from "../engine/index.ts";
+import { payFor, type GameState, type PlayerId } from "../engine/index.ts";
 import { CARGO_PATHS } from "../ui/cargo.tsx";
-import { ENAMEL, INK, PAPER } from "../ui/colors.ts";
+import { money } from "../ui/describe.ts";
+import { CARGO_COLORS, ENAMEL, INK, PAPER } from "../ui/colors.ts";
 import { CARD_HEIGHT, CARD_WIDTH, type LabelSpot } from "./geometry.ts";
 import { FONT } from "./shapes.tsx";
-import { LAYER, SCALE, toWorld } from "./space.ts";
+import { CARDS, LAYER, SCALE, toWorld } from "./space.ts";
 
 const PLANE = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 /** Canvas pixels for each map unit. */
-const SHARP = 12;
-/** The rest is in map units. */
-const NAME_HEIGHT = 10;
-const NAME_SIZE = 7.9;
-const PAD = 2.5;
-const EDGE = 0.7;
-const CORNER = 2;
-const ICON = 7;
-const STEP = 7.3;
+const SHARP = 16;
+/** The rest is in map units, before `CARDS`. */
+const WIDTH = CARD_WIDTH / CARDS;
+const HEIGHT = CARD_HEIGHT / CARDS;
+const NAME_HEIGHT = 8.3;
+const NAME_SIZE = 6.8;
+const PAD = 2;
+const EDGE = 0.5;
+const CORNER = 1.6;
+const ICON = 4.5;
+const STEP = 4.6;
+/** Width of the part for what the city makes. The rest is its order. */
+const MAKES = 7.5;
+const PAY_SIZE = 5.2;
+const PAY_GAP = 0.9;
 
-type Face = { makes: Cargo; order: Order; isCapital: boolean };
+type Face = {
+  makes: Cargo;
+  isCapital: boolean;
+  wants: Cargo;
+  loads: number;
+  pay: number;
+};
 
-/** The name on top; below it, what the city makes and what it wants. */
+/** The name on top; below it, what the city makes, then what it wants
+ * and pays. */
 function drawCard(name: string, face: Face, room: number) {
-  const { makes, order, isCapital } = face;
+  const { makes, isCapital, wants, loads, pay } = face;
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d")!;
   const font = `${isCapital ? 700 : 600} ${NAME_SIZE}px ${FONT}`;
   context.font = font;
   const letters = context.measureText(name).width;
-  const width = Math.min(room, Math.max(CARD_WIDTH, letters + PAD * 2));
+  const width = Math.min(room, Math.max(WIDTH, letters + PAD * 2));
   canvas.width = Math.ceil(width * SHARP);
-  canvas.height = CARD_HEIGHT * SHARP;
+  canvas.height = Math.ceil(HEIGHT * SHARP);
   context.scale(SHARP, SHARP);
 
   const inset = EDGE / 2;
   context.beginPath();
-  context.roundRect(
-    inset,
-    inset,
-    width - EDGE,
-    CARD_HEIGHT - EDGE,
-    CORNER - inset,
-  );
+  context.roundRect(inset, inset, width - EDGE, HEIGHT - EDGE, CORNER - inset);
   context.fillStyle = PAPER;
   context.fill();
   context.save();
@@ -57,6 +65,10 @@ function drawCard(name: string, face: Face, room: number) {
     context.fillStyle = ENAMEL;
     context.fillRect(0, 0, width, NAME_HEIGHT);
   }
+  context.fillStyle = CARGO_COLORS[makes].fill;
+  context.fillRect(0, NAME_HEIGHT, MAKES, HEIGHT);
+  context.fillStyle = CARGO_COLORS[wants].fill;
+  context.fillRect(MAKES, NAME_HEIGHT, width, HEIGHT);
   context.restore();
   context.strokeStyle = INK;
   context.lineWidth = EDGE;
@@ -64,31 +76,39 @@ function drawCard(name: string, face: Face, room: number) {
   context.beginPath();
   context.moveTo(0, NAME_HEIGHT);
   context.lineTo(width, NAME_HEIGHT);
-  context.moveTo(width / 2, NAME_HEIGHT);
-  context.lineTo(width / 2, CARD_HEIGHT);
+  context.moveTo(MAKES, NAME_HEIGHT);
+  context.lineTo(MAKES, HEIGHT);
   context.stroke();
 
   context.font = font;
   context.textAlign = "center";
   context.textBaseline = "middle";
   context.fillStyle = isCapital ? "#ffffff" : INK;
-  context.fillText(name, width / 2, NAME_HEIGHT / 2 + 0.7, width - PAD);
+  context.fillText(name, width / 2, NAME_HEIGHT / 2 + 0.6, width - PAD);
 
-  const icons = (cargo: Cargo, count: number, middle: number) => {
+  const middle = (NAME_HEIGHT + HEIGHT - inset) / 2;
+  const icons = (cargo: Cargo, count: number, left: number) => {
     for (let i = 0; i < count; i++) {
       context.save();
-      context.translate(
-        middle + (i - (count - 1) / 2) * STEP - ICON / 2,
-        (NAME_HEIGHT + CARD_HEIGHT - inset - ICON) / 2,
-      );
+      context.translate(left + i * STEP, middle - ICON / 2);
       context.scale(ICON / 24, ICON / 24);
-      context.fillStyle = INK;
+      context.fillStyle = CARGO_COLORS[cargo].mark;
       context.fill(new Path2D(CARGO_PATHS[cargo]));
       context.restore();
     }
   };
-  icons(makes, 1, width / 4);
-  icons(order.cargo, order.loads, (width * 3) / 4);
+  icons(makes, 1, (MAKES - ICON) / 2);
+
+  const price = money(pay);
+  context.font = `700 ${PAY_SIZE}px ${FONT}`;
+  const held = loads * STEP - (STEP - ICON);
+  const space = width - MAKES - PAY_GAP * 3 - held;
+  const letterWidth = Math.min(space, context.measureText(price).width);
+  const left = MAKES + (width - MAKES - held - PAY_GAP - letterWidth) / 2;
+  icons(wants, loads, left);
+  context.textAlign = "left";
+  context.fillStyle = CARGO_COLORS[wants].mark;
+  context.fillText(price, left + held + PAY_GAP, middle + 0.4, space);
 
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
@@ -99,15 +119,21 @@ function drawCard(name: string, face: Face, room: number) {
     depthWrite: false,
     toneMapped: false,
   });
-  return { map, material, width };
+  return { map, material, width: width * CARDS };
 }
 
-function Card(props: { city: City; order: Order; spot: LabelSpot }) {
-  const { city, order, spot } = props;
+function Card(props: {
+  city: City;
+  wants: Cargo;
+  loads: number;
+  pay: number;
+  spot: LabelSpot;
+}) {
+  const { city, wants, loads, pay, spot } = props;
   const { x0, x1, y0, y1, align } = spot;
   const { material, map, width } = useMemo(
-    () => drawCard(city.id, { ...city, order }, x1 - x0),
-    [city, order, x0, x1],
+    () => drawCard(city.id, { ...city, wants, loads, pay }, (x1 - x0) / CARDS),
+    [city, wants, loads, pay, x0, x1],
   );
   useEffect(
     () => () => {
@@ -131,16 +157,23 @@ function Card(props: { city: City; order: Order; spot: LabelSpot }) {
 
 export function CityCards(props: {
   board: Board;
-  orders: GameState["orders"];
+  game: GameState;
+  /** Whose pay is shown. */
+  viewer: PlayerId;
   labels: ReadonlyMap<CityId, LabelSpot>;
 }) {
-  const { board, orders, labels } = props;
-  return [...board.cities.values()].map((city) => (
-    <Card
-      key={city.id}
-      city={city}
-      order={orders[city.id]!}
-      spot={labels.get(city.id)!}
-    />
-  ));
+  const { board, game, viewer, labels } = props;
+  return [...board.cities.values()].map((city) => {
+    const order = game.orders[city.id]!;
+    return (
+      <Card
+        key={city.id}
+        city={city}
+        wants={order.cargo}
+        loads={order.loads}
+        pay={payFor(game, viewer, order)}
+        spot={labels.get(city.id)!}
+      />
+    );
+  });
 }

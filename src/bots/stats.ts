@@ -23,11 +23,8 @@ export type Summary = {
    * nobody did.
    */
   firstConnectedWins: number;
-  /**
-   * Share of players whose first upgrade is the slot, among those who bought
-   * one. NaN when nobody did.
-   */
-  slotFirst: number;
+  /** By the first upgrade a player bought. The shares leave out the rest. */
+  firstUpgrades: Partial<Record<Upgrade, { share: number; winVsFair: number }>>;
   styles: Partial<Record<BotStyle, { winVsFair: number; score: number }>>;
 };
 
@@ -46,7 +43,7 @@ export function summarize(records: GameRecord[]): Summary {
   let regions = 0;
   let connectors = 0;
   let connectorWins = 0;
-  const firstUpgrades: Upgrade[] = [];
+  const firstUpgrades = new Map<Upgrade, { n: number; wins: number }>();
   const styles = new Map<
     BotStyle,
     { n: number; wins: number; score: number }
@@ -69,10 +66,15 @@ export function summarize(records: GameRecord[]): Summary {
 
       const win = scores[i] === best ? players / tied : 0;
       if (id === firstConnected) connectorWins += win;
-      const upgrade = actions.find(
+      const bought = actions.find(
         (action) => action.type === "upgrade" && action.player === id,
       );
-      if (upgrade?.type === "upgrade") firstUpgrades.push(upgrade.upgrade);
+      if (bought?.type === "upgrade") {
+        const sum = firstUpgrades.get(bought.upgrade) ?? { n: 0, wins: 0 };
+        sum.n++;
+        sum.wins += win;
+        firstUpgrades.set(bought.upgrade, sum);
+      }
 
       const style = bot as BotStyle;
       const sum = styles.get(style) ?? { n: 0, wins: 0, score: 0 };
@@ -83,6 +85,7 @@ export function summarize(records: GameRecord[]): Summary {
     });
   }
 
+  const buyers = [...firstUpgrades.values()].reduce((sum, { n }) => sum + n, 0);
   return {
     games,
     rounds: { p10: percentile(1), p50: percentile(5), p90: percentile(9) },
@@ -93,9 +96,12 @@ export function summarize(records: GameRecord[]): Summary {
     tracks: tracks / seats,
     regions: regions / seats,
     firstConnectedWins: connectorWins / connectors,
-    slotFirst:
-      firstUpgrades.filter((upgrade) => upgrade === "slot").length /
-      firstUpgrades.length,
+    firstUpgrades: Object.fromEntries(
+      [...firstUpgrades].map(([upgrade, { n, wins }]) => [
+        upgrade,
+        { share: n / buyers, winVsFair: wins / n },
+      ]),
+    ),
     styles: Object.fromEntries(
       [...styles].map(([style, sum]) => [
         style,

@@ -26,7 +26,7 @@
      "y": 20.2
     },
     "Boise": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 43.62,
      "lon": -116.2,
      "x": 154.9,
@@ -115,7 +115,7 @@
      "y": 322.6
     },
     "Albuquerque": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 35.08,
      "lon": -106.65,
      "x": 306.2,
@@ -129,7 +129,7 @@
      "y": 465.1
     },
     "Tucson": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 32.22,
      "lon": -110.97,
      "x": 204.3,
@@ -146,24 +146,24 @@
   },
   "Mountain": {
    "capital": "Denver",
-   "specialty": "coal",
+   "specialty": "ore",
    "cities": {
     "Denver": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 39.74,
      "lon": -104.99,
      "x": 352.5,
      "y": 260.5
     },
     "Salt Lake City": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 40.76,
      "lon": -111.89,
      "x": 221.7,
      "y": 216.3
     },
     "Cheyenne": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 41.14,
      "lon": -104.82,
      "x": 359.3,
@@ -177,7 +177,7 @@
      "y": 96.3
     },
     "Grand Junction": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 39.06,
      "lon": -108.55,
      "x": 280.2,
@@ -259,7 +259,7 @@
      "y": 294.4
     },
     "Des Moines": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 41.59,
      "lon": -93.62,
      "x": 575.9,
@@ -307,7 +307,7 @@
      "y": 529.8
     },
     "San Antonio": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 29.42,
      "lon": -98.49,
      "x": 473.8,
@@ -362,7 +362,7 @@
      "y": 398.1
     },
     "Birmingham": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 33.52,
      "lon": -86.8,
      "x": 727.5,
@@ -376,7 +376,7 @@
      "y": 459.8
     },
     "Mobile": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 30.69,
      "lon": -88.04,
      "x": 707.2,
@@ -403,14 +403,14 @@
      "y": 176.0
     },
     "Detroit": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 42.33,
      "lon": -83.05,
      "x": 776.3,
      "y": 184.3
     },
     "Indianapolis": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 39.77,
      "lon": -86.16,
      "x": 724.3,
@@ -434,10 +434,10 @@
   },
   "Ohio Valley": {
    "capital": "Pittsburgh",
-   "specialty": "coal",
+   "specialty": "ore",
    "cities": {
     "Pittsburgh": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 40.44,
      "lon": -79.99,
      "x": 842.2,
@@ -451,14 +451,14 @@
      "y": 202.0
     },
     "Cincinnati": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 39.1,
      "lon": -84.51,
      "x": 758.8,
      "y": 271.8
     },
     "Louisville": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 38.25,
      "lon": -85.76,
      "x": 736.5,
@@ -472,7 +472,7 @@
      "y": 353.5
     },
     "Columbus": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 39.96,
      "lon": -83.0,
      "x": 785.7,
@@ -554,7 +554,7 @@
      "y": 218.5
     },
     "Washington": {
-     "makes": "coal",
+     "makes": "ore",
      "lat": 38.91,
      "lon": -77.04,
      "x": 907.0,

@@ -110,11 +110,11 @@ describe("rail map", () => {
 
 describe("cargo", () => {
   it.each([
-    [2, { grain: 6, coal: 6, oil: 6, logs: 6 }],
-    [3, { grain: 10, coal: 10, oil: 8, logs: 8 }],
-    [4, { grain: 15, coal: 11, oil: 11, logs: 11 }],
-    [5, { grain: 16, coal: 17, oil: 14, logs: 13 }],
-    [6, { grain: 18, coal: 18, oil: 18, logs: 18 }],
+    [2, { grain: 6, ore: 6, oil: 6, logs: 6 }],
+    [3, { grain: 10, ore: 10, oil: 8, logs: 8 }],
+    [4, { grain: 15, ore: 11, oil: 11, logs: 11 }],
+    [5, { grain: 16, ore: 17, oil: 14, logs: 13 }],
+    [6, { grain: 18, ore: 18, oil: 18, logs: 18 }],
   ])("%i players: cities making each cargo", (players, counts) => {
     const made = [...boardFor(players).cities.values()].map((c) => c.makes);
     expect(

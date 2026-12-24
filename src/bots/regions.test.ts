@@ -77,7 +77,7 @@ describe("ownCargo", () => {
 });
 
 describe("rewardWorth", () => {
-  /** Five players, so both coal regions are in play. Four turns left. */
+  /** Five players, so both ore regions are in play. Four turns left. */
   function late(): GameState {
     const state = inTurn(
       ["Kansas City", "Dallas", "Chicago", "Denver", "Atlanta"],

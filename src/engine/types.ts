@@ -4,7 +4,8 @@ import type { Rules } from "./rules.ts";
 
 /** "p0", "p1", ... in turn order. */
 export type PlayerId = string;
-export type Order = { cargo: Cargo; loads: number };
+/** `since` is the round it opened in. */
+export type Order = { cargo: Cargo; loads: number; since: number };
 export type TrainPosition =
   | { at: "city"; city: CityId }
   /** `left` is the spaces still to go. */
@@ -50,7 +51,7 @@ export type Phase =
     }
   | { kind: "gameOver"; winners: PlayerId[] };
 export type GameState = {
-  version: 4;
+  version: 5;
   seed: number;
   rng: RngState;
   rules: Rules;

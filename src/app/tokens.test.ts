@@ -102,7 +102,7 @@ describe("cargo", () => {
     withOrder(
       inTurn(["Dallas", "Chicago"], { own: [OWN] }),
       "Dallas",
-      "coal",
+      "ore",
       2,
     );
 
@@ -120,7 +120,7 @@ describe("cargo", () => {
     ]);
     expect(only("deliver", list)).toMatchObject([
       {
-        order: { cargo: "coal", loads: 2 },
+        order: { cargo: "ore", loads: 2 },
         pay: 1000,
         action: { type: "deliver", player: "p0", train: 0 },
       },
@@ -160,11 +160,11 @@ describe("cargo", () => {
   });
 
   it("an order is faded until the train can fill it", () => {
-    const short = withCargo(inDallas(), 0, 0, ["coal"]);
+    const short = withCargo(inDallas(), 0, 0, ["ore"]);
     expect(only("deliver", tokens(short))).toMatchObject([
-      { why: "Dallas wants 2 loads of coal." },
+      { why: "Dallas wants 2 loads of ore." },
     ]);
-    const ready = withCargo(short, 0, 0, ["coal", "coal"]);
+    const ready = withCargo(short, 0, 0, ["ore", "ore"]);
     expect(only("deliver", tokens(ready))).toMatchObject([{ why: null }]);
   });
 
@@ -180,20 +180,20 @@ describe("cargo", () => {
     const pay = (cargo: Cargo) =>
       only("deliver", tokens(withOrder(game, "Dallas", cargo, 2)))[0]!.pay;
     expect(pay("logs")).toBe(2000);
-    expect(pay("coal")).toBe(1000);
+    expect(pay("ore")).toBe(1000);
   });
 
   it("each cargo aboard can be thrown away", () => {
     const base = inDallas();
     expect(only("dump", tokens(base))).toEqual([]);
     base.players[0]!.trains[0]!.slots = 3;
-    const game = withCargo(base, 0, 0, ["coal", "logs", "coal"]);
+    const game = withCargo(base, 0, 0, ["ore", "logs", "ore"]);
     const dump = (cargo: Cargo) => ({
       kind: "dump",
       cargo,
       action: { type: "dump", player: "p0", train: 0, cargo },
     });
-    const both = [dump("coal"), dump("logs")];
+    const both = [dump("ore"), dump("logs")];
     expect(only("dump", tokens(game))).toEqual(both);
 
     game.players[0]!.trains[0]!.position = {
@@ -217,14 +217,14 @@ describe("cargo", () => {
   });
 
   it("a bot's turn shows none of them", () => {
-    const game = withCargo(inDallas(), 0, 0, ["coal", "coal"]);
+    const game = withCargo(inDallas(), 0, 0, ["ore", "ore"]);
     game.players[0]!.bot = "roamer";
     expect(tokens(game)).toEqual([]);
   });
 });
 
 describe("the workshop", () => {
-  it("opens in a capital until an upgrade is bought this turn", () => {
+  it("opens until an upgrade is bought this turn", () => {
     const game = inTurn(["Dallas", "Chicago"]);
     expect(only("workshop", tokens(game))).toEqual([
       { kind: "workshop", train: 0 },
@@ -233,10 +233,16 @@ describe("the workshop", () => {
     expect(only("workshop", tokens(game))).toEqual([]);
   });
 
-  it("is not in other cities", () => {
-    expect(only("workshop", tokens(inTurn(["Houston", "Chicago"])))).toEqual(
-      [],
-    );
+  it("is in every city, but not between them", () => {
+    const game = inTurn(["Houston", "Chicago"]);
+    expect(only("workshop", tokens(game))).toHaveLength(1);
+    game.players[0]!.trains[0]!.position = {
+      at: "track",
+      track: trackId("Dallas", "Houston"),
+      to: "Houston",
+      left: 1,
+    };
+    expect(only("workshop", tokens(game))).toEqual([]);
   });
 });
 

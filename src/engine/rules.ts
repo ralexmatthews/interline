@@ -21,6 +21,8 @@ export type Rules = {
   orderPay1: number;
   orderPay2: number;
   orderPay3: number;
+  /** Added to an order's pay for each round it has waited. */
+  orderGrowth: number;
   /** Shares of orders for 2 and 3 loads; the rest are for 1. */
   orderShare2: number;
   orderShare3: number;
@@ -39,12 +41,12 @@ export const DEFAULT_RULES: Rules = {
   speedCosts: [3000, 5000],
   startingSlots: 2,
   maxSlots: 3,
-  slotCost: 5000,
+  slotCost: 4000,
   maxTrains: 2,
-  secondTrainCost: 7000,
+  secondTrainCost: 5000,
   buildsPerTurn: 1,
   buildsWithCrew: 2,
-  crewCost: 2000,
+  crewCost: 3000,
   starterTracks: 3,
   settledCities: 4,
   cashPerPoint: 250,
@@ -52,6 +54,7 @@ export const DEFAULT_RULES: Rules = {
   orderPay1: 400,
   orderPay2: 1000,
   orderPay3: 2000,
+  orderGrowth: 100,
   orderShare2: 0.3,
   orderShare3: 0.1,
   specialtyPay: 2,

@@ -150,6 +150,11 @@ button.primary {
   flex: none;
 }
 
+.icon.cargo {
+  padding: 2px;
+  border-radius: 5px;
+}
+
 /* Tokens on the board. Hidden while they wait, so a double tap hits nothing. */
 .token {
   position: absolute;
@@ -165,6 +170,13 @@ button.primary {
   border: 2.5px solid var(--ink);
   box-shadow: 0 3px 0 rgb(29 42 46 / 45%);
   animation: appear 0.16s 0.28s ease-out backwards;
+}
+
+/* Easier to hit than it looks. */
+.token::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
 }
 
 .token:active {
@@ -183,19 +195,24 @@ button.primary {
 .disc {
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
+  width: 38px;
+  height: 38px;
   border-radius: 50%;
+}
+
+.disc .icon {
+  width: 19px;
+  height: 19px;
 }
 
 .disc small {
   position: absolute;
-  bottom: -13px;
-  padding: 0 7px;
+  bottom: -11px;
+  padding: 0 5px;
   border-radius: 5px;
   background: var(--ink);
   color: #fff;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -222,11 +239,11 @@ button.primary {
   display: grid;
   align-content: center;
   justify-items: center;
-  width: 112px;
-  height: 46px;
-  border-radius: 8px;
+  width: 92px;
+  height: 38px;
+  border-radius: 7px;
   line-height: 1.2;
-  font-size: 13px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -237,8 +254,8 @@ button.primary {
 }
 
 .card .icon {
-  width: 19px;
-  height: 19px;
+  width: 16px;
+  height: 16px;
 }
 
 .card.mine {

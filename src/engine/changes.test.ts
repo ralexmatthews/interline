@@ -71,8 +71,8 @@ describe("changesBetween", () => {
 
   it("reports a load, a delivery and a load thrown away", () => {
     let state = inTurn(["St. Louis", "Chicago"]);
-    state = withOrder(state, "St. Louis", "coal", 1);
-    state = withCargo(state, 0, 0, ["coal"]);
+    state = withOrder(state, "St. Louis", "ore", 1);
+    state = withCargo(state, 0, 0, ["ore"]);
     const load = { type: "load", ...p0, train: 0 } as const;
     expect(after(state, load)).toStrictEqual([
       { kind: "loaded", player: "p0", city: "St. Louis", cargo: "logs" },
@@ -83,13 +83,13 @@ describe("changesBetween", () => {
         kind: "filled",
         player: "p0",
         city: "St. Louis",
-        order: { cargo: "coal", loads: 1 },
+        order: { cargo: "ore", loads: 1, since: 1 },
         pay: 400,
       },
     ]);
-    const dump = { type: "dump", ...p0, train: 0, cargo: "coal" } as const;
+    const dump = { type: "dump", ...p0, train: 0, cargo: "ore" } as const;
     expect(after(state, dump)).toStrictEqual([
-      { kind: "dumped", player: "p0", cargo: "coal" },
+      { kind: "dumped", player: "p0", cargo: "ore" },
     ]);
   });
 

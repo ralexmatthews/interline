@@ -46,7 +46,7 @@ describe("drawOrder", () => {
   const draws: Order[] = [];
   let rng = 1;
   for (let i = 0; i < 20_000; i++) {
-    const [order, next] = drawOrder(DEFAULT_RULES, "logs", "coal", rng);
+    const [order, next] = drawOrder(DEFAULT_RULES, "logs", "ore", 1, rng);
     draws.push(order);
     rng = next;
   }
@@ -72,17 +72,17 @@ describe("drawOrder", () => {
     const cargos = new Set<Cargo>();
     let next = 1;
     for (let i = 0; i < 100; i++) {
-      const [order, after] = drawOrder(DEFAULT_RULES, "logs", null, next);
+      const [order, after] = drawOrder(DEFAULT_RULES, "logs", null, 1, next);
       cargos.add(order.cargo);
       next = after;
     }
-    expect(cargos).toEqual(new Set(["grain", "coal", "oil"]));
+    expect(cargos).toEqual(new Set(["grain", "ore", "oil"]));
   });
 });
 
 describe("payFor", () => {
   const payer = (state: GameState) => (cargo: Cargo, loads: number) =>
-    payFor(state, "p0", { cargo, loads });
+    payFor(state, "p0", { cargo, loads, since: 1 });
 
   it("pays by the size of the order", () => {
     const pay = payer(inTurn(["Kansas City", "Dallas"]));
@@ -97,8 +97,10 @@ describe("payFor", () => {
     expect(pay("logs", 1)).toBe(800);
     expect(pay("logs", 2)).toBe(2000);
     expect(pay("logs", 3)).toBe(4000);
-    expect(pay("coal", 3)).toBe(2000);
-    expect(payFor(state, "p1", { cargo: "logs", loads: 1 })).toBe(400);
+    expect(pay("ore", 3)).toBe(2000);
+    expect(payFor(state, "p1", { cargo: "logs", loads: 1, since: 1 })).toBe(
+      400,
+    );
   });
 
   it("connecting two regions with the same specialty still pays double", () => {
@@ -106,7 +108,22 @@ describe("payFor", () => {
       ["Pittsburgh", "Denver", "Dallas", "Chicago", "Boston", "Seattle"],
       { own: [[...OHIO_VALLEY, ...MOUNTAIN]] },
     );
-    expect(payer(state)("coal", 1)).toBe(800);
+    expect(payer(state)("ore", 1)).toBe(800);
+  });
+
+  it("pays more for each round the order has waited", () => {
+    const state = inTurn(["Kansas City", "Dallas"], {
+      own: [HEARTLAND],
+      round: 6,
+      rules: { orderGrowth: 100 },
+    });
+    const pay = (cargo: Cargo, loads: number, since: number) =>
+      payFor(state, "p0", { cargo, loads, since });
+    expect(pay("ore", 1, 6)).toBe(400);
+    expect(pay("ore", 1, 5)).toBe(500);
+    expect(pay("ore", 3, 1)).toBe(2500);
+    // Only the order's own pay is doubled.
+    expect(pay("logs", 1, 1)).toBe(1300);
   });
 });
 
@@ -157,9 +174,9 @@ describe("canFill", () => {
   });
 
   it("needs every load of the cargo ordered", () => {
-    const order: Order = { cargo: "coal", loads: 2 };
-    expect(canFill(train(["coal", "oil", "coal"]), order)).toBe(true);
-    expect(canFill(train(["coal", "oil"]), order)).toBe(false);
+    const order: Order = { cargo: "ore", loads: 2, since: 1 };
+    expect(canFill(train(["ore", "oil", "ore"]), order)).toBe(true);
+    expect(canFill(train(["ore", "oil"]), order)).toBe(false);
   });
 });
 
@@ -167,9 +184,9 @@ describe("test helpers", () => {
   it("withOrder and withCargo return copies", () => {
     const base = inTurn(["Kansas City", "Dallas"]);
     const before = structuredClone(base);
-    const state = withCargo(withOrder(base, "Omaha", "oil", 3), 1, 0, ["coal"]);
-    expect(state.orders.Omaha).toEqual({ cargo: "oil", loads: 3 });
-    expect(state.players[1]!.trains[0]!.cargo).toEqual(["coal"]);
+    const state = withCargo(withOrder(base, "Omaha", "oil", 3), 1, 0, ["ore"]);
+    expect(state.orders.Omaha).toEqual({ cargo: "oil", loads: 3, since: 1 });
+    expect(state.players[1]!.trains[0]!.cargo).toEqual(["ore"]);
     expect(Object.keys(state.orders)).toEqual([
       ...boardOf(state).cities.keys(),
     ]);

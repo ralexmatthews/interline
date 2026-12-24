@@ -1,11 +1,4 @@
-import { useEffect, useMemo } from "react";
-import {
-  CanvasTexture,
-  CircleGeometry,
-  PlaneGeometry,
-  RingGeometry,
-  SRGBColorSpace,
-} from "three";
+import { CircleGeometry, PlaneGeometry, RingGeometry } from "three";
 import type { Point } from "./geometry.ts";
 import { SCALE, toWorld } from "./space.ts";
 
@@ -59,54 +52,4 @@ export function Stroke(props: {
   );
 }
 
-const TEXT_PX = 64;
 export const FONT = `"Avenir Next", "Segoe UI", system-ui, sans-serif`;
-const PAD = 12;
-
-type Look = { color: string; weight: number };
-
-function drawText(text: string, { color, weight }: Look) {
-  const canvas = document.createElement("canvas");
-  const context = canvas.getContext("2d")!;
-  const font = `${weight} ${TEXT_PX}px ${FONT}`;
-  context.font = font;
-  canvas.width = Math.ceil(context.measureText(text).width) + PAD * 2;
-  canvas.height = Math.ceil(TEXT_PX * 1.4);
-  const { width, height } = canvas;
-  context.font = font;
-  context.textBaseline = "middle";
-  context.fillStyle = color;
-  context.fillText(text, PAD, height / 2);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  return { texture, width, height };
-}
-
-/** Centered on `at`. `size` is the height of the letters' line, in map units. */
-export function Words(
-  props: Look & { text: string; at: Point; size: number; height: number },
-) {
-  const { text, at, size, height, color, weight } = props;
-  const drawn = useMemo(
-    () => drawText(text, { color, weight }),
-    [text, color, weight],
-  );
-  useEffect(() => () => drawn.texture.dispose(), [drawn]);
-  const unit = size / TEXT_PX;
-  return (
-    <mesh
-      geometry={PLANE}
-      position={toWorld(at, height)}
-      scale={[drawn.width * unit * SCALE, 1, drawn.height * unit * SCALE]}
-      renderOrder={1}
-    >
-      <meshBasicMaterial
-        map={drawn.texture}
-        transparent
-        depthWrite={false}
-        toneMapped={false}
-      />
-    </mesh>
-  );
-}

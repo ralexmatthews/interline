@@ -24,6 +24,7 @@ const TEST_RULES: Partial<Rules> = {
   orderPay1: 400,
   orderPay2: 1000,
   orderPay3: 2000,
+  orderGrowth: 0,
   orderShare2: 0.3,
   orderShare3: 0.1,
   specialtyPay: 2,
@@ -95,7 +96,7 @@ export function withOrder(
   loads: number,
 ): GameState {
   const next = structuredClone(state);
-  next.orders[city] = { cargo, loads };
+  next.orders[city] = { cargo, loads, since: Math.max(1, state.round) };
   return next;
 }
 
@@ -171,9 +172,11 @@ export function expectSound(state: GameState): void {
 
   expect(Object.keys(state.orders)).toStrictEqual([...board.cities.keys()]);
   for (const { id: city, makes } of board.cities.values()) {
-    const { cargo, loads } = state.orders[city]!;
+    const { cargo, loads, since } = state.orders[city]!;
     expect(cargo, `order in ${city}`).not.toBe(makes);
     expect([1, 2, 3], `order in ${city}`).toContain(loads);
+    expect(since).toBeGreaterThanOrEqual(1);
+    expect(since).toBeLessThanOrEqual(Math.max(1, state.round));
   }
   const mostTaken = Math.max(
     rules.cityLoads,

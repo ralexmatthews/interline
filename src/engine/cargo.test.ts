@@ -115,9 +115,9 @@ describe("loading", () => {
 
 describe("delivering", () => {
   const ready = () =>
-    withCargo(withOrder(withSlots(start(), 3), "St. Louis", "coal", 2), 0, 0, [
-      "coal",
-      "coal",
+    withCargo(withOrder(withSlots(start(), 3), "St. Louis", "ore", 2), 0, 0, [
+      "ore",
+      "ore",
       "oil",
     ]);
 
@@ -128,10 +128,16 @@ describe("delivering", () => {
     expect(player(next).ledger.deliveries).toBe(1000);
     expect(player(next).delivered).toBe(player(state).delivered + 2);
     expect(train(next).cargo).toStrictEqual(["oil"]);
-    const [order, rng] = drawOrder(state.rules, "logs", "coal", state.rng);
+    const [order, rng] = drawOrder(
+      state.rules,
+      "logs",
+      "ore",
+      state.round,
+      state.rng,
+    );
     expect(next.orders["St. Louis"]).toStrictEqual(order);
     expect(next.rng).toBe(rng);
-    expect(["coal", "logs"]).not.toContain(order.cargo);
+    expect(["ore", "logs"]).not.toContain(order.cargo);
     expectSound(next);
   });
 
@@ -161,23 +167,34 @@ describe("delivering", () => {
         kind: "filled",
         player: "p0",
         city: "Chicago",
-        order: { cargo: "logs", loads: 2 },
+        order: { cargo: "logs", loads: 2, since: 1 },
         pay: 2000,
       },
     ]);
   });
 
+  it("pays for the wait, then starts the new order's wait afresh", () => {
+    const rules = { orderGrowth: 100 };
+    let state = inTurn(["St. Louis", "Dallas"], { round: 4, rules });
+    state = withCargo(withOrder(state, "St. Louis", "ore", 1), 0, 0, ["ore"]);
+    state.orders["St. Louis"]!.since = 1;
+    const next = must(state, deliver());
+    expect(player(next).ledger.deliveries).toBe(700);
+    expect(next.orders["St. Louis"]!.since).toBe(4);
+    expectSound(next);
+  });
+
   it("does not take part of an order", () => {
-    const state = withCargo(withOrder(start(), "St. Louis", "coal", 2), 0, 0, [
-      "coal",
+    const state = withCargo(withOrder(start(), "St. Louis", "ore", 2), 0, 0, [
+      "ore",
     ]);
     expect(refusal(state, deliver())?.code).toBe("not-allowed");
   });
 
   it("does not combine two trains", () => {
-    let state = withOrder(twoTrains(rich()), "St. Louis", "coal", 2);
-    state = withCargo(state, 0, 0, ["coal"]);
-    state = withCargo(state, 0, 1, ["coal"]);
+    let state = withOrder(twoTrains(rich()), "St. Louis", "ore", 2);
+    state = withCargo(state, 0, 0, ["ore"]);
+    state = withCargo(state, 0, 1, ["ore"]);
     for (const index of [0, 1])
       expect(refusal(state, deliver(index))?.code).toBe("not-allowed");
   });
@@ -186,11 +203,11 @@ describe("delivering", () => {
     let state = inTurn(["Dallas", "Chicago"], {
       own: [[["Dallas", "Houston"]]],
     });
-    state = withCargo(withOrder(state, "Houston", "coal", 1), 0, 0, ["coal"]);
+    state = withCargo(withOrder(state, "Houston", "ore", 1), 0, 0, ["ore"]);
     const track = trackId("Dallas", "Houston");
     const next = must(state, { type: "move", player: "p0", train: 0, track });
     expect(train(next).position).toStrictEqual({ at: "city", city: "Houston" });
-    expect(train(next).cargo).toStrictEqual(["coal"]);
+    expect(train(next).cargo).toStrictEqual(["ore"]);
     expect(player(next).ledger.deliveries).toBe(0);
   });
 
@@ -206,7 +223,7 @@ describe("delivering", () => {
 
 describe("throwing away", () => {
   it("throws one load away, at any time on your turn, even partway along a track", () => {
-    const state = withCargo(start(), 0, 0, ["coal", "coal"]);
+    const state = withCargo(start(), 0, 0, ["ore", "ore"]);
     train(state).movesLeft = 0;
     train(state).position = {
       at: "track",
@@ -214,8 +231,8 @@ describe("throwing away", () => {
       to: "Kansas City",
       left: 1,
     };
-    const next = must(state, dump("coal"));
-    expect(train(next).cargo).toStrictEqual(["coal"]);
+    const next = must(state, dump("ore"));
+    expect(train(next).cargo).toStrictEqual(["ore"]);
     expect(player(next).cash).toBe(player(state).cash);
   });
 });
@@ -223,15 +240,15 @@ describe("throwing away", () => {
 describe("the cargo actions offered", () => {
   it("are one load and one delivery a train, and one dump a cargo", () => {
     const state = withCargo(
-      withOrder(withSlots(rich(), 3), "St. Louis", "coal", 2),
+      withOrder(withSlots(rich(), 3), "St. Louis", "ore", 2),
       0,
       0,
-      ["coal", "coal"],
+      ["ore", "ore"],
     );
     const offered = legalActions(state).filter(({ type }) =>
       ["load", "deliver", "dump"].includes(type),
     );
-    expect(offered).toStrictEqual([load(), deliver(), dump("coal")]);
+    expect(offered).toStrictEqual([load(), deliver(), dump("ore")]);
   });
 });
 
@@ -265,7 +282,7 @@ describe("refusals", () => {
     ],
     [
       "loading with full slots",
-      withCargo(start(), 0, 0, ["coal", "oil"]),
+      withCargo(start(), 0, 0, ["ore", "oil"]),
       load(),
       "not-allowed",
       "That train has no room left.",
@@ -279,24 +296,24 @@ describe("refusals", () => {
     ],
     [
       "delivering too few",
-      withOrder(start(), "St. Louis", "coal", 2),
+      withOrder(start(), "St. Louis", "ore", 2),
       deliver(),
       "not-allowed",
-      "St. Louis wants 2 loads of coal.",
+      "St. Louis wants 2 loads of ore.",
     ],
     [
       "delivering none of one",
-      withOrder(start(), "St. Louis", "coal", 1),
+      withOrder(start(), "St. Louis", "ore", 1),
       deliver(),
       "not-allowed",
-      "St. Louis wants 1 load of coal.",
+      "St. Louis wants 1 load of ore.",
     ],
     [
       "dumping what is not aboard",
       start(),
-      dump("coal"),
+      dump("ore"),
       "not-allowed",
-      "That train carries no coal.",
+      "That train carries no ore.",
     ],
     [
       "dumping an unknown cargo",

@@ -171,8 +171,8 @@ describe("tokens and corner plates", () => {
       const placed = layoutPins(three, spotAt(x, 300), toScreen, PHONE, plates);
       const [a, b, c] = three.map(({ key }) => placed.get(key)!);
       expect([b!.y, c!.y]).toEqual([a!.y, a!.y]);
-      expect(b!.x - a!.x).toBeCloseTo(120);
-      expect(c!.x - b!.x).toBeCloseTo(120);
+      expect(b!.x - a!.x).toBeCloseTo(100);
+      expect(c!.x - b!.x).toBeCloseTo(100);
       expect(boxAt(three[0]!, a!).x0).toBeGreaterThanOrEqual(8);
       expect(boxAt(three[2]!, c!).x1).toBeLessThanOrEqual(PHONE.width - 8);
     }

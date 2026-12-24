@@ -10,9 +10,10 @@ import {
   scoreOf,
   type Action,
   type GameState,
+  type Upgrade,
 } from "../engine/index.ts";
 import { deepFreeze, inTurn, must, trackId } from "../engine/testUtils.ts";
-import { extraBuild, givesAwayTheWin } from "./builds.ts";
+import { endingStop, extraBuild, givesAwayTheWin } from "./builds.ts";
 import { decide, newMemories, newMemory, type BotMemory } from "./decide.ts";
 import { pickHome, pickStarter } from "./opening.ts";
 import { MAX_ROUNDS } from "./play.ts";
@@ -77,9 +78,13 @@ function scene(
   state.players[0]!.trains[0]!.cargo = options.held ?? [];
   for (const player of state.players) player.bot = options.style ?? "roamer";
   for (const { id, makes } of boardOf(state).cities.values())
-    state.orders[id] = { cargo: makes === "oil" ? "grain" : "oil", loads: 3 };
+    state.orders[id] = {
+      cargo: makes === "oil" ? "grain" : "oil",
+      loads: 3,
+      since: 1,
+    };
   for (const [city, [cargo, loads]] of Object.entries(options.wants ?? {}))
-    state.orders[city] = { cargo, loads };
+    state.orders[city] = { cargo, loads, since: 1 };
   return state;
 }
 
@@ -214,12 +219,8 @@ describe("decide", () => {
         state.players[0]!.bot = bot;
         return decide(state, newMemory(1)).action;
       };
-      // Only a roamer or a specialist buys a second train first.
-      expect(next(scene({ cash: [3800] }))).toMatchObject(upgrade("train"));
-      // Of those two, only a roamer ever wants speed 10.
-      const fast = scene({ cash: [2300] });
-      Object.assign(fast.players[0]!.trains[0]!, { speed: 7, slots: 3 });
-      expect(next(fast)).toMatchObject(upgrade("speed"));
+      // Only a roamer wants speed first.
+      expect(next(scene({ cash: [9000] }))).toMatchObject(upgrade("speed"));
     },
   );
 
@@ -300,8 +301,8 @@ describe("decide", () => {
     const state = scene({
       own: [[["St. Louis", "Chicago"]]],
       cash: [0],
-      held: ["coal"],
-      wants: { Chicago: ["coal", 1] },
+      held: ["ore"],
+      wants: { Chicago: ["ore", 1] },
     });
     state.players[0]!.trains[0]!.position = {
       at: "track",
@@ -384,7 +385,7 @@ describe("decide", () => {
     const state = scene({
       own: [TO_CHICAGO],
       cash: [0],
-      held: ["coal", "coal"],
+      held: ["ore", "ore"],
       wants: { Chicago: ["logs", 1] },
     });
     const { actions, state: after } = playTurn(state);
@@ -392,7 +393,7 @@ describe("decide", () => {
       type: "dump",
       player: "p0",
       train: 0,
-      cargo: "coal",
+      cargo: "ore",
     });
     expect(actions.length).toBeLessThan(20);
     expect(actions.filter((a) => a.type === "dump")).toHaveLength(1);
@@ -410,8 +411,8 @@ describe("decide", () => {
         }),
         newMemory(1),
       ).action;
-    expect(dumped(["logs", "coal"])).toMatchObject({ cargo: "coal" });
-    expect(dumped(["coal", "logs"])).toMatchObject({ cargo: "coal" });
+    expect(dumped(["logs", "ore"])).toMatchObject({ cargo: "ore" });
+    expect(dumped(["ore", "logs"])).toMatchObject({ cargo: "ore" });
   });
 
   it("keeps cargo when a plan exists", () => {
@@ -419,7 +420,7 @@ describe("decide", () => {
       scene({
         own: [TO_CHICAGO],
         cash: [0],
-        held: ["coal", "grain"],
+        held: ["ore", "grain"],
         wants: { Chicago: ["grain", 1] },
       }),
     );
@@ -433,8 +434,8 @@ describe("decide", () => {
         scene({
           own: [[], [["Kansas City", "St. Louis"]]],
           cash: [cash],
-          held: ["coal"],
-          wants: { "St. Louis": ["coal", 1] },
+          held: ["ore"],
+          wants: { "St. Louis": ["ore", 1] },
         }),
       ).actions.map((a) => a.type);
     expect(at(99)).toStrictEqual(["endTurn"]);
@@ -445,8 +446,8 @@ describe("decide", () => {
     const state = scene({
       own: [[["Dallas", "Houston"]]],
       cash: [0],
-      held: ["coal"],
-      wants: { "St. Louis": ["coal", 1], Houston: ["logs", 1] },
+      held: ["ore"],
+      wants: { "St. Louis": ["ore", 1], Houston: ["logs", 1] },
     });
     const second = newTrain(state.rules, "Dallas");
     second.cargo = ["logs"];
@@ -459,66 +460,79 @@ describe("decide", () => {
 });
 
 describe("upgrades", () => {
-  const bought = (options: Parameters<typeof scene>[0]) =>
-    playTurn(scene({ round: 2, ...options })).actions.flatMap((a) =>
+  /** `spent` is what earlier upgrades cost. */
+  const bought = ({
+    spent = 0,
+    ...options
+  }: Parameters<typeof scene>[0] & { spent?: number } = {}) => {
+    const state = scene({ round: 2, ...options });
+    state.players[0]!.ledger.upgrades = spent;
+    return playTurn(state).actions.flatMap((a) =>
       a.type === "upgrade" ? [a.upgrade] : [],
     );
+  };
 
-  it("keeps $300 back", () => {
-    expect(bought({ style: "homebody", cash: [1300] })).toStrictEqual([
-      "speed",
-    ]);
-    expect(bought({ style: "homebody", cash: [1299] })).toStrictEqual(["slot"]);
-    // Without land grants, which could pay for it later in the turn.
+  it.each<[BotStyle, Upgrade]>([
+    ["roamer", "speed"],
+    ["homebody", "train"],
+    ["hauler", "slot"],
+    ["specialist", "crew"],
+    ["sprawler", "crew"],
+  ])("starts a %s with the %s", (style, first) => {
+    expect(bought({ style, cash: [9000] })).toStrictEqual([first]);
+  });
+
+  it("waits for its first choice rather than buy a cheaper one", () => {
+    // A train is $3,500 here, and everything else is $1,000 or less.
     const rules = { landGrant: 0 };
-    expect(bought({ style: "homebody", cash: [1050], rules })).toStrictEqual([
-      "slot",
-    ]);
-    expect(bought({ style: "homebody", cash: [1049], rules })).toStrictEqual(
+    expect(bought({ style: "homebody", cash: [3000], rules })).toStrictEqual(
       [],
     );
   });
 
-  it("goes by the prices in the rules", () => {
-    const rules = { speedCosts: [500, 2000] };
-    expect(bought({ style: "homebody", cash: [800], rules })).toStrictEqual([
+  it("buys something else once its first choice would come too late", () => {
+    // 2 players: 6 turns left in round 8, and a train needs 7.
+    expect(bought({ style: "homebody", cash: [9000], round: 8 })).toStrictEqual(
+      ["speed"],
+    );
+  });
+
+  it.each(styles)("later buys what it can afford, as %s", (style) => {
+    const next = (cash: number) => bought({ style, cash: [cash], spent: 1 });
+    expect(next(9000)).toStrictEqual(["crew"]);
+    const rules = { crewCost: 9000, landGrant: 0 };
+    expect(bought({ style, cash: [1300], spent: 1, rules })).toStrictEqual([
       "speed",
     ]);
   });
 
-  it("buys one a turn, in the style's order", () => {
-    const first = (style: BotStyle) => bought({ style, cash: [9000] });
-    expect(first("sprawler")).toStrictEqual(["crew"]);
-    expect(first("roamer")).toStrictEqual(["train"]);
-    expect(first("specialist")).toStrictEqual(["train"]);
-    expect(first("homebody")).toStrictEqual(["train"]);
-    expect(first("hauler")).toStrictEqual(["train"]);
+  it("keeps $300 back", () => {
+    const rules = { landGrant: 0 };
+    const roamer = (cash: number) =>
+      bought({ style: "roamer", cash: [cash], rules });
+    expect(roamer(1300)).toStrictEqual(["speed"]);
+    expect(roamer(1299)).toStrictEqual([]);
   });
 
-  it("buys the faster speed only when the style wants it", () => {
-    const next = (style: BotStyle) => {
-      const state = scene({ style, cash: [2300], round: 2 });
-      state.players[0]!.trains[0]!.speed = 7;
-      state.players[0]!.trains[0]!.slots = 3;
-      state.players[0]!.hasCrew = true;
-      return decide(state, newMemory(1)).action;
-    };
-    expect(next("hauler")).toMatchObject(upgrade("speed"));
-    expect(next("sprawler").type).not.toBe("upgrade");
+  it("goes by the prices in the rules", () => {
+    const rules = { speedCosts: [500, 2000] };
+    expect(bought({ style: "roamer", cash: [800], rules })).toStrictEqual([
+      "speed",
+    ]);
   });
 
   it("stops when too few turns are left", () => {
     // 2 players: 5 turns left in round 9, 4 in round 10.
     const late = (round: number) =>
-      bought({ style: "homebody", cash: [1300], round });
+      bought({ style: "roamer", cash: [1300], round });
     expect(late(9)).toStrictEqual(["speed"]);
     expect(late(10)).toStrictEqual([]);
   });
 
-  it("needs a capital", () => {
+  it("buys in any city", () => {
     expect(
       bought({ style: "homebody", cash: [9000], home: "St. Louis" }),
-    ).toStrictEqual([]);
+    ).toStrictEqual(["train"]);
   });
 });
 
@@ -554,8 +568,8 @@ describe("givesAwayTheWin", () => {
           home: "Jackson",
           cash: [1000, rivalCash],
           round: 5,
-          held: ["coal"],
-          wants: { Memphis: ["coal", 1] },
+          held: ["ore"],
+          wants: { Memphis: ["ore", 1] },
         });
         if (when === "as an extra build")
           state.players[0]!.trains[0]!.movesLeft = 0;
@@ -778,6 +792,28 @@ describe("a leader whose own network is boxed in", () => {
   });
 });
 
+describe("a leader cut off from the last regions", () => {
+  // Every region is linked inside, and one of them to nothing else.
+  it.each(["Heartland", "Great Lakes", "Texas/Oklahoma", "Gulf"])(
+    "goes to an end of the missing track its train can reach, %s",
+    (island) => {
+      const train = island === "Heartland" ? "Houston" : "Omaha";
+      const state = scene({ home: train, cash: [20_000, 0], round: 12 });
+      const board = boardOf(state);
+      const isIsland = (city: CityId) =>
+        board.cities.get(city)!.region === island;
+      for (const { id, from, to } of board.tracks.values())
+        if (isIsland(from) === isIsland(to)) state.owners[id] = "p1";
+      // Boxed in at home.
+      for (const id of board.tracksAt.get(train)!) state.owners[id] = "p1";
+      expect(allSettled(state)).toBe(false);
+      const stop = endingStop(state, "p0");
+      expect(stop).not.toBeNull();
+      expect(isIsland(stop!.city)).toBe(false);
+    },
+  );
+});
+
 describe("opening", () => {
   const fresh = (seed: number) =>
     createGame({
@@ -795,36 +831,7 @@ describe("opening", () => {
       expect(pickHome(state, "roamer", seed)[0]).not.toBe(first);
   });
 
-  it("prefers a home away from rivals", () => {
-    const inGreatLakes = (rivalHome: CityId) => {
-      const state = scene();
-      state.phase = { kind: "chooseHome" };
-      state.players[0]!.home = rivalHome;
-      state.players[1]!.home = null;
-      const { cities } = boardOf(state);
-      return Array.from({ length: 200 }, (_, seed) =>
-        pickHome(state, "roamer", seed),
-      ).filter(([city]) => cities.get(city)!.region === "Great Lakes").length;
-    };
-    expect(inGreatLakes("Chicago")).toBeLessThan(inGreatLakes("Dallas") / 2);
-  });
-
-  it("prefers a capital", () => {
-    const state = scene();
-    state.phase = { kind: "chooseHome" };
-    for (const player of state.players) player.home = null;
-    // So that orders count for nothing.
-    state.rules.orderPay1 = 0;
-    for (const order of Object.values(state.orders)) order.loads = 1;
-    const { cities } = boardOf(state);
-    const capitals = Array.from({ length: 400 }, (_, seed) =>
-      pickHome(state, "roamer", seed),
-    ).filter(([city]) => cities.get(city)!.isCapital);
-    // Under half without the bonus.
-    expect(capitals.length).toBeGreaterThan(300);
-  });
-
-  it("prefers starter track in the home region", () => {
+  it("only picks starter track in the home region", () => {
     const state = scene({ home: "Little Rock" });
     state.phase = { kind: "starterTrack", pick: 0 };
     // So that orders count for nothing.
@@ -837,7 +844,7 @@ describe("opening", () => {
         (city) => cities.get(city)!.region === "Gulf",
       ),
     );
-    expect(local.length).toBeGreaterThan(150);
+    expect(local).toHaveLength(200);
   });
 
   it("places starter track without any cash", () => {

@@ -10,7 +10,6 @@ import {
   labelSpots,
   pickAt,
   type Rect,
-  regionNameSpots,
   regionPatch,
   trainSpot,
   trainSpots,
@@ -184,27 +183,6 @@ describe("drawing", () => {
           }),
         ).toBe(true);
     }
-  });
-
-  it.each(BOARDS)("keeps region names off cities and labels, %i", (_n, b) => {
-    const labels = labelSpots(b);
-    const names = regionNameSpots(b, labels);
-    expect([...names.keys()]).toStrictEqual([...b.regions]);
-    const taken = [
-      ...labels.values(),
-      ...[...b.cities.values()].map(({ x, y }) => ({
-        x0: x - CITY_SIZE,
-        x1: x + CITY_SIZE,
-        y0: y - CITY_SIZE,
-        y1: y + CITY_SIZE,
-      })),
-    ];
-    const hits = [...names].filter(([, a]) =>
-      taken.some(
-        (c) => a.x0 < c.x1 && c.x0 < a.x1 && a.y0 < c.y1 && c.y0 < a.y1,
-      ),
-    );
-    expect(hits).toStrictEqual([]);
   });
 
   it.each(BOARDS)("frames every city and its name, %i", (_n, b) => {

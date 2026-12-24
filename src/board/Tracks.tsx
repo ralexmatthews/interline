@@ -14,25 +14,44 @@ import { ACCENT, PAPER, playerColor, POST, RAIL, TIES } from "../ui/colors.ts";
 import { dotsOf, endsOf } from "./geometry.ts";
 import { Many, type Copy } from "./Many.tsx";
 import { Stroke } from "./shapes.tsx";
-import { LAYER, toWorld } from "./space.ts";
+import { LAYER, PIECES, toWorld } from "./space.ts";
 
 const BOX = new BoxGeometry(1, 1, 1);
-const POST_SHAPE = new CylinderGeometry(0.2, 0.2, 0.08, 18);
+const POST_SHAPE = new CylinderGeometry(0.2 * PIECES, 0.2 * PIECES, 0.08, 18);
 const PAINT = new MeshStandardMaterial({ roughness: 0.85 });
+/** For track nobody has built. */
+const FAINT = new MeshStandardMaterial({
+  roughness: 0.85,
+  transparent: true,
+  opacity: 0.6,
+  depthWrite: false,
+});
 /** Bed and rails stop at the city's disc. */
-const CITY_GAP = 0.45;
+const CITY_GAP = 0.45 * PIECES;
 
-const BARE = { every: 0.42, size: [0.1, 0.05, 0.38], height: 0.045 } as const;
-const BUILT = { every: 0.3, size: [0.11, 0.05, 0.6], height: 0.1 } as const;
+const BARE = {
+  every: 0.42,
+  size: [0.1 * PIECES, 0.05, 0.38 * PIECES],
+  height: 0.045,
+} as const;
+const BUILT = {
+  every: 0.3 * PIECES,
+  size: [0.11 * PIECES, 0.05, 0.6 * PIECES],
+  height: 0.1,
+} as const;
+const BED = 0.86 * PIECES;
+const RAILS = { apart: 0.19 * PIECES, width: 0.055 * PIECES };
 
 function layTracks(
   board: Board,
   owners: GameState["owners"],
   open: ReadonlySet<TrackId>,
 ) {
+  const faint: Copy[] = [];
   const flat: Copy[] = [];
   const raised: Copy[] = [];
   const posts: Copy[] = [];
+  const faintPosts: Copy[] = [];
   for (const track of board.tracks.values()) {
     const [from, to] = endsOf(board, track);
     const a = new Vector3(...toWorld(from));
@@ -56,30 +75,31 @@ function layTracks(
     });
     const owner = owners[track.id] ?? null;
     const { every, size, height } = owner === null ? BARE : BUILT;
-    const bare = open.has(track.id) ? TIES.open : TIES.bare;
+    const isOpen = open.has(track.id);
+    const bare = isOpen ? TIES.open : TIES.bare;
     const ties = Math.floor(reach / every);
     for (let i = 0; i < ties; i++) {
       const along = (i + 0.5 - ties / 2) * every;
       const color = owner === null ? bare : TIES.built;
-      const list = owner === null ? flat : raised;
+      const list = owner !== null ? raised : isOpen ? flat : faint;
       list.push(piece([along, height, 0], size, color));
     }
     if (owner !== null) {
       raised.push(
-        piece([0, 0.04, 0], [reach, 0.07, 0.86], playerColor(owner)),
-        piece([0, 0.16, -0.19], [reach, 0.07, 0.055], RAIL),
-        piece([0, 0.16, 0.19], [reach, 0.07, 0.055], RAIL),
+        piece([0, 0.04, 0], [reach, 0.07, BED], playerColor(owner)),
+        piece([0, 0.16, -RAILS.apart], [reach, 0.07, RAILS.width], RAIL),
+        piece([0, 0.16, RAILS.apart], [reach, 0.07, RAILS.width], RAIL),
       );
     }
     for (const dot of dotsOf(board, track))
-      posts.push({
+      (owner === null && !isOpen ? faintPosts : posts).push({
         matrix: new Matrix4().setPosition(
           ...toWorld(dot, owner === null ? 0.06 : 0.2),
         ),
-        color: owner === null ? (open.has(track.id) ? bare : POST) : PAPER,
+        color: owner === null ? (isOpen ? bare : POST) : PAPER,
       });
   }
-  return { flat, raised, posts };
+  return { faint, flat, raised, posts, faintPosts };
 }
 
 export function Tracks(props: {
@@ -92,7 +112,7 @@ export function Tracks(props: {
   const { board, game, open, selected } = props;
   // Every action makes a new `owners`, but few change it.
   const owners = JSON.stringify(game.owners);
-  const { flat, raised, posts } = useMemo(
+  const { faint, flat, raised, posts, faintPosts } = useMemo(
     () => layTracks(board, JSON.parse(owners), open),
     [board, owners, open],
   );
@@ -103,11 +123,13 @@ export function Tracks(props: {
         <Stroke
           from={endsOf(board, chosen)[0]}
           to={endsOf(board, chosen)[1]}
-          width={13}
+          width={13 * PIECES}
           color={ACCENT}
           height={LAYER.highlight}
         />
       )}
+      <Many geometry={BOX} material={FAINT} copies={faint} />
+      <Many geometry={POST_SHAPE} material={FAINT} copies={faintPosts} />
       <Many geometry={BOX} material={PAINT} copies={flat} />
       <Many geometry={BOX} material={PAINT} copies={raised} castShadow />
       <Many geometry={POST_SHAPE} material={PAINT} copies={posts} />

@@ -52,33 +52,30 @@ describe("the log", () => {
       "Ann drives the Golden Spike. Round 9 is the last.",
     ],
     [
-      { kind: "loaded", ...p0, city: "Pittsburgh", cargo: "coal" },
-      "Ann loads coal in Pittsburgh",
+      { kind: "loaded", ...p0, city: "Pittsburgh", cargo: "ore" },
+      "Ann loads ore in Pittsburgh",
     ],
     [
       {
         kind: "filled",
         ...p0,
         city: "Omaha",
-        order: { cargo: "coal", loads: 2 },
+        order: { cargo: "ore", loads: 2, since: 1 },
         pay: 1000,
       },
-      "Ann delivers 2 loads of coal to Omaha for $1,000",
+      "Ann delivers 2 loads of ore to Omaha for $1,000",
     ],
     [
       {
         kind: "filled",
         ...p0,
         city: "Omaha",
-        order: { cargo: "logs", loads: 1 },
+        order: { cargo: "logs", loads: 1, since: 1 },
         pay: 400,
       },
       "Ann delivers 1 load of logs to Omaha for $400",
     ],
-    [
-      { kind: "dumped", ...p0, cargo: "coal" },
-      "Ann throws away 1 load of coal",
-    ],
+    [{ kind: "dumped", ...p0, cargo: "ore" }, "Ann throws away 1 load of ore"],
     [
       { kind: "connected", ...p0, region: "Great Lakes" },
       "Ann connects Great Lakes and gets 2 loads a turn from its cities",

@@ -8,14 +8,21 @@ type Line = [number, number][];
 export const LAND = outline.land as Line[];
 export const STATE_LINES = outline.borders as Line[];
 
-export function onLand({ x, y }: Point): boolean {
-  return LAND.some((ring) => {
-    let inside = false;
-    ring.forEach(([ax, ay], i) => {
+/** Where each ring crosses this height. */
+const crossingsAt = (y: number): number[][] =>
+  LAND.map((ring) =>
+    ring.flatMap(([ax, ay], i) => {
       const [bx, by] = ring.at(i - 1)!;
-      if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax)
-        inside = !inside;
-    });
-    return inside;
-  });
+      return ay > y !== by > y ? [((bx - ax) * (y - ay)) / (by - ay) + ax] : [];
+    }),
+  );
+
+/** The last one asked for: points are mostly checked row by row. */
+let row = { y: NaN, crossings: [] as number[][] };
+
+export function onLand({ x, y }: Point): boolean {
+  if (row.y !== y) row = { y, crossings: crossingsAt(y) };
+  return row.crossings.some(
+    (ring) => ring.filter((crossing) => x < crossing).length % 2 === 1,
+  );
 }

@@ -1,4 +1,5 @@
 import type { Cargo } from "../data/railMap.ts";
+import { CARGO_COLORS } from "./colors.ts";
 
 const GRAIN = [
   "M12 1c2 2.1 2 4.7 0 6.8c-2-2.1-2-4.7 0-6.8z",
@@ -9,7 +10,7 @@ const GRAIN = [
   ]),
 ].join("");
 
-const COAL = [
+const ORE = [
   "M7.6 10.4 8.6 5.2 12.8 2.8 17 4.9 17.8 9.2 13.4 11.4z",
   "M1.8 20.6 1.4 15.8 4.8 12.2 9.6 12.6 11.6 16.6 10 21z",
   "M13 21 13.4 15.8 16.4 12.8 20.6 12 22.8 16.4 21.6 21z",
@@ -36,15 +37,21 @@ const LOGS = [
 /** For a 24 x 24 box, to be filled. */
 export const CARGO_PATHS: Record<Cargo, string> = {
   grain: GRAIN,
-  coal: COAL,
+  ore: ORE,
   oil: OIL,
   logs: LOGS,
 };
 
 export function CargoIcon({ cargo }: { cargo: Cargo }) {
+  const { fill, mark } = CARGO_COLORS[cargo];
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
-      <path d={CARGO_PATHS[cargo]} fill="currentColor" />
+    <svg
+      className="icon cargo"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      style={{ background: fill }}
+    >
+      <path d={CARGO_PATHS[cargo]} fill={mark} />
     </svg>
   );
 }

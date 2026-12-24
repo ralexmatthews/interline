@@ -119,7 +119,7 @@ export function BoardView({ game }: { game: GameState }) {
           <planeGeometry args={[400, 400]} />
         </mesh>
         <Land />
-        <Regions board={board} labels={labels} />
+        <Regions board={board} />
         {trip && (
           <RouteLine
             board={board}
@@ -138,7 +138,12 @@ export function BoardView({ game }: { game: GameState }) {
           game={game}
           selected={selection?.kind === "city" ? selection.city : null}
         />
-        <CityCards board={board} orders={game.orders} labels={labels} />
+        <CityCards
+          board={board}
+          game={game}
+          viewer={game.players[viewer]!.id}
+          labels={labels}
+        />
         <Trains board={board} game={game} selected={train} />
         <Camera board={board} turn={turn} start={start} follow={follow} />
         <TokenDriver drawRef={drawRef} />

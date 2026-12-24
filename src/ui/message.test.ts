@@ -18,10 +18,12 @@ function message(game: GameState, selection: Selection | null = null) {
 describe("the message bar", () => {
   it("walks a player through setup", () => {
     let game = newGame(2);
-    expect(message(game)).toBe("P0: tap a city to make it your home.");
+    expect(message(game)).toBe("P0: tap a capital to make it your home.");
     game = must(game, { type: "chooseHome", player: "p0", city: "Dallas" });
     game = must(game, { type: "chooseHome", player: "p1", city: "Chicago" });
-    expect(message(game)).toBe("P0: place 3 more free tracks. Tap the ties.");
+    expect(message(game)).toBe(
+      "P0: place 3 more free tracks in Texas/Oklahoma. Tap the ties.",
+    );
   });
 
   it("says where a city is while a home is being picked", () => {
@@ -36,18 +38,30 @@ describe("the message bar", () => {
 
   it("says what a city makes and wants during play", () => {
     let game = inTurn(["Dallas", "Chicago"]);
-    game = withOrder(game, "Omaha", "coal", 2);
+    game = withOrder(game, "Omaha", "ore", 2);
     game.players[0]!.trains[0]!.position = { at: "city", city: "Omaha" };
     expect(message(game, { kind: "city", city: "Omaha" })).toBe(
-      "Omaha makes logs and wants 2 loads of coal for $1,000.",
+      "Omaha makes logs and wants 2 loads of ore for $1,000.",
+    );
+  });
+
+  it("says how fast an order gains value", () => {
+    let game = inTurn(["Omaha", "Chicago"], {
+      round: 3,
+      rules: { orderGrowth: 100 },
+    });
+    game = withOrder(game, "Omaha", "ore", 1);
+    game.orders.Omaha!.since = 1;
+    expect(message(game, { kind: "city", city: "Omaha" })).toBe(
+      "Omaha makes logs and wants 1 load of ore for $600, up $100 a round.",
     );
   });
 
   it("adds the city's cargo to a trip that ends somewhere else", () => {
     let game = inTurn(["Dallas", "Chicago"]);
-    game = withOrder(game, "Omaha", "coal", 2);
+    game = withOrder(game, "Omaha", "ore", 2);
     expect(message(game, { kind: "city", city: "Omaha" })).toMatch(
-      /^To Omaha: .+\. Omaha makes logs and wants 2 loads of coal for \$1,000\.$/,
+      /^To Omaha: .+\. Omaha makes logs and wants 2 loads of ore for \$1,000\.$/,
     );
   });
 

@@ -310,7 +310,7 @@ describe("Go", () => {
 });
 
 describe("a ride past an order", () => {
-  /** A train holding coal in Kansas City, riding to Chicago. */
+  /** A train holding ore in Kansas City, riding to Chicago. */
   function riding(wanted: number) {
     let state = inTurn(["Kansas City", "Dallas"], {
       own: [
@@ -320,9 +320,9 @@ describe("a ride past an order", () => {
         ],
       ],
     });
-    state = withOrder(state, "St. Louis", "coal", wanted);
+    state = withOrder(state, "St. Louis", "ore", wanted);
     state = withOrder(state, "Chicago", "oil", 1);
-    state = withCargo(state, 0, 0, ["coal"]);
+    state = withCargo(state, 0, 0, ["ore"]);
     const { store } = resuming(state);
     store.getState().select({ kind: "city", city: "Chicago" });
     return store;
@@ -347,7 +347,7 @@ describe("a ride past an order", () => {
     expect(store.getState()).toMatchObject({
       going: false,
       selection: { kind: "city", city: "Chicago" },
-      notice: "St. Louis wants 1 load of coal. Deliver it, or ride on.",
+      notice: "St. Louis wants 1 load of ore. Deliver it, or ride on.",
     });
   });
 

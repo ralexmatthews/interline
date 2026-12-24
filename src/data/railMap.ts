@@ -4,7 +4,7 @@ export type CityId = string;
 export type RegionId = string;
 /** Index into rail-map.json `tracks`. */
 export type TrackId = number;
-export const CARGOS = ["grain", "coal", "oil", "logs"] as const;
+export const CARGOS = ["grain", "ore", "oil", "logs"] as const;
 export type Cargo = (typeof CARGOS)[number];
 export type City = {
   id: CityId;

@@ -19,7 +19,7 @@ import { endingStop, extraBuild, givesAwayTheWin } from "./builds.ts";
 import { pickHome, pickStarter } from "./opening.ts";
 import { planTrain } from "./planner.ts";
 import { routesFrom, turnsLeft } from "./routes.ts";
-import { STYLES, type BotStyle, type StyleTraits } from "./styles.ts";
+import { STYLES, type BotStyle } from "./styles.ts";
 
 /** One player's. Only the opening uses `rng`. */
 export type BotMemory = {
@@ -32,18 +32,19 @@ export type BotMemory = {
 const UPGRADE_RESERVE = 300;
 
 type Purchase = {
-  wish: keyof StyleTraits["upgrades"];
   upgrade: Upgrade;
+  /** Not worth it with fewer turns left than this. */
+  turns: number;
   /** Which step of `speeds` the train must be on. */
   speedStep?: number;
 };
-/** The first one wanted and affordable is bought. */
+/** After its style's first upgrade, a bot buys the first it can afford. */
 const PURCHASES: Purchase[] = [
-  { wish: "crew", upgrade: "crew" },
-  { wish: "train", upgrade: "train" },
-  { wish: "speed7", upgrade: "speed", speedStep: 0 },
-  { wish: "slot", upgrade: "slot" },
-  { wish: "speed10", upgrade: "speed", speedStep: 1 },
+  { upgrade: "crew", turns: 8 },
+  { upgrade: "train", turns: 7 },
+  { upgrade: "speed", turns: 5, speedStep: 0 },
+  { upgrade: "slot", turns: 6 },
+  { upgrade: "speed", turns: 6, speedStep: 1 },
 ];
 
 export function newMemory(seed: number): BotMemory {
@@ -77,10 +78,15 @@ function nextUpgrade(
   style: BotStyle,
   turns: number,
 ): Upgrade | null {
-  const wishes = STYLES[style].upgrades;
   const step = rules.speeds.indexOf(train.speed);
-  const purchase = PURCHASES.find(({ wish, upgrade, speedStep }) => {
-    if (turns < (wishes[wish] ?? Infinity)) return false;
+  const inTime = PURCHASES.filter((purchase) => turns >= purchase.turns);
+  const { firstUpgrade } = STYLES[style];
+  // Waits for its first, even while it could afford another.
+  const waiting =
+    player.ledger.upgrades === 0 &&
+    inTime.some(({ upgrade }) => upgrade === firstUpgrade);
+  const purchase = inTime.find(({ upgrade, speedStep }) => {
+    if (waiting && upgrade !== firstUpgrade) return false;
     if (speedStep !== undefined && speedStep !== step) return false;
     const price = upgradePrice(rules, player, train, upgrade);
     return price !== null && player.cash >= price + UPGRADE_RESERVE;
@@ -118,7 +124,7 @@ function trainAction(
       : null;
   if (position.at === "track") return move(position.track);
 
-  if (!upgraded && board.cities.get(position.city)!.isCapital) {
+  if (!upgraded) {
     const turns = turnsLeft(state);
     const upgrade = nextUpgrade(rules, player, train, style, turns);
     if (upgrade)

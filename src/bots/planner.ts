@@ -107,9 +107,9 @@ function salesFor(state: GameState, slots: number, style: BotStyle) {
   return [...boardOf(state).cities.values()].map(
     ({ id, region }): Sale | null => {
       const order = state.orders[id]!;
-      const { cargo, loads } = order;
+      const { cargo, loads, since } = order;
       if (loads > slots) return null;
-      const key = `${cargo} ${loads}`;
+      const key = `${cargo} ${loads} ${since}`;
       const pay = pays.get(key) ?? payFor(state, player, order);
       pays.set(key, pay);
       let value = pay;

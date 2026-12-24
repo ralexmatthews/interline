@@ -13,8 +13,8 @@ export type Pin = { key: string } & (
 export type Placed = Point & { turn: number };
 
 /** Reach from the middle of each kind of token, with its price below it. */
-const DISC: Rect = { x0: -27, x1: 27, y0: -27, y1: 40 };
-const WIDE: Rect = { x0: -62, x1: 62, y0: -27, y1: 40 };
+const DISC: Rect = { x0: -21, x1: 21, y0: -21, y1: 32 };
+const WIDE: Rect = { x0: -56, x1: 56, y0: -21, y1: 32 };
 const SIZES: Record<Pin["kind"], Rect> = {
   arrow: DISC,
   workshop: DISC,
@@ -22,16 +22,16 @@ const SIZES: Record<Pin["kind"], Rect> = {
   train: DISC,
   build: DISC,
   ride: WIDE,
-  cargo: { x0: -56, x1: 56, y0: -23, y1: 23 },
+  cargo: { x0: -46, x1: 46, y0: -19, y1: 19 },
 };
-const TRAIN: Rect = { x0: -45, x1: 45, y0: -34, y1: 26 };
-const RING = 102;
+const TRAIN: Rect = { x0: -34, x1: 34, y0: -26, y1: 20 };
+const RING = 76;
 const RING_GAP = 0.9;
 /** Neighbors on the ring need this much between their middles. */
-const CHORD = 88;
+const CHORD = 68;
 const GAP = 8;
 /** Below the city, so its dot stays in view. */
-const DROP = 48;
+const DROP = 36;
 
 export const boxAt = ({ kind }: Pin, { x, y }: Point): Rect => {
   const { x0, x1, y0, y1 } = SIZES[kind];
@@ -131,7 +131,7 @@ export function layoutPins(
         : 0;
       if (
         pin.kind === "arrow" ||
-        (pin.kind !== "ride" && away(spot) < RING + 40)
+        (pin.kind !== "ride" && away(spot) < RING + 30)
       )
         ring.push({ pin, turn });
       else if (pin.kind === "build" || !onScreen(spot))

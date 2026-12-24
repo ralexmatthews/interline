@@ -19,7 +19,7 @@ const at = (city: string) => {
 /** Every city wants 1 load of logs, except where told otherwise. */
 function logsWanted(state: GameState): GameState {
   for (const city of Object.keys(state.orders))
-    state.orders[city] = { cargo: "logs", loads: 1 };
+    state.orders[city] = { cargo: "logs", loads: 1, since: 1 };
   return state;
 }
 
@@ -52,7 +52,7 @@ describe("open orders", () => {
     expect(orders).toHaveLength(boardFor(2).cities.size);
     expect(orders[0]).toStrictEqual({
       city: "Dallas",
-      order: { cargo: "logs", loads: 1 },
+      order: { cargo: "logs", loads: 1, since: 1 },
       pay: 400,
       away: 0,
       ready: false,
@@ -64,10 +64,10 @@ describe("open orders", () => {
   });
 
   it("puts the orders the train can fill on top, nearest of those first", () => {
-    let game = withOrder(start(), "Chicago", "coal", 2);
-    game = withOrder(game, "Houston", "coal", 1);
-    game = withOrder(game, "Dallas", "coal", 3);
-    game = withCargo(game, 0, 0, ["coal", "coal"]);
+    let game = withOrder(start(), "Chicago", "ore", 2);
+    game = withOrder(game, "Houston", "ore", 1);
+    game = withOrder(game, "Dallas", "ore", 3);
+    game = withCargo(game, 0, 0, ["ore", "ore"]);
     expect(names(game).slice(0, 3)).toEqual(["Houston", "Chicago", "Dallas"]);
     expect(openOrders(game, 0).map((o) => o.ready)).toEqual([
       true,
@@ -132,8 +132,8 @@ describe("money that floats up", () => {
 
   it("shows the pay for an order at its city", () => {
     let before = inTurn(["Dallas", "Chicago"]);
-    before = withOrder(before, "Dallas", "coal", 2);
-    before = withCargo(before, 0, 0, ["coal", "coal"]);
+    before = withOrder(before, "Dallas", "ore", 2);
+    before = withCargo(before, 0, 0, ["ore", "ore"]);
     const action = { type: "deliver", player: "p0", train: 0 } as const;
     const after = must(before, action);
     expect(floatsBetween(before, after, action)).toEqual([

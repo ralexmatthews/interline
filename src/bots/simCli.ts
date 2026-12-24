@@ -1,6 +1,7 @@
 import {
   DEFAULT_RULES,
   nextInt,
+  UPGRADES,
   type RngState,
   type Rules,
 } from "../engine/index.ts";
@@ -64,10 +65,14 @@ function playMany({ players, games, seed, rules }: ReturnType<typeof parse>) {
 }
 
 function report(summary: Summary): string {
-  const { rounds, styles, firstConnectedWins, slotFirst } = summary;
-  const orNone = (n: number, text: string) => (Number.isNaN(n) ? "none" : text);
+  const { rounds, styles, firstConnectedWins, firstUpgrades } = summary;
   const connectors = `win/fair ${firstConnectedWins.toFixed(2)}`;
-  const slots = `${(100 * slotFirst).toFixed(1)}%`;
+  const upgrades = UPGRADES.flatMap((name) => {
+    const first = firstUpgrades[name];
+    if (!first) return [];
+    const share = `${(100 * first.share).toFixed(0)}%`;
+    return `  ${name.padEnd(12)} win/fair ${first.winVsFair.toFixed(2)}  bought by ${share}`;
+  });
   const rows = (Object.keys(STYLES) as BotStyle[]).flatMap((name) => {
     const style = styles[name];
     if (!style) return [];
@@ -82,8 +87,9 @@ function report(summary: Summary): string {
     `  loads   ${summary.loads.toFixed(1)}`,
     `  tracks  ${summary.tracks.toFixed(1)}`,
     `  regions ${summary.regions.toFixed(2)}`,
-    `first to connect    ${orNone(firstConnectedWins, connectors)}`,
-    `slot bought first   ${orNone(slotFirst, slots)}`,
+    `first to connect    ${Number.isNaN(firstConnectedWins) ? "none" : connectors}`,
+    "first upgrade:",
+    ...upgrades,
     "styles:",
     ...rows,
   ].join("\n");

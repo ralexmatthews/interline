@@ -33,7 +33,11 @@ function homes(style: BotStyle, specialty: boolean): number {
 /** Every city wants one load of something it cannot get nearby. */
 function quiet(state: GameState): GameState {
   for (const { id, makes } of boardOf(state).cities.values())
-    state.orders[id] = { cargo: makes === "oil" ? "coal" : "oil", loads: 1 };
+    state.orders[id] = {
+      cargo: makes === "oil" ? "ore" : "oil",
+      loads: 1,
+      since: 1,
+    };
   return state;
 }
 
@@ -58,22 +62,35 @@ describe("pickHome", () => {
     expect(picks(wanting)).toBeGreaterThan(picks(state));
   });
 
+  it("leans away from the homes of rivals", () => {
+    const beside = (rival: string) => {
+      const state = quiet(fresh(6, 1));
+      state.players[0]!.home = rival;
+      state.current = 1;
+      return seeds(200).map((seed) => pickHome(state, "roamer", seed)[0]);
+    };
+    const count = (picks: string[], home: string) =>
+      picks.filter((city) => city === home).length;
+    const farOff = beside("Seattle");
+    expect(count(beside("Dallas"), "Kansas City")).toBeLessThan(
+      count(farOff, "Kansas City"),
+    );
+    // A lean, not a rule: luck still leads to different homes.
+    expect(new Set(farOff).size).toBeGreaterThan(1);
+  });
+
   it("ignores an order more than 8 spaces away", () => {
-    // Of the cities making logs, Jacksonville is 3 spaces from Miami, Nashville
-    // 8 and Memphis 9.
-    const picks = (rivals: string[], loads: number) => {
-      const state = withOrder(quiet(fresh(3, 1)), "Miami", "logs", loads);
-      rivals.forEach((home, i) => (state.players[i + 1]!.home = home));
+    // Kansas City is the only capital making logs: 8 spaces from Charlotte, and
+    // 11 from Tampa.
+    const picks = (wanting: string, loads: number) => {
+      const state = withOrder(quiet(fresh(3, 1)), wanting, "logs", loads);
       return seeds(400).map((seed) => pickHome(state, "roamer", seed)[0]);
     };
-    const taken = ["Jacksonville", "Nashville"];
-    expect(picks(taken, 3)).toStrictEqual(picks(taken, 1));
+    expect(picks("Tampa", 3)).toStrictEqual(picks("Tampa", 1));
 
-    const nashville = (loads: number) =>
-      picks(["Jacksonville", "Louisville"], loads).filter(
-        (city) => city === "Nashville",
-      );
-    expect(nashville(3).length).toBeGreaterThan(nashville(1).length);
+    const kansasCity = (loads: number) =>
+      picks("Charlotte", loads).filter((city) => city === "Kansas City");
+    expect(kansasCity(3).length).toBeGreaterThan(kansasCity(1).length);
   });
 });
 

@@ -167,7 +167,7 @@ const BAD_CITIES = ["Atlantis", "constructor", "__proto__"];
 const BAD_TRACKS = [9999, -1, NaN, "0", "constructor"];
 const BAD_TRAINS = [99, -1, 0.5, NaN, "0", "__proto__"];
 const BAD_UPGRADES = ["wings", "constructor", "__proto__", ["speed"]];
-const BAD_CARGOS = ["gold", "constructor", "__proto__", ["coal"], undefined];
+const BAD_CARGOS = ["gold", "constructor", "__proto__", ["ore"], undefined];
 const BAD_TYPES = ["fly", "constructor", "__proto__", ["endTurn"], undefined];
 
 /** Actions that are wrong in one way, each sent by `player`. */
@@ -178,7 +178,7 @@ function malformed(player: string): unknown[] {
     { type: "move", player, train: 0, track: 0 },
     { type: "load", player, train: 0 },
     { type: "deliver", player, train: 0 },
-    { type: "dump", player, train: 0, cargo: "coal" },
+    { type: "dump", player, train: 0, cargo: "ore" },
     { type: "build", player, track: 0 },
     { type: "upgrade", player, train: 0, upgrade: "speed" },
     { type: "endTurn", player },
@@ -225,7 +225,7 @@ function phases(): [string, GameState][] {
     must(chooseHome, { type: "chooseHome", player: "p0", city: "Chicago" }),
     { type: "chooseHome", player: "p1", city: "Dallas" },
   );
-  // A capital and cash, so upgrade checks reach the upgrade name.
+  // In a city with cash, so upgrade checks reach the upgrade name.
   const turn = inTurn(["Kansas City", "Dallas"], { cash: [9000, 9000] });
   const gameOver: GameState = {
     ...turn,
@@ -263,7 +263,7 @@ describe("malformed actions", () => {
         [turn!, { type: "upgrade", train, upgrade: "speed" }],
         [turn!, { type: "load", train }],
         [turn!, { type: "deliver", train }],
-        [turn!, { type: "dump", train, cargo: "coal" }],
+        [turn!, { type: "dump", train, cargo: "ore" }],
       ]),
       ...BAD_CARGOS.map((cargo): [GameState, Record<string, unknown>] => [
         turn!,

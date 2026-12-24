@@ -20,7 +20,9 @@ function aboutCity(game: GameState, city: CityId): string {
   const order = game.orders[city]!;
   const pay = payFor(game, game.players[game.current]!.id, order);
   const wanted = `${plural(order.loads, "load")} of ${order.cargo}`;
-  return `${city} makes ${makes} and wants ${wanted} for ${money(pay)}.`;
+  const { orderGrowth } = game.rules;
+  const rise = orderGrowth > 0 ? `, up ${money(orderGrowth)} a round` : "";
+  return `${city} makes ${makes} and wants ${wanted} for ${money(pay)}${rise}.`;
 }
 
 function aboutHome(game: GameState, city: CityId): string {
@@ -89,10 +91,11 @@ export function messageFor(
     case "chooseHome":
       return selection?.kind === "city"
         ? aboutHome(game, selection.city)
-        : `${player.name}: tap a city to make it your home.`;
+        : `${player.name}: tap a capital to make it your home.`;
     case "starterTrack": {
       const left = game.rules.starterTracks - tracksOf(game, player.id).length;
-      return `${player.name}: place ${left} more free ${left === 1 ? "track" : "tracks"}. Tap the ties.`;
+      const { region } = boardOf(game).cities.get(player.home!)!;
+      return `${player.name}: place ${left} more free ${left === 1 ? "track" : "tracks"} in ${region}. Tap the ties.`;
     }
     case "turn": {
       if (selection?.kind === "track") return aboutTrack(game, selection.track);

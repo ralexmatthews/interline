@@ -2,6 +2,10 @@ import type { Point } from "./geometry.ts";
 
 /** World units per map unit. The board lies flat, with y up. */
 export const SCALE = 0.1;
+/** Size of everything standing on the board: cities, tracks and trains. */
+export const PIECES = 0.56;
+/** Size of the names on it: city cards and regions. */
+export const CARDS = 0.75;
 const CENTER = { x: 500, y: 300 };
 
 /** Heights that keep flat shapes in order. The board's surface is 0. */

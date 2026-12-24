@@ -8,9 +8,9 @@ import {
 import {
   basePay,
   boardOf,
+  legalActions,
   networkOf,
   nextFloat,
-  ownerOf,
   type GameState,
   type RngState,
 } from "../engine/index.ts";
@@ -20,19 +20,19 @@ import type { BotStyle } from "./styles.ts";
 const HOME = {
   perTrack: 40,
   perSpace: -8,
-  capital: 60,
   orderShare: 0.15,
   /** Farthest an order counts, in spaces. */
   orderReach: 8,
   specialist: 400,
   homebody: 120,
-  rivalInRegion: -150,
+  /** For each space to the nearest rival home, up to `roomReach`. */
+  room: 40,
+  roomReach: 12,
   luck: 150,
 };
 /** How much each thing adds to a starter track's score. */
 const STARTER = {
   perSpace: 50,
-  homeRegion: 120,
   perTrackBeyond: 12,
   orderShare: 0.25,
   luck: 80,
@@ -65,9 +65,8 @@ export function pickHome(
   rng: RngState,
 ): [CityId, RngState] {
   const board = boardOf(state);
-  const taken = state.players.flatMap(({ home }) => home ?? []);
-  const free = [...board.cities.values()].filter(
-    ({ id }) => !taken.includes(id),
+  const free = legalActions(state).flatMap((action) =>
+    action.type === "chooseHome" ? board.cities.get(action.city)! : [],
   );
 
   /** The best order in reach for this cargo. */
@@ -87,20 +86,23 @@ export function pickHome(
     return 0;
   };
 
+  const rivals = state.players.flatMap(({ home }) => home ?? []);
+  const roomAt = (city: CityId): number =>
+    Math.min(
+      HOME.roomReach,
+      ...rivals.map((home) => distance(board, city, home)),
+    );
+
   const score = (option: (typeof free)[number]): number => {
-    const { id, region, isCapital, makes } = option;
+    const { id, region, makes } = option;
     const tracks = board.tracksAt.get(id)!;
     const spaces = tracks.reduce((n, t) => n + board.tracks.get(t)!.spaces, 0);
-    const rivals = taken.filter(
-      (home) => board.cities.get(home)!.region === region,
-    );
     return (
       tracks.length * HOME.perTrack +
       spaces * HOME.perSpace +
-      (isCapital ? HOME.capital : 0) +
       bestPay(id, makes) * HOME.orderShare +
       leaning(region) +
-      rivals.length * HOME.rivalInRegion
+      roomAt(id) * HOME.room
     );
   };
 
@@ -115,11 +117,10 @@ export function pickStarter(
 ): [TrackId, RngState] {
   const board = boardOf(state);
   const player = state.players[state.current]!;
-  const homeRegion = board.cities.get(player.home!)!.region;
   const network = networkOf(state, player.id);
 
-  const free = [...board.tracks.values()].filter(
-    (track) => ownerOf(state, track.id) === null,
+  const free = legalActions(state).flatMap((action) =>
+    action.type === "placeStarter" ? board.tracks.get(action.track)! : [],
   );
   const touching = (ends: number) =>
     free.filter(
@@ -133,8 +134,7 @@ export function pickStarter(
     const city = network.has(track.from) ? track.to : track.from;
     let total =
       track.spaces * STARTER.perSpace +
-      board.tracksAt.get(city)!.length * STARTER.perTrackBeyond +
-      (board.cities.get(city)!.region === homeRegion ? STARTER.homeRegion : 0);
+      board.tracksAt.get(city)!.length * STARTER.perTrackBeyond;
     const { makes } = board.cities.get(city)!;
     const wanted = state.orders[city]!;
     let pay = 0;

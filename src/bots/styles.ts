@@ -1,3 +1,5 @@
+import type { Upgrade } from "../engine/index.ts";
+
 export type BotStyle =
   "roamer" | "homebody" | "hauler" | "specialist" | "sprawler";
 
@@ -13,10 +15,8 @@ export type StyleTraits = {
   awayPay: number;
   /** Multiplies pay for the player's own cargo. */
   ownCargo: number;
-  /** Buy with at least this many turns left. Absent means never. */
-  upgrades: Partial<
-    Record<"crew" | "train" | "speed7" | "slot" | "speed10", number>
-  >;
+  /** Bought before any other upgrade. */
+  firstUpgrade: Upgrade;
 };
 
 export const STYLES: Record<BotStyle, StyleTraits> = {
@@ -27,7 +27,7 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     bigOrders: 1,
     awayPay: 1,
     ownCargo: 1,
-    upgrades: { slot: 6, speed7: 5, train: 7, speed10: 6 },
+    firstUpgrade: "speed",
   },
   homebody: {
     trackValue: 0.35,
@@ -36,7 +36,7 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     bigOrders: 1,
     awayPay: 0.5,
     ownCargo: 1,
-    upgrades: { slot: 6, speed7: 5, train: 7, speed10: 6 },
+    firstUpgrade: "train",
   },
   hauler: {
     trackValue: 0.55,
@@ -45,7 +45,7 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     bigOrders: 1.3,
     awayPay: 1,
     ownCargo: 1,
-    upgrades: { slot: 5, speed7: 5, train: 7, speed10: 6 },
+    firstUpgrade: "slot",
   },
   specialist: {
     trackValue: 0.5,
@@ -54,7 +54,7 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     bigOrders: 1.1,
     awayPay: 1,
     ownCargo: 1.2,
-    upgrades: { slot: 6, speed7: 5, train: 7, speed10: 6 },
+    firstUpgrade: "crew",
   },
   sprawler: {
     trackValue: 0.75,
@@ -63,6 +63,6 @@ export const STYLES: Record<BotStyle, StyleTraits> = {
     bigOrders: 1,
     awayPay: 1,
     ownCargo: 1,
-    upgrades: { crew: 8, slot: 6, speed7: 6, train: 6 },
+    firstUpgrade: "crew",
   },
 };

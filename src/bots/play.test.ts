@@ -115,7 +115,6 @@ describe("summarize", () => {
         delivered: [0, 4],
         spike: true,
         firstConnected: "p0",
-        // Only p0 starts with a slot.
         upgrades: [
           ["p1", "crew"],
           ["p0", "slot"],
@@ -166,7 +165,11 @@ describe("summarize", () => {
       regions: 1 / 6,
       // A loss, a win and a shared win.
       firstConnectedWins: (1.5 / 3) * 2,
-      slotFirst: 1 / 3,
+      firstUpgrades: {
+        crew: { share: 1 / 3, winVsFair: 2 },
+        slot: { share: 1 / 3, winVsFair: 0 },
+        train: { share: 1 / 3, winVsFair: 2 },
+      },
       styles: {
         homebody: { winVsFair: (0.5 / 3) * 2, score: 7 / 3 },
         roamer: { winVsFair: (2.5 / 3) * 2, score: 31 / 3 },
@@ -184,6 +187,6 @@ describe("summarize", () => {
       }),
     ]);
     expect(summary.firstConnectedWins).toBeNaN();
-    expect(summary.slotFirst).toBeNaN();
+    expect(summary.firstUpgrades).toStrictEqual({});
   });
 });

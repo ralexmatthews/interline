@@ -1,14 +1,20 @@
 import { useMemo } from "react";
-import { CylinderGeometry, Matrix4, MeshStandardMaterial } from "three";
+import {
+  CylinderGeometry,
+  Matrix4,
+  MeshStandardMaterial,
+  Vector3,
+} from "three";
 import type { Board, City, CityId } from "../data/railMap.ts";
 import type { GameState } from "../engine/index.ts";
 import { ACCENT, ENAMEL, INK, PAPER, playerColor } from "../ui/colors.ts";
 import { Many, type Copy } from "./Many.tsx";
 import { HomeRing } from "./pieces/HomeRing.tsx";
 import { Spot } from "./shapes.tsx";
-import { LAYER, toWorld } from "./space.ts";
+import { LAYER, PIECES, toWorld } from "./space.ts";
 
 const PAINT = new MeshStandardMaterial({ roughness: 0.7 });
+const SIZE = new Vector3(PIECES, 1, PIECES);
 const TOWN = {
   base: new CylinderGeometry(0.42, 0.46, 0.2, 28),
   top: new CylinderGeometry(0.23, 0.23, 0.06, 24),
@@ -30,7 +36,7 @@ function Discs(props: { cities: City[]; look: typeof TOWN }) {
       ].map(([height, color]) =>
         cities.map((city): Copy => {
           const at = toWorld(city, height as number);
-          const matrix = new Matrix4().setPosition(...at);
+          const matrix = new Matrix4().scale(SIZE).setPosition(...at);
           return { matrix, color: color as string };
         }),
       ),
@@ -60,7 +66,7 @@ export function Cities(props: {
       {selected !== null && (
         <Spot
           at={board.cities.get(selected)!}
-          size={13}
+          size={13 * PIECES}
           color={ACCENT}
           height={LAYER.ring}
         />
@@ -69,7 +75,7 @@ export function Cities(props: {
         if (home === null) return null;
         const city = board.cities.get(home)!;
         return (
-          <group key={id} position={toWorld(city)}>
+          <group key={id} position={toWorld(city)} scale={PIECES}>
             <HomeRing color={playerColor(id)} capital={city.isCapital} />
           </group>
         );

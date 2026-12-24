@@ -67,13 +67,13 @@ export function createGame(options: {
   let rng = seed >>> 0;
   const orders: Record<string, Order> = {};
   for (const city of board.cities.values()) {
-    const [order, next] = drawOrder(rules, city.makes, null, rng);
+    const [order, next] = drawOrder(rules, city.makes, null, 1, rng);
     orders[city.id] = order;
     rng = next;
   }
 
   return {
-    version: 4,
+    version: 5,
     seed,
     rng,
     rules,

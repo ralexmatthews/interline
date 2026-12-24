@@ -53,10 +53,22 @@ describe("choosing homes", () => {
     expect(choose("p1", "Kansas City")).toBe("invalid-target");
     expect(choose("p1", "Seattle")).toBe("invalid-target");
     expect(choose("p1", "constructor")).toBe("invalid-target");
+    expect(choose("p1", "Wichita")).toBe("invalid-target");
     expect(choose("p0", "Dallas")).toBe("not-your-turn");
     expect(errorOf(state, { type: "endTurn", player: "p1" })).toBe(
       "wrong-phase",
     );
+  });
+
+  it.each([2, 6])("offers every free capital, %i players", (players) => {
+    const state = home(newGame(players), "Kansas City");
+    const offered = legalActions(state).flatMap((action) =>
+      action.type === "chooseHome" ? action.city : [],
+    );
+    const capitals = [...boardOf(state).cities.values()].flatMap((city) =>
+      city.isCapital && city.id !== "Kansas City" ? city.id : [],
+    );
+    expect(offered).toStrictEqual(capitals);
   });
 
   it("never throws on an unknown action", () => {
@@ -129,6 +141,25 @@ describe("starter tracks", () => {
     expect(message("Dallas", "Houston")).toBe(
       "A starter track must touch your home or your own track.",
     );
+    expect(message("Kansas City", "Tulsa")).toBe(
+      "A starter track must stay inside your home region.",
+    );
+  });
+
+  it.each([2, 3, 4, 5, 6])("only offers the home region, %i", (players) => {
+    let state = newGame(players);
+    const { cities, tracks } = boardOf(state);
+    while (state.phase.kind !== "turn") {
+      const actions = legalActions(state);
+      const region = cities.get(state.players[state.current]!.home!)?.region;
+      for (const action of actions) {
+        if (action.type !== "placeStarter") continue;
+        const { from, to } = tracks.get(action.track)!;
+        expect(cities.get(from)!.region).toBe(region);
+        expect(cities.get(to)!.region).toBe(region);
+      }
+      state = must(state, actions.at(-1)!);
+    }
   });
 
   it("starts round 1 after three picks each", () => {

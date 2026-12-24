@@ -116,7 +116,13 @@ const deliver: Apply<"deliver"> = (draft, action) => {
   player.ledger.deliveries += pay;
   player.delivered += order.loads;
   const { makes } = boardOf(draft).cities.get(city)!;
-  const [next, rng] = drawOrder(draft.rules, makes, order.cargo, draft.rng);
+  const [next, rng] = drawOrder(
+    draft.rules,
+    makes,
+    order.cargo,
+    draft.round,
+    draft.rng,
+  );
   draft.orders[city] = next;
   draft.rng = rng;
 };

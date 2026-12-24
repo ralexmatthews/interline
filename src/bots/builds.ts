@@ -9,7 +9,7 @@ import {
   boardOf,
   buildsPerTurn,
   grantFor,
-  hasRail,
+  linkedCities,
   networkOf,
   ownerOf,
   scoreOf,
@@ -217,7 +217,7 @@ function endingFor(state: GameState, player: PlayerId): Completion | null {
 }
 
 /**
- * Where a train must go to build the ending, when the player's own network
+ * Where the first train must go to build the ending, when the player's own network
  * cannot reach it. Null when there is no need.
  */
 export function endingStop(
@@ -233,7 +233,11 @@ export function endingStop(
     return [from, to];
   });
   if (ends.some((city) => network.has(city))) return null;
-  const city = ends.find((end) => hasRail(state, end));
+  const { position } = state.players.find((p) => p.id === player)!.trains[0]!;
+  const start = position.at === "city" ? position.city : position.to;
+  // The other end may be on rails that nothing links to the train's.
+  const linked = linkedCities(state, start);
+  const city = ends.find((end) => linked.has(end));
   if (city === undefined) return null;
   const here = [...ending.tracks].filter((id) => {
     const { from, to } = tracks.get(id)!;
