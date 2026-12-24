@@ -1,6 +1,8 @@
 import { useState } from "react";
+import { useStore } from "zustand";
 import type { BotStyle } from "../bots/styles.ts";
 import { BOT_NAMES, newBot } from "../app/newBot.ts";
+import { applyUpdate, update } from "../app/update.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import { playerColor } from "./colors.ts";
 
@@ -12,6 +14,7 @@ type Seat = { key: number; name: string; bot: BotStyle | null };
 export function Menu() {
   const saved = useGame((s) => s.game);
   const refused = useGame((s) => s.refused);
+  const updateReady = useStore(update, (s) => s.ready);
   const [seats, setSeats] = useState<Seat[]>([
     { key: 0, name: "", bot: null },
     { key: 1, name: "", bot: null },
@@ -35,6 +38,16 @@ export function Menu() {
   return (
     <main className="menu">
       <h1>Interline</h1>
+      {updateReady && (
+        <section>
+          <button onClick={applyUpdate}>Update to the new version</button>
+          {saved && (
+            <p className="quiet">
+              Some updates cannot open a game saved in an older version.
+            </p>
+          )}
+        </section>
+      )}
       {refused && (
         <p className="warning">
           {refused} It stays saved until you start a new game.

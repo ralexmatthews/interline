@@ -45,11 +45,13 @@ Hard requirements, whatever the stack:
 - The board is the interface: people play by pressing things on the map, not in side panels. `src/app/tokens.ts` decides what can be pressed; `src/app/view.ts` what a person sees.
 - `src/board/`: the three.js board. `layout.ts` keeps tokens apart and off the corner plates. `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
 - `data/us-outline.json`: the coast and state lines, in the same map units as `rail-map.json`
+- The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
 - When the shape of a saved game changes, raise `GameState.version` or the save version, so old saves are refused. Map changes are noticed by themselves.
 
 ## Commands
 
 - `pnpm dev`: play it in the browser
+- `pnpm build && pnpm preview`: the built app, with the service worker
 - `pnpm check`: types, lint, format and tests
 - `pnpm test`: tests only
 - `pnpm sim players=4 games=200 seed=1`: bot games and a summary; any number rule can be overridden by name
