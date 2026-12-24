@@ -474,10 +474,11 @@ describe("upgrades", () => {
 
   it.each<[BotStyle, Upgrade]>([
     ["roamer", "speed"],
-    ["homebody", "train"],
+    ["dispatcher", "train"],
     ["hauler", "slot"],
     ["specialist", "crew"],
-    ["sprawler", "crew"],
+    ["builder", "crew"],
+    ["trader", "slot"],
   ])("starts a %s with the %s", (style, first) => {
     expect(bought({ style, cash: [9000] })).toStrictEqual([first]);
   });
@@ -485,16 +486,16 @@ describe("upgrades", () => {
   it("waits for its first choice rather than buy a cheaper one", () => {
     // A train is $3,500 here, and everything else is $1,000 or less.
     const rules = { landGrant: 0 };
-    expect(bought({ style: "homebody", cash: [3000], rules })).toStrictEqual(
+    expect(bought({ style: "dispatcher", cash: [3000], rules })).toStrictEqual(
       [],
     );
   });
 
   it("buys something else once its first choice would come too late", () => {
     // 2 players: 6 turns left in round 8, and a train needs 7.
-    expect(bought({ style: "homebody", cash: [9000], round: 8 })).toStrictEqual(
-      ["speed"],
-    );
+    expect(
+      bought({ style: "dispatcher", cash: [9000], round: 8 }),
+    ).toStrictEqual(["speed"]);
   });
 
   it.each(styles)("later buys what it can afford, as %s", (style) => {
@@ -531,7 +532,7 @@ describe("upgrades", () => {
 
   it("buys in any city", () => {
     expect(
-      bought({ style: "homebody", cash: [9000], home: "St. Louis" }),
+      bought({ style: "dispatcher", cash: [9000], home: "St. Louis" }),
     ).toStrictEqual(["train"]);
   });
 });
@@ -593,6 +594,13 @@ describe("extraBuild", () => {
     ["New Orleans", "Jackson"],
     ["Memphis", "Jackson"],
     ["Memphis", "Little Rock"],
+  ];
+  /** The Heartland without Wichita. */
+  const HEARTLAND: Pair[] = [
+    ["Kansas City", "St. Louis"],
+    ["Kansas City", "Omaha"],
+    ["Kansas City", "Des Moines"],
+    ["Kansas City", "Springfield"],
   ];
 
   it.each(styles)("finishes a region as %s", (style) => {
@@ -675,16 +683,36 @@ describe("extraBuild", () => {
     );
   });
 
-  it("builds for a land grant, keeping the style's reserve", () => {
-    const at = (style: BotStyle, cash: number) => {
+  it("builds for a land grant, keeping $300 back", () => {
+    const at = (cash: number) => {
       // Little Rock-Memphis costs $200 and earns $300.
-      const state = scene({ style, home: "Memphis", cash: [cash], round: 12 });
+      const state = scene({ home: "Memphis", cash: [cash], round: 12 });
+      return extraBuild(state, "p0", "roamer", [null]);
+    };
+    expect(at(500)).toBe(trackId("Memphis", "Little Rock"));
+    expect(at(499)).toBeNull();
+  });
+
+  it.each<[string, Pair[], BotStyle, BotStyle]>([
+    ["New Orleans", GULF, "trader", "specialist"],
+    ["Kansas City", HEARTLAND, "specialist", "trader"],
+  ])("pays more for the kind of region it leans to, %s", (...row) => {
+    const [home, own, keen, other] = row;
+    const at = (style: BotStyle) => {
+      const state = scene({
+        own: [own],
+        home,
+        cash: [5000],
+        round: 9,
+        // The last track costs $1,000, for a reward of $900.
+        rules: { landGrant: 0, pointsPerRegion: 0, trackCostPerSpace: 500 },
+      });
+      state.finalRound = 12;
       return extraBuild(state, "p0", style, [null]);
     };
-    expect(at("roamer", 500)).toBe(trackId("Memphis", "Little Rock"));
-    expect(at("roamer", 499)).toBeNull();
-    expect(at("homebody", 699)).toBeNull();
-    expect(at("homebody", 700)).toBe(trackId("Memphis", "Little Rock"));
+    expect(at(keen)).not.toBeNull();
+    expect(at(other)).toBeNull();
+    expect(at("roamer")).toBeNull();
   });
 
   it("finishes a region for its reward alone", () => {

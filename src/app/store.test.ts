@@ -413,7 +413,7 @@ describe("bots", () => {
 
   it("play on to the next person when skipped", () => {
     const store = open();
-    store.getState().newGame([BOT, { ...BOT, bot: "homebody" }, ANN]);
+    store.getState().newGame([BOT, { ...BOT, bot: "dispatcher" }, ANN]);
     store.getState().skipBots();
     expect(store.getState().game).toMatchObject({
       current: 2,

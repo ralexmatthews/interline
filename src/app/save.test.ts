@@ -14,7 +14,7 @@ function sample(): Omit<Save, "saveVersion" | "map"> {
     seed: 5,
     players: [
       { name: "Ann", bot: null },
-      { name: "Bo", bot: "homebody" },
+      { name: "Bo", bot: "dispatcher" },
     ],
   });
   const next = applyAction(state, {

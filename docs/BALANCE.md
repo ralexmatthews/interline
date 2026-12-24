@@ -2,6 +2,45 @@
 
 Newer sections come from the TypeScript bots (`pnpm sim`). The oldest, from the first version of the rules, come from roughly 200,000 games in the C simulator, kept as history. These are all bots, so trust them for broken math, not for whether the game is fun.
 
+## New bot styles
+
+Changed on 2026-12-23. Alex no longer sees staying in one area as a strategy: everyone expands, and players differ in the regions, cargo and upgrades they go for first. The styles now do too.
+
+| Style | Goes for | First upgrade |
+|---|---|---|
+| Roamer | The best pay, wherever it is | Speed |
+| Builder (was sprawler) | Track and regions, early | Crew |
+| Hauler | Big orders | Slot |
+| Dispatcher (new) | Two trains at once | Train |
+| Specialist | Regions with a specialty, for double pay | Crew |
+| Trader (new) | Mixed regions, for the extra loads | Slot |
+
+The homebody is gone. So are two habits that only cost games: counting pay far from home as half, and counting your own cargo as worth more than it pays. The hauler now overrates big orders by 10%, not 30%.
+
+**Tried and dropped:** a rider that builds little and pays tolls on rivals' track. It won 0.61 to 0.91 of its fair share.
+
+**Results** (each style dealt equally often, new seeds):
+
+| | 2 players (180 games) | 3 (160) | 4 (360) | 5 (72) | 6 (60) |
+|---|---|---|---|---|---|
+| Rounds p10 / p50 / p90 | 10 / 12 / 14 | 10 / 12 / 15 | 11 / 14 / 16 | 13 / 15 / 17 | 14 / 16 / 21 |
+| Longest | 17 | 19 | 20 | 22 | 26 |
+| Score | 84 | 86 | 100 | 121 | 136 |
+| Share from regions | 39% | 41% | 37% | 32% | 28% |
+| Regions | 2.16 | 2.33 | 2.47 | 2.55 | 2.53 |
+| Roamer win/fair | 1.10 | 0.73 | 0.82 | 1.04 | 0.90 |
+| Builder | 1.12 | 0.99 | 1.23 | 1.12 | 1.00 |
+| Hauler | 1.00 | 0.92 | 0.99 | 0.92 | 1.00 |
+| Dispatcher | 1.08 | 1.24 | 0.98 | 0.79 | 1.10 |
+| Specialist | 0.83 | 0.71 | 0.81 | 0.75 | 0.90 |
+| Trader | 0.87 | 1.41 | 1.18 | 1.38 | 1.10 |
+| Home in a specialty region | 0.84 | 0.82 | 0.92 | 0.86 | 0.88 |
+| Home in a mixed region | 1.20 | 1.49 | 1.18 | 1.23 | 1.26 |
+
+Styles are give or take 0.25 with 2 and 4 players, 0.3 with 3, and 0.5 to 0.6 with 5 and 6. Every game ended on its own.
+
+**Still off:** a home in a mixed region wins more than one in a specialty region, at every player count. A trader drawn to them as strongly as the specialist is to its own won about 1.45, and one that only chased their reward did no better than anyone else, so it is the start that helps. Nothing has been changed for this yet.
+
 ## A fair first upgrade
 
 Changed on 2026-12-23. Alex's goal: every upgrade is good and most players own most of them by the end, so the strategy is which to buy first. Many players buying an upgrade is therefore not a fault.
@@ -58,7 +97,7 @@ Every game ended on its own.
 
 **Still off**
 
-- **The homebody wins least** with 4 players. Its style is the cause, not its first upgrade: it counts pay away from its home regions as half. Alex does not think staying in one area needs to be a winning strategy.
+- The homebody wins least with 4 players, because it counts pay away from its home regions as half. See "New bot styles" above.
 - **Games are shorter**, by 1 to 4 rounds at the median, as everyone now lays two tracks a turn. Whether they are too short is for Alex to judge by playing.
 
 ## Rising orders, upgrades anywhere, homes with space

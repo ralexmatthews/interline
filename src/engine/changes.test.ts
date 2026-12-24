@@ -168,11 +168,11 @@ describe("the changes in a full game", () => {
       let before: GameState | null = null;
       const styles = [
         "roamer",
-        "sprawler",
-        "homebody",
+        "builder",
+        "dispatcher",
         "hauler",
         "specialist",
-        "roamer",
+        "trader",
       ] as const;
       const { final } = playGame({
         seed: players,
@@ -227,7 +227,7 @@ describe("the changes in a full game", () => {
     let before: GameState | null = null;
     const { final } = playGame({
       seed: 1,
-      styles: ["roamer", "homebody"],
+      styles: ["roamer", "dispatcher"],
       onState: (state) => {
         if (before)
           spikes.push(

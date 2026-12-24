@@ -125,33 +125,13 @@ describe("planTrain", () => {
     return state;
   };
 
-  it("a homebody prefers a sale near home that a roamer passes up", () => {
-    const state = oneOf({
-      own: [toChicago, [["Kansas City", "Tulsa"]]],
-      cash: 100,
-      held: ["ore", "ore"],
-      wants: { "St. Louis": ["ore", 1], Tulsa: ["ore", 2] },
-    });
-    expect(plan(state, "homebody")?.target).toBe("St. Louis");
-    expect(plan(state, "roamer")?.target).toBe("Tulsa");
-  });
-
   it("a hauler prefers a big order that a roamer passes up", () => {
     const state = oneOf({
       held: ["ore", "ore"],
       wants: { "St. Louis": ["ore", 1], Wichita: ["ore", 2] },
     });
-    state.rules.orderPay1 = 900;
+    state.rules.orderPay1 = 780;
     expect(plan(state, "hauler")?.target).toBe("Wichita");
-    expect(plan(state, "roamer")?.target).toBe("St. Louis");
-  });
-
-  it("a specialist prefers to sell its own cargo", () => {
-    const state = oneOf({
-      held: ["ore", "logs"],
-      wants: { "St. Louis": ["ore", 1], Wichita: ["logs", 1] },
-    });
-    expect(plan(state, "specialist")?.target).toBe("Wichita");
     expect(plan(state, "roamer")?.target).toBe("St. Louis");
   });
 

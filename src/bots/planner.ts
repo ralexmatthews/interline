@@ -1,6 +1,5 @@
 import { CARGOS, type CityId } from "../data/railMap.ts";
 import { boardOf, loadsLeft, payFor, type GameState } from "../engine/index.ts";
-import { homeRegions, ownCargo } from "./regions.ts";
 import {
   cityPositions,
   routeFinder,
@@ -100,25 +99,18 @@ export function planTrain(
 /** What each city's order would bring, by position. */
 function salesFor(state: GameState, slots: number, style: BotStyle) {
   const { id: player } = state.players[state.current]!;
-  const traits = STYLES[style];
-  const home = homeRegions(state, player);
-  const own = ownCargo(state, player);
+  const { bigOrders } = STYLES[style];
   const pays = new Map<string, number>();
-  return [...boardOf(state).cities.values()].map(
-    ({ id, region }): Sale | null => {
-      const order = state.orders[id]!;
-      const { cargo, loads, since } = order;
-      if (loads > slots) return null;
-      const key = `${cargo} ${loads} ${since}`;
-      const pay = pays.get(key) ?? payFor(state, player, order);
-      pays.set(key, pay);
-      let value = pay;
-      if (loads > 1) value *= traits.bigOrders;
-      if (!home.includes(region)) value *= traits.awayPay;
-      if (cargo === own) value *= traits.ownCargo;
-      return { cargo: CARGOS.indexOf(cargo), loads, pay, value };
-    },
-  );
+  return [...boardOf(state).cities.values()].map(({ id }): Sale | null => {
+    const order = state.orders[id]!;
+    const { cargo, loads, since } = order;
+    if (loads > slots) return null;
+    const key = `${cargo} ${loads} ${since}`;
+    const pay = pays.get(key) ?? payFor(state, player, order);
+    pays.set(key, pay);
+    const value = loads > 1 ? pay * bigOrders : pay;
+    return { cargo: CARGOS.indexOf(cargo), loads, pay, value };
+  });
 }
 
 /** A beam search over the train's next stops, for one mode at a time. */

@@ -8,7 +8,8 @@ Read `docs/RULES.md` before touching game logic. It is the source of truth. If c
 
 - The fun is building a railroad network and finding clever routes: loading cargo and filling orders "on the way" and weighing a rival's quick track against your own slower track.
 - Competition should be strategic, not rushed or mean. Nobody can wreck your network.
-- Different strategies should be viable: compact vs. sprawling, one train vs. two.
+- Everyone expands. Strategies differ in what you go for first: which regions, one cargo at double pay or the mixed regions, and which upgrade. Each should be viable. Staying in one area does not need to be.
+- Every upgrade should be good, and most players own most of them by the end. The choice is the order.
 - Avoid Rail Baron's problems: 3-hour games, and a late game that plays itself.
 
 ## What is in this folder

@@ -225,7 +225,7 @@ function trials(players: number, seed: number): Trial[] {
     rng = next;
     return from[i]!;
   };
-  const styles = ["roamer", "sprawler"] as const;
+  const styles = ["roamer", "builder"] as const;
   playGame({
     seed,
     styles: Array.from({ length: players }, (_, i) => styles[i % 2]!),

@@ -14,7 +14,7 @@ import {
   type GameState,
   type RngState,
 } from "../engine/index.ts";
-import type { BotStyle } from "./styles.ts";
+import { STYLES, type BotStyle } from "./styles.ts";
 
 /** How much each thing adds to a home city's score. */
 const HOME = {
@@ -23,8 +23,6 @@ const HOME = {
   orderShare: 0.15,
   /** Farthest an order counts, in spaces. */
   orderReach: 8,
-  specialist: 400,
-  homebody: 120,
   /** For each space to the nearest rival home, up to `roomReach`. */
   room: 40,
   roomReach: 12,
@@ -79,12 +77,9 @@ export function pickHome(
     }
     return best;
   };
-  const leaning = (region: RegionId): number => {
-    const specialty = board.specialties.get(region)!;
-    if (style === "specialist" && specialty !== null) return HOME.specialist;
-    if (style === "homebody" && specialty === null) return HOME.homebody;
-    return 0;
-  };
+  const { specialty, mixed } = STYLES[style];
+  const leaning = (region: RegionId): number =>
+    (board.specialties.get(region) ? specialty : mixed).home;
 
   const rivals = state.players.flatMap(({ home }) => home ?? []);
   const roomAt = (city: CityId): number =>

@@ -35,6 +35,8 @@ const ROUTE_RESERVE = 100;
 /** Cash kept back when finishing a region, until the last turns. */
 const REGION_RESERVE = 200;
 const REGION_RESERVE_TURNS = 2;
+/** Cash kept back when building for land grants. */
+const GRANT_RESERVE = 300;
 /** Regions that cost more to finish are ignored. */
 const MAX_REGION_COST = 6000;
 /** Cash a bot expects to earn per turn. */
@@ -263,7 +265,7 @@ function* ideas(
   targets: (CityId | null)[],
 ): Generator<TrackId> {
   const { rules } = state;
-  const { regionValue, buildReserve } = STYLES[style];
+  const { regionValue, specialty, mixed } = STYLES[style];
   const board = boardOf(state);
   const positions = cityPositions(board);
   const player = state.players.find((p) => p.id === playerId)!;
@@ -333,7 +335,9 @@ function* ideas(
         .toSorted((a, b) => costOf(a) - costOf(b));
       if (first === undefined || player.cash < costOf(first) + reserve)
         return [];
-      const worth = points + rewardWorth(state, playerId, region);
+      const lean = board.specialties.get(region) ? specialty : mixed;
+      const reward = rewardWorth(state, playerId, region) * lean.reward;
+      const worth = points + reward;
       return [[first, worth * regionValue - cost]];
     }),
   );
@@ -342,7 +346,7 @@ function* ideas(
   const costShare = trackCostShare(state, style, "normal");
   const earning = mostGain(
     frontier
-      .filter((track) => player.cash >= costOf(track) + buildReserve)
+      .filter((track) => player.cash >= costOf(track) + GRANT_RESERVE)
       .map((id) => [id, grantFor(state, id) - costOf(id) * costShare]),
   );
   if (earning !== null) yield earning;

@@ -46,8 +46,8 @@ describe("pickHome", () => {
     expect(homes("specialist", true)).toBe(40);
   });
 
-  it("draws a homebody to a region without one", () => {
-    expect(homes("homebody", false)).toBeGreaterThan(homes("roamer", false));
+  it("draws a trader to a region without one", () => {
+    expect(homes("trader", false)).toBeGreaterThan(homes("roamer", false));
   });
 
   it("likes a big order nearby for what the city makes", () => {
