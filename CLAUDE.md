@@ -1,4 +1,4 @@
-# Rail game (working title)
+# Interline
 
 A train-themed board game built as a video game. Inspired by Rail Baron / Boxcars, but it must feel distinctly its own, and clearly different from Rail Baron and Ticket to Ride. The rules were designed and balance-tested in an earlier Claude chat; this repo starts from that result.
 

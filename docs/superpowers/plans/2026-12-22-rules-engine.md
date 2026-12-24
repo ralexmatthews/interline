@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Full games of the rail game, bots against bots, played correctly from the command line with no screen.
+**Goal:** Full games of Interline, bots against bots, played correctly from the command line with no screen.
 
 **Architecture:** A pure rules engine (`src/engine/`) over plain JSON state, with one shared legality check behind both `applyAction` and `legalActions`. Bots (`src/bots/`) are a port of the C simulator's planner that returns one action at a time. A headless runner plays games and compares the results with the C simulator.
 
@@ -93,7 +93,7 @@ export function otherEnd(track: Track, city: CityId): CityId;
 export function trackBetween(board: Board, a: CityId, b: CityId): Track | undefined;
 ```
 
-- [ ] **Step 1: Set up tooling.** Package `rail-game`, private, `"type": "module"`, `packageManager` `pnpm@12.25.1`, Node `>=24.2`. Dev dependencies at boxcars' versions: `typescript ~7.0.2`, `vitest ^5.1.2`, `oxlint ^1.94.0`, `prettier ^3.10.1`, `@types/node ^26.6.6`. Compiler options copied from boxcars' `tsconfig.server.json`, including `src` and `data`. The oxlint config is boxcars' minus the React plugin and rules, plus `typescript/consistent-type-definitions: ["error", "type"]`. Prettier uses defaults and ignores `pnpm-lock.yaml`, `data`, `docs`, `sim` and `*.md`. Scripts:
+- [ ] **Step 1: Set up tooling.** Package `interline`, private, `"type": "module"`, `packageManager` `pnpm@12.25.1`, Node `>=24.2`. Dev dependencies at boxcars' versions: `typescript ~7.0.2`, `vitest ^5.1.2`, `oxlint ^1.94.0`, `prettier ^3.10.1`, `@types/node ^26.6.6`. Compiler options copied from boxcars' `tsconfig.server.json`, including `src` and `data`. The oxlint config is boxcars' minus the React plugin and rules, plus `typescript/consistent-type-definitions: ["error", "type"]`. Prettier uses defaults and ignores `pnpm-lock.yaml`, `data`, `docs`, `sim` and `*.md`. Scripts:
 
 ```json
 "typecheck": "tsc --noEmit",

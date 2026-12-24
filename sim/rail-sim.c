@@ -1,4 +1,4 @@
-// Rail game simulator. Regions are ordered so the first 2*n are in play for n players; city i is in region i/6.
+// Interline simulator. Regions are ordered so the first 2*n are in play for n players; city i is in region i/6.
 // Build: gcc -O3 -o sim rail-sim.c -lm      Defaults are the tuned rules.
 // Run:   ./sim n=4 games=1000             random mix of bot styles
 //        ./sim n=4 games=1000 mode=goober  one goober at every table

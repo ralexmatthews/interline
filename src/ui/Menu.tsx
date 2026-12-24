@@ -34,7 +34,7 @@ export function Menu() {
 
   return (
     <main className="menu">
-      <h1>Rail game</h1>
+      <h1>Interline</h1>
       {refused && (
         <p className="warning">
           {refused} It stays saved until you start a new game.
