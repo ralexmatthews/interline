@@ -1,160 +1,164 @@
-# Rules (v3: cargo instead of tickets)
+# Rules (v4: trucking)
 
-2 to 6 players. Each player runs a railroad: build track, carry cargo to the cities that want it, and finish with the best score.
+2 to 6 players. Each player drives a truck around the real US highways, hauling jobs from city to city and buying highways so rivals pay to stop on them. When every highway is sold, someone makes a coast-to-coast cannonball run, and the richest player wins.
+
+This replaces the train game. Its rules are in git history (`git show 38482ff:docs/RULES.md`).
+
+All numbers are first guesses from bot games. Expect them to change once people play.
 
 ## The board
 
-- 72 cities in 12 regions. Every region has 6 cities, and one is the capital.
-- Two regions per player are in play. Cities and tracks outside those regions do not exist for that game.
-
-| Players | Regions | Cities | Tracks |
-|---|---|---|---|
-| 2 | Heartland, Great Lakes, Texas/Oklahoma, Gulf | 24 | 48 |
-| 3 | + Ohio Valley, Southeast | 36 | 79 |
-| 4 | + North Plains, Northeast | 48 | 106 |
-| 5 | + Mountain, Southwest | 60 | 135 |
-| 6 | + Northwest, California/Nevada | 72 | 162 |
-
-- Only listed city pairs can be connected. Each pair has room for **one track, owned by one player**.
-- A track is 1 to 7 spaces long (1 space is about 100 miles). A track of N spaces is drawn with N-1 dots between its cities. Each dot or city a train moves to is 1 space.
-
-## Cargo and orders
-
-- There are four cargos: grain, ore, oil and logs.
-- Every city makes one cargo, the same in every game.
-- Every city has one open **order**: a cargo it does not make, and how many loads of it the city wants. Everyone sees every order.
-- An order is for 1 load (60%), 2 loads (30%) or 3 loads (10%).
-- A new order is made at random, so there is no fixed deck and orders never run out. It is never for what the city makes, nor for the cargo the city just received.
-
-| Order | Pay | With double pay |
-|---|---|---|
-| 1 load | $400 | $800 |
-| 2 loads | $1,000 | $2,000 |
-| 3 loads | $2,000 | $4,000 |
-
-Pay does not depend on where the cargo came from.
-
-**Waiting orders pay more.** An order gains $100 for each full round it has waited, with no limit. The orders dealt at the start count from round 1. The extra is never doubled. Filling an order starts the city's next one at its normal pay.
-
-## Regions
-
-In a region with a specialty, the capital and 3 other cities make that cargo. A region with no specialty makes all four cargos.
-
-| Specialty | Regions |
-|---|---|
-| Grain | North Plains, Southeast |
-| Ore | Ohio Valley, Mountain |
-| Oil | Texas/Oklahoma, California/Nevada |
-| Logs | Heartland, Northwest |
-| None | Great Lakes, Gulf, Northeast, Southwest |
-
-You **connect** a region when your **own** tracks link all 6 of its cities. The route may pass through other regions, and more than one player can connect the same region. The reward starts at once and lasts all game:
-
-| Region | Reward |
-|---|---|
-| Has a specialty | Orders for its cargo pay you double, anywhere, wherever you loaded it |
-| No specialty | Every city in it gives you 2 loads per turn. Its capital stays at 2 |
-
-Double pay does not stack: connecting both ore regions still pays double. The 2-player board has no grain or ore region, so those never pay double there.
+- The whole country, in every game, whatever the number of players: 108 cities, 63 junctions and 57 highways, in `data/highway-map.json`. `highway-map.png` shows it.
+- A highway is a chain of cities and junctions with dots between them. **One dot is about 50 miles.** Moving to the next dot, junction or city is 1 dot.
+- A junction is a place where highways meet with no city of its own. You can change roads there, but it never has a job.
+- I-59 and US-95 are each in two pieces. Buying one gets you both pieces.
+- Some stretches carry two highways, such as I-80 and I-90 west of Cleveland. They belong to both.
+- Anyone can drive on any highway, always, for free.
 
 ## Setup
 
-1. Deal one order to every city in play.
-2. Each player gets $2,000.
-3. In turn order, each player picks a different capital as home and puts a train there. So no two players share a home region.
-4. Players place 3 starter tracks each, one at a time in snake order (1-2-3-3-2-1-1-2-3). They are free, whatever their length. The first touches home; later ones connect to your network. Both ends must be in your home region. A starter pick is skipped if every track in reach is taken. A starter track may join two cities already in your network.
+1. Every city gets a job.
+2. Each player gets $50,000 and a day cab.
+3. In turn order, each player picks a city to start in. Players may share one.
 
-## Your turn
+## Your turn is one day
 
-Do these in any order, and mix them freely during movement:
+1. **Drive** up to your truck's range, on any roads you like. You may turn around, and you may stop early.
+2. **Pick up** the job in a city you are in, if you are not carrying one.
+3. **Deliver** when you reach the job's destination. You are paid at once and may buy one thing (see below). You can then pick up a new job and keep driving on the same day.
+4. **Stop for the night** wherever you end the day, on any dot, junction or city. If the highway there is not yours, pay for the night.
 
-- **Move** each train up to its speed (starts at 5 spaces). Trains run on any built track. A train may stop partway along a track and carry on next turn in the same direction.
-- **Load** what a city makes, with a train in that city and a free slot. Loading is free. A city gives you 1 load per turn and a capital gives 2, whichever of your trains does the loading. The limit is yours alone, so nobody can lock a rival out.
-- **Deliver** to fill the order of the city your train is in. The whole order must come from that one train: no part deliveries. You are paid immediately and the city gets a new order, which you may fill straight away. Delivering is your choice, so you can hold cargo for a better order further on.
-- **Throw away** a load, free, at any time on your turn.
-- **Build 1 track** for $300 per space. It must touch your network or a city one of your trains is in. You can build in the middle of a move and use the track right away.
-- **Upgrade** once per turn, with a train in any city.
+## Jobs
 
-A train with no moves left can still load, deliver or buy an upgrade.
+- Every city has one job at a time, to a random other city. Everyone sees every job.
+- The first truck there to pick it up gets it, and the city gets a new job right away.
+- A truck carries one job, and keeps it until it is delivered.
+- Longer jobs pay more per dot. Length is the shortest route between the two cities, whatever route you take.
 
-**Tolls:** entering a rival's track costs $100 per track, whatever its length, paid to the owner. You cannot enter if you cannot pay.
-
-**Blocking:** buying up the tracks around a city to keep rivals from connecting a region is allowed on purpose. They can still ride those tracks for the toll.
-
-## Upgrades
-
-| Upgrade | Cost | Applies to |
+| Dots | Pays per dot | Total by the end of the row |
 |---|---|---|
-| Speed 5 to 7 | $3,000 | The train in the city |
-| Speed 7 to 10 | $5,000 | The train in the city |
-| Third cargo slot | $4,000 | The train in the city |
-| Second construction crew (build 2 tracks per turn) | $3,000 | The player |
-| Second train (max 2; starts at home, basic speed, 2 slots) | $5,000 | The player |
+| 1-10 | $1,000 | $10,000 |
+| 11-20 | $1,100 | $21,000 |
+| 21-30 | $1,200 | $33,000 |
+| 31-40 | $1,300 | $46,000 |
+| each 10 after | $100 more than the last | |
 
-A speed upgrade or second crew takes effect next turn. A third slot or second train works right away. Most players should own most upgrades by the end; the choice is which to buy first. Why these prices: see "A fair first upgrade" in `BALANCE.md`.
+- Each job then pays up to 20% more or less than this, set when it appears. Round it to the nearest $100.
 
-## Ending: the Golden Spike
+## Nights
 
-- A region is **settled** when its capital and at least 3 of its other cities are on the main connected rail network, no matter who owns the track.
-- Before everything is linked, the main network is the piece with the most capitals, then the most cities.
-- When every region in play is settled on **one connected network**, the Golden Spike is driven.
-- Finish the current round, then play one more full round. Everyone gets the same number of turns.
-- There is no round cap. Only the spike ends the game.
-- There is no bonus for driving the spike, on purpose: it would pay people to rush.
+- A night costs **$3,000**. It goes to whoever owns the highway you stopped on, or to the bank if nobody does.
+- It is free on a highway you own.
+- **Where highways meet or share a stretch,** it is free if any of them is yours. Otherwise you pick which one to pay.
+- If you cannot afford it, you pay what you have. Nobody goes below $0.
 
-## Scoring
+## Buying
 
-- 1 point per $250 cash left (round down)
-- 15 points per region connected.
-- Tracks, upgrades, and cargo still on a train are worth nothing.
-- Ties go to most regions connected, then most loads delivered, then a shared win.
+After each delivery you may buy **one** thing: a highway or an upgrade.
+
+**Highways.** Any highway nobody owns, anywhere on the map. You own all of it. A highway has one owner, and it cannot be sold or traded.
+
+**Price: $8,000, plus $1,500 for each other highway it meets.** Useful roads are the ones that cross many others, so length does not count.
+
+| Highway | Meets | Price |
+|---|---|---|
+| US-1 (Miami to Key West) | 2 | $11,000 |
+| US-2 | 4 | $14,000 |
+| I-79 | 6 | $17,000 |
+| I-44 | 8 | $20,000 |
+| I-70 | 21 | $39,500 |
+| I-80 | 26 | $47,000 |
+
+**Upgrades.** Each can be bought once, in either order. They work from your next day.
+
+| Upgrade | Cost | Range |
+|---|---|---|
+| None (day cab) | | 8 dots a day |
+| Sleeper cab | $120,000 | +4 |
+| Radar detector | $96,000 | +3 |
+
+With both, a truck goes 15 dots a day.
+
+## Ending: the cannonball run
+
+- Once the last highway is sold, anyone may make the run: Los Angeles to New York, or New York to Los Angeles, by any route.
+- A run starts when you are in one of the two cities with no job on board and say so. You cannot pick up a job during it. Nights cost the same as always.
+- The first player to finish gets **$75,000**, about what a job of that length pays. That ends the game once everyone has had the same number of turns.
+
+## Final score
+
+- Your cash, plus **$20,000 for each highway you own**, whatever you paid for it.
+- Upgrades and an undelivered job are worth nothing.
+- The most money wins. Ties go to whoever owns more highways, then to whoever delivered more jobs, then it is a shared win.
+
+## What players can see
+
+- Everything is public: cash, highways, trucks and jobs. You need to know who is ahead to judge when to run.
+- **The game never picks a route for you.** It shows distances, who owns what, and where each night would fall on the route you draw. Finding the clever route is the game.
 
 ## All tunable numbers
 
 | Name | Value |
 |---|---|
-| Starting cash | 2000 |
-| Track cost per space | 300 |
-| Toll per track | 100 |
-| Land grant per new city | 0 (off) |
-| Train speeds | 5 / 7 / 10 |
-| Speed upgrade costs | 3000 / 5000 |
-| Cargo slots | 2, up to 3 |
-| Third slot cost | 4000 |
-| Most trains | 2 |
-| Second train cost | 5000 |
-| Builds per turn | 1 (2 with a crew) |
-| Second crew cost | 3000 |
-| Starter tracks | 3, free, inside the home region |
-| Order pay for 1 / 2 / 3 loads | 400 / 1000 / 2000 |
-| Extra pay for each round an order waits | 100 |
-| Share of orders for 1 / 2 / 3 loads | 60% / 30% / 10% |
-| Specialty pay | 2x |
-| Loads per turn from a city / capital / city in a connected no-specialty region | 1 / 2 / 2 |
-| Cities needed to settle a region | 4, including the capital |
-| Cash per point | 250 |
-| Points per connected region | 15 |
+| Starting cash | 50000 |
+| Range of a day cab | 8 |
+| Sleeper cab: cost / range | 120000 / +4 |
+| Radar detector: cost / range | 96000 / +3 |
+| Night | 3000 |
+| Highway price: base / per highway it meets | 8000 / 1500 |
+| Purchases per delivery | 1 |
+| Jobs per city | 1 |
+| Job pay per dot: first step / added each step / dots in a step | 1000 / 100 / 10 |
+| Job pay varies by | 20% |
+| Cannonball prize | 75000 |
+| Final score per highway | 20000 |
+
+## What the bot games showed
+
+From 606 games with 4 players, played by a throwaway script on this map, with random starting cities. The game ended the moment a run was finished. The bots were simple, so trust this for broken math, not for fun.
+
+- Every game ended, after about 60 days and 17 jobs per player. The middle 80% took 57 to 64 days.
+- The winner usually finished with about $520,000 (the middle 80%: $466,000 to $605,000), and last place with about $410,000.
+- **The $20,000 per highway mostly hands back what highways cost.** All 57 cost $1,152,000 and score $1,140,000. The winner averaged 15.1 highways and last place 13.4, and both spent about $290,000 on them. So highways explain about $32,000 of the $110,000 between them. The rest came from jobs and nights.
+- The player with the most highways won 45% of games, where 25% would be chance.
+
+| What a player bought first | Wins (25% is fair) |
+|---|---|
+| Cheap highways | 30% |
+| The sleeper | 27% |
+| Useful and cheap highways in turn | 26% |
+| Useful highways | 17% |
+
+**To watch**
+
+- **Useful highways may be a bit too expensive.** Going for them first won least. Lowering the $1,500 per crossing helps them: at $1,200 they won 25% and cheap highways 16%, in a smaller test of 144 games.
+- **The late game may go quiet.** In an earlier test, a player who owned four of the best highways and planned every stop slept free on 78% to 91% of nights. If it gets dull, swap nights for gas: every dot costs the same, paid to whoever owns the road. When players with sleepers planned their stops, that moved over twice as much money between them.
+- **60 days could be long.** Nobody has timed a real game yet.
 
 ## Not decided yet
 
-- **What is public.** Suggested: show cash and settled regions, and let players work out the rest.
-- **Final city list.** Alex still wants to review the 72 cities and what each one makes.
-- **The name of the game.**
+Claude filled these in so the rules are complete. Change any of them.
+
+- Players pick their starting city.
+- A job cannot be dropped.
+- An upgrade uses up your one purchase after a delivery.
+- The cannonball run needs an empty truck, and the round is finished after it.
+- The tie-breakers.
+- The name. "Interline" still fits: in trucking it means freight handed from one carrier to another.
 
 ## Ideas on hold
 
-- Free move for a stuck train to a neighboring city without track. Left out for now: it let trains cross any distance and skip tolls. Without it, simulated games came out about the same and nobody got stranded.
-- National contracts: one huge order everybody races for
-- Bonus for your first delivery to each region
+- Time limits: days = dots / 8, rounded up. They changed nothing for a day cab, since that is as fast as it can go.
+- Rush jobs: rounded down instead, for better pay. A day cab could make few of them and a sleeper nearly all, so the sleeper would open up new jobs.
+- A second truck, or a double trailer that carries two jobs
+- A bigger tank or cheaper nights as an upgrade
 
 ## Rejected, with reasons
 
-- Tickets (carry one pickup to one fixed destination): fixed destinations left nothing to decide on the way
-- Pay by distance: a city does not care where its cargo came from
-- Land grants ($300 for bringing rail to a new city): they paid for most tracks, so it hardly mattered which one you built. The engine can still pay them if `landGrant` is set
-- A round cap: Alex wants the network to end the game, not a clock
-- Running out of track pieces as a limit or an ending: too Ticket to Ride
-- A fixed number of rounds as the main ending: Alex prefers an event
-- Points per delivery or per track: rewarded running in circles and building without thinking
-- Scoring total money earned instead of cash left: made spending free, so everyone bought everything
-- Ending when only the capitals are linked: one player could end a 2-player game around round 2
+- Laying track, regions and cargo (the train game): trips were about 3 spaces long and 9 in 10 had only one sensible route, so there was nothing to navigate
+- Scoring cash only: roads cost more than they earned, so a player who never bought one won every test game
+- Scoring what you paid for your highways: too much to keep track of
+- Pricing highways by length: a road like US-2 is long but hardly useful, and tiny roads became the best buy from the first day
+- Buying only highways in the city you delivered to: over half the test games had not ended by day 150
+- The same pay per dot for every job: driving empty to a better job was never worth it
+- Pay that climbs by $5,000 every 10 dots: nobody took a job under 20 dots

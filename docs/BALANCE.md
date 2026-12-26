@@ -1,5 +1,7 @@
 # Balance notes
 
+**This is about the old train game (rules v3).** Results for the trucking game are in `RULES.md`.
+
 Newer sections come from the TypeScript bots (`pnpm sim`). The oldest, from the first version of the rules, come from roughly 200,000 games in the C simulator, kept as history. These are all bots, so trust them for broken math, not for whether the game is fun.
 
 ## New bot styles

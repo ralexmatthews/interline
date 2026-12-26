@@ -1,27 +1,33 @@
 # Interline
 
-A train-themed board game built as a video game. Inspired by Rail Baron / Boxcars, but it must feel distinctly its own, and clearly different from Rail Baron and Ticket to Ride. The rules were designed and balance-tested in an earlier Claude chat; this repo starts from that result.
+A trucking board game built as a video game. Inspired by Rail Baron / Boxcars, but it must feel distinctly its own, and clearly different from Rail Baron and Ticket to Ride.
 
 Read `docs/RULES.md` before touching game logic. It is the source of truth. If code and rules disagree, ask.
 
+**The code is still the old train game.** The rules changed to trucking (v4) after Alex played the train version and it had no feeling of finding your way across the country. Everything in `src/` plays the old rules (v3, `git show 38482ff:docs/RULES.md`) until it is rebuilt. That mismatch is expected.
+
 ## What the game should feel like
 
-- The fun is building a railroad network and finding clever routes: loading cargo and filling orders "on the way" and weighing a rival's quick track against your own slower track.
-- Competition should be strategic, not rushed or mean. Nobody can wreck your network.
-- Everyone expands. Strategies differ in what you go for first: which regions, one cargo at double pay or the mixed regions, and which upgrade. Each should be viable. Staying in one area does not need to be.
-- Every upgrade should be good, and most players own most of them by the end. The choice is the order.
+- The fun is **navigation** and **building a network**: long trips across a real map, more than one good way to go, and planning each day so you sleep on your own road.
+- The player finds the clever route, not the game. Show distances, owners and where each night would fall. Never pick or highlight a best route.
+- More depth and less luck than Rail Baron. Jobs are random, but everyone sees them all and can drive to a better one.
+- Competition should be strategic, not rushed or mean. Nobody can block a road or wreck your network.
+- Big useful highways, small cheap ones and truck upgrades should each be a good first buy. The choice is the order.
 - Avoid Rail Baron's problems: 3-hour games, and a late game that plays itself.
 
 ## What is in this folder
 
-- `docs/RULES.md`: full rules, open questions, ideas on hold
-- `docs/BALANCE.md`: what the bot simulations showed, and what is still off
-- `docs/map.png`, `docs/player-scaling.png`: reference pictures of the board
-- `data/rail-map.json`: the board. 12 regions, 72 cities, 162 tracks. Load it; never retype it.
-  - `regions[name] = { capital, specialty, cities: { [city]: { lat, lon, x, y, makes } } }`. `makes` is the cargo a city makes; `specialty` is a cargo or null. `x`/`y` are ready-to-draw map coordinates: x runs 0-1000, y runs down from 0 to about 600.
-  - `tracks[] = { from, to, spaces }`. Undirected. Each pair appears once.
-  - `boards["2".."6"]` = the regions in play for that player count
-- `sim/`: the C simulator used for balancing the old ticket rules. History only, not code to ship.
+- `docs/RULES.md`: full rules, what the bot games showed, what is undecided, ideas on hold
+- `docs/highway-map.png`: a picture of the board
+- `data/highway-map.json`: the board. 108 cities, 63 junctions, 57 highways. Load it; never retype it.
+  - `cities[name]` and `junctions[name]` = `{ lat, lon, x, y }`. `x`/`y` are ready-to-draw map coordinates: x runs 0 to about 1000, y runs down from 0 to about 640 (Key West).
+  - `highways[name] = { from, to, dots, shape }[]`, in order along the road. `shape` is the line to draw, from `from` to `to`, in map coordinates. The `dots - 1` stops in between are spread evenly along it.
+  - A stretch shared by two highways is listed under both, with the same `dots`. Count it once when finding distances.
+  - I-59 and US-95 are each in two pieces. I-76 and I-84 are each two unconnected roads in real life, so they are separate highways here: East and West.
+  - The roads were traced from Natural Earth's public domain data.
+- `data/us-outline.json`: the coast and state lines, in the same map units
+
+Left over from the train game, for the code that still uses it: `data/rail-map.json`, `docs/BALANCE.md`, `docs/map.png`, `docs/player-scaling.png`, `docs/superpowers/` and `sim/`.
 
 ## Tech
 
@@ -40,11 +46,12 @@ Hard requirements, whatever the stack:
 
 ## Where the app lives
 
+This describes the train game's code. The structure should carry over.
+
 - `src/engine/`: rules, plus `planRoutes` (full routes) and `changesBetween` (what an action did)
 - `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
 - The board is the interface: people play by pressing things on the map, not in side panels. `src/app/tokens.ts` decides what can be pressed; `src/app/view.ts` what a person sees.
 - `src/board/`: the three.js board. `layout.ts` keeps tokens apart and off the corner plates. `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
-- `data/us-outline.json`: the coast and state lines, in the same map units as `rail-map.json`
 - The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
 - When the shape of a saved game changes, raise `GameState.version` or the save version, so old saves are refused. Map changes are noticed by themselves.
 
@@ -64,18 +71,21 @@ Hard requirements, whatever the stack:
 
 ## Build order
 
-1. Rules engine with tests, including full bot-vs-bot games run without a screen
-2. Board in three.js, seen from above: pan/zoom, see what each city makes and wants, tap a city to highlight the best route and its tolls
-3. Pass-and-play for 2 players on the 4-region board, start to finish
+Proposed for the trucking game. Alex has not said to start yet.
+
+1. Rules engine with tests, including full bot games run without a screen
+2. The highway board: pan/zoom, see each city's job, draw a route and see its distance and nights
+3. Pass-and-play for 2 players, start to finish
 4. Bots to play against
 5. Play it, tune the numbers, and only then add depth, art and iOS
 
-The goal of the first prototype is to learn whether the game is fun. Do not spend time on art before step 5.
+The goal of the first version is to learn whether the game is fun. Do not spend time on art before step 5.
 
 ## Tests worth having
 
-- The map loads with 72 cities, 162 tracks, and 387 total spaces, and all five boards are fully connected
-- Money audit after every action: cash = seed + deliveries + grants + tolls received - tolls paid - track - upgrades. Never negative. Starter tracks are free.
-- A track can never have two owners
+- The map loads with 108 cities, 63 junctions, 57 highways and 896 dots (shared stretches counted once), and everything is connected. Los Angeles to New York is 58 dots.
+- Highway prices come from the map: US-83 costs $11,000 and I-80 $47,000
+- Money audit after every action: cash = start + jobs + nights received + cannonball prize - nights paid - highways - upgrades. Never negative.
+- A highway can never have two owners
 - All players get the same number of turns in every finished game
-- Full bot games finish on their own, as there is no round cap
+- Full bot games finish on their own, as there is no limit on days
