@@ -61,7 +61,8 @@ function buyToken(game: GameState, highway: HighwayId, at: SpotId): Token {
   };
 }
 
-/** What can be done where the truck stands. */
+/** What can be done where the truck stands. Shown once that place is tapped,
+ * so it is not in the way of the map. */
 function atTruck(game: GameState): Token[] {
   const { id: player, at, job } = game.players[game.current]!;
   const allowed = (action: Action) => checkAction(game, action) === null;
@@ -120,9 +121,11 @@ export function tokensFor(
       return [{ kind: "start", at: city, action }];
     }
     case "turn": {
-      const tokens = atTruck(game);
-      if (selection?.kind === "spot")
+      const tokens: Token[] = [];
+      if (selection?.kind === "spot") {
+        if (selection.spot === player.at) tokens.push(...atTruck(game));
         tokens.push(...atSpot(game, plan, selection.spot));
+      }
       if (
         selection?.kind === "highway" &&
         game.phase.buys > 0 &&

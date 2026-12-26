@@ -12,6 +12,7 @@ import {
 } from "../data/highwayMap.ts";
 import {
   allSold,
+  checkAction,
   highwayPrice,
   ownerOf,
   rangeWith,
@@ -81,12 +82,16 @@ function aboutPlan(game: GameState, plan: Plan): string {
 
 /** What to do next, for someone with nothing planned. */
 function hint(game: GameState, player: Player): string {
-  const { job, runTo, name } = player;
+  const { at, job, runTo, name } = player;
   if (runTo) return `Cannonball! Get to ${runTo} before anyone else does.`;
   if (job)
     return `${name}, take your load to ${job.to}. Tap a place on a road you are on to start a route.`;
   if (allSold(game) && !game.finishedBy)
-    return `Every highway is sold. Start a cannonball run from ${RUN_ENDS.join(" or ")}, or keep hauling.`;
+    return at !== null && RUN_ENDS.includes(at)
+      ? `Every highway is sold. Tap ${at} to start a cannonball run or take its job.`
+      : `Every highway is sold. Start a cannonball run from ${RUN_ENDS.join(" or ")}, or keep hauling.`;
+  if (at !== null && isCity(at))
+    return `${name}, pick a job: tap ${at} for the one here, another city to see what it offers, or open Jobs.`;
   return `${name}, pick a job: tap a city to see what it offers, or open Jobs.`;
 }
 
@@ -119,7 +124,10 @@ export function messageFor(
     return `Delivered! You can buy one thing before the day ends.`;
   if (plan.length > 0) return aboutPlan(game, plan);
   const range = rangeWith(game.rules, player.upgrades);
-  if (phase.left === 0) return "That is all for today. Time to sleep.";
+  if (phase.left === 0)
+    return checkAction(game, { type: "pickUp", player: player.id }) === null
+      ? `That is all the driving for today. Tap ${player.at} to take its job before you sleep.`
+      : "That is all for today. Time to sleep.";
   return phase.left === range || player.job === null
     ? hint(game, player)
     : null;

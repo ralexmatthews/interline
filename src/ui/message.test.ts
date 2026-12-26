@@ -29,6 +29,23 @@ describe("the message", () => {
     expect(text).toMatch(/No single highway goes there from Denver/);
   });
 
+  it("says to tap the city the truck is in for its job", () => {
+    expect(messageFor(game, nothing)).toMatch(/tap Denver for the one here/);
+    const run = inTurn(["New York", "Miami"], { game: { owners: soldOut() } });
+    expect(messageFor(run, nothing)).toMatch(/Tap New York to start/);
+  });
+
+  it("still tells of the job here when the driving is done", () => {
+    const parked = inTurn(["Denver", "Miami"], { phase: { left: 0 } });
+    expect(messageFor(parked, nothing)).toMatch(/Tap Denver to take its job/);
+    const job = { from: "Miami", to: "Boston", pay: 1 };
+    const loaded = {
+      ...parked,
+      players: parked.players.with(0, { ...parked.players[0]!, job }),
+    };
+    expect(messageFor(loaded, nothing)).toMatch(/Time to sleep/);
+  });
+
   it("adds up the route", () => {
     expect(messageFor(game, { ...nothing, plan })).toBe(
       "Your route is 12 dots and ends in Kansas City on day 2. 1 night on the way: $3,000.",

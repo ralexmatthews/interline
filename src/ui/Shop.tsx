@@ -22,6 +22,10 @@ function show(highway: HighwayId) {
   lookAt(linesOf(highway).flat());
 }
 
+/** Keeps the buy button of what was picked in sight. */
+const intoView = (row: HTMLElement | null) =>
+  row?.scrollIntoView({ block: "nearest" });
+
 /** Upgrades and unsold highways. Opens after a delivery. */
 export function Shop({ game }: { game: GameState }) {
   const [order, setOrder] = useState<Order>("price");
@@ -91,7 +95,11 @@ export function Shop({ game }: { game: GameState }) {
           </div>
         )}
         {open.map(({ highway, price, dots, meets }) => (
-          <div key={highway} className="sale">
+          <div
+            key={highway}
+            className="sale"
+            ref={picked === highway ? intoView : undefined}
+          >
             <button
               className="line"
               aria-pressed={picked === highway}

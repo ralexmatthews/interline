@@ -79,8 +79,9 @@ export function BoardView({ game }: { game: GameState }) {
   const seat = viewerOf(game);
   const player = game.players[seat]!;
   const tokens = useMemo(
-    () => tokensFor(game, selection, plan),
-    [game, selection, plan],
+    // The shop has its own buttons, and little of the map shows then.
+    () => (sheet === "shop" ? [] : tokensFor(game, selection, plan)),
+    [game, selection, plan, sheet],
   );
   const route = useMemo(
     () =>

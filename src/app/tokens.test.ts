@@ -21,11 +21,16 @@ describe("setup", () => {
 describe("on the road", () => {
   const game = inTurn(["Denver", "Miami"]);
 
+  it("shows nothing until something is tapped", () => {
+    expect(tokensFor(game, null, [])).toEqual([]);
+    expect(tokensFor(game, null, plan)).toEqual([]);
+  });
+
   it("offers the job where the truck is, unless one is on board", () => {
-    expect(kinds(tokensFor(game, null, []))).toEqual(["pickUp"]);
+    expect(kinds(tokensFor(game, spot("Denver"), []))).toEqual(["pickUp"]);
     const job = { from: "Miami", to: "Boston", pay: 1 };
     const loaded = inTurn(["Denver", "Miami"], { players: [{ job }] });
-    expect(tokensFor(loaded, null, [])).toEqual([]);
+    expect(tokensFor(loaded, spot("Denver"), [])).toEqual([]);
   });
 
   it("offers each highway to a place, and picks none of them", () => {
@@ -37,7 +42,7 @@ describe("on the road", () => {
   });
 
   it("offers nothing to a place no single highway goes to", () => {
-    expect(kinds(tokensFor(game, spot("Miami"), []))).toEqual(["pickUp"]);
+    expect(tokensFor(game, spot("Miami"), [])).toEqual([]);
   });
 
   it("goes on from the end of the route", () => {
@@ -50,14 +55,14 @@ describe("on the road", () => {
 
   it("offers to sleep or stop at places on the route", () => {
     const middle = tokensFor(game, spot(plan[3]!.spot), plan);
-    expect(kinds(middle)).toEqual(["pickUp", "sleep", "cut"]);
+    expect(kinds(middle)).toEqual(["sleep", "cut"]);
     const end = tokensFor(game, spot("Kansas City"), plan);
-    expect(kinds(end)).toEqual(["pickUp", "sleep"]);
+    expect(kinds(end)).toEqual(["sleep"]);
   });
 
   it("sells highways only after a delivery", () => {
     const highway: Selection = { kind: "highway", highway: "I-80" };
-    expect(kinds(tokensFor(game, highway, []))).toEqual(["pickUp"]);
+    expect(tokensFor(game, highway, [])).toEqual([]);
     const buying = inTurn(["Denver", "Miami"], { phase: { buys: 1 } });
     const token = tokensFor(buying, highway, []).at(-1)!;
     expect(token).toMatchObject({ kind: "buy", highway: "I-80", why: null });
@@ -72,7 +77,10 @@ describe("on the road", () => {
 
   it("offers a cannonball run once all is sold", () => {
     const late = inTurn(["New York", "Miami"], { game: { owners: soldOut() } });
-    expect(kinds(tokensFor(late, null, []))).toEqual(["pickUp", "startRun"]);
+    expect(kinds(tokensFor(late, spot("New York"), []))).toEqual([
+      "pickUp",
+      "startRun",
+    ]);
   });
 
   it("offers a bot's turn to nobody", () => {
