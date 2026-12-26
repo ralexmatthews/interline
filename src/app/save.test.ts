@@ -77,17 +77,6 @@ describe("saving", () => {
     expect(storage.getItem(SAVE_KEY)).toBe(stored);
   });
 
-  it("refuses a save from the train game", () => {
-    const storage = tampered((s) => {
-      s.saveVersion = 5;
-      (s.state as { version: number }).version = 5;
-    });
-    expect(loadGame(storage)).toStrictEqual({
-      kind: "refused",
-      message: "The saved game is from another version of the game.",
-    });
-  });
-
   it.each(["{ nope", "null", "[]", "7"])("refuses %s", (text) => {
     const storage = memoryStorage();
     storage.setItem(SAVE_KEY, text);

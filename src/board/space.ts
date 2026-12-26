@@ -9,11 +9,14 @@ export const LAYER = {
   border: 0.02,
   /** Under a road that is selected or planned. */
   glow: 0.04,
-  roadEdge: 0.06,
-  road: 0.08,
+  road: 0.07,
   dot: 0.1,
+  shadow: 0.14,
   truckRing: 0.16,
 } as const;
+
+/** What to draw first. Everything flat goes before the trucks. */
+export const ORDER = { land: -9, border: -8, glow: -7, road: -6, dot: -4 };
 
 export function toWorld({ x, y }: Point, height = 0): [number, number, number] {
   return [(x - CENTER.x) * SCALE, height, (y - CENTER.y) * SCALE];

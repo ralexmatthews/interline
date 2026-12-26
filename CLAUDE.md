@@ -4,8 +4,6 @@ A trucking board game built as a video game. Inspired by Rail Baron / Boxcars, b
 
 Read `docs/RULES.md` before touching game logic. It is the source of truth. If code and rules disagree, ask.
 
-The trucking game (rules v4) replaced a train game that had no feeling of finding your way across the country. The train game is in git history: `git show 38482ff`.
-
 ## What the game should feel like
 
 - The fun is **navigation** and **building a network**: long trips across a real map, more than one good way to go, and planning each day so you sleep on your own road.
@@ -27,12 +25,9 @@ The trucking game (rules v4) replaced a train game that had no feeling of findin
   - The roads were traced from Natural Earth's public domain data.
 - `data/us-outline.json`: the coast and state lines, in the same map units
 
-Left over from the train game and used by nothing: `data/rail-map.json`, `docs/BALANCE.md`, `docs/map.png`, `docs/player-scaling.png`, `docs/superpowers/` and `sim/`.
-
 ## Tech
 
 - Vite + React + TypeScript + three.js (React Three Fiber), confirmed by Alex
-- `~/projects/boxcars` is Alex's earlier train game on the same stack. Use it as a reference for structure and tooling; its rules are different
 - Suggested, not confirmed: iPhone build later with Capacitor
 - Online multiplayer only if the game is ever released
 
@@ -51,7 +46,7 @@ Hard requirements, whatever the stack:
 - `src/bots/`: `decide` picks one action. `styles.ts` has the four kinds of bot.
 - `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
 - The board is the interface: people play by pressing things on the map. `src/app/plan.ts` is the route a person has drawn, `tokens.ts` decides what can be pressed, `view.ts` what a person sees.
-- `src/board/`: the three.js board. `Labels.tsx` draws names, shields, jobs and nights on a flat canvas over it, so they stay readable at any zoom. `layout.ts` keeps buttons off each other and the corner plates.
+- `src/board/`: the three.js board. It should look like `docs/highway-map.png`, which Alex picked over realistic roads: thin lines, a color per highway, squares for cities. A sold highway turns bold, in its owner's color. `size.ts` keeps all of it the same size on the screen at any zoom. `Labels.tsx` draws names, shields, jobs and nights on a flat canvas over it, so they stay readable at any zoom. `layout.ts` keeps buttons off each other and the corner plates.
 - `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
 - The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
 - When the shape of a saved game changes, raise `GameState.version` or the save version (both 6 now), so old saves are refused. Map changes are noticed by themselves.

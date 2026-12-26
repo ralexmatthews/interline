@@ -1,8 +1,6 @@
-# Rules (v4: trucking)
+# Rules
 
 2 to 6 players. Each player drives a truck around the real US highways, hauling jobs from city to city and buying highways so rivals pay to stop on them. When every highway is sold, someone makes a coast-to-coast cannonball run, and the richest player wins.
-
-This replaces the train game. Its rules are in git history (`git show 38482ff:docs/RULES.md`).
 
 All numbers are first guesses from bot games. Expect them to change once people play.
 
@@ -167,7 +165,6 @@ Claude filled these in so the rules are complete. Change any of them.
 
 ## Rejected, with reasons
 
-- Laying track, regions and cargo (the train game): trips were about 3 spaces long and 9 in 10 had only one sensible route, so there was nothing to navigate
 - Scoring cash only: roads cost more than they earned, so a player who never bought one won every test game
 - Scoring what you paid for your highways: too much to keep track of
 - Pricing highways by length: a road like US-2 is long but hardly useful, and tiny roads became the best buy from the first day

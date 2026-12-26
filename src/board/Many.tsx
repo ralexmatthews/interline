@@ -17,9 +17,9 @@ export function Many(props: {
   geometry: BufferGeometry;
   material: Material;
   copies: readonly Copy[];
-  castShadow?: boolean;
+  order?: number;
 }) {
-  const { geometry, material, copies, castShadow = false } = props;
+  const { geometry, material, copies, order = 0 } = props;
   const mesh = useRef<InstancedMesh>(null);
   const invalidate = useThree((s) => s.invalidate);
   useLayoutEffect(() => {
@@ -39,8 +39,7 @@ export function Many(props: {
       key={copies.length}
       ref={mesh}
       args={[geometry, material, copies.length]}
-      castShadow={castShadow}
-      receiveShadow
+      renderOrder={order}
       frustumCulled={false}
     />
   );

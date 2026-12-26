@@ -2,22 +2,20 @@ import { useMemo } from "react";
 import {
   BufferGeometry,
   ExtrudeGeometry,
-  MeshStandardMaterial,
+  MeshBasicMaterial,
   Shape,
   Vector2,
   Vector3,
 } from "three";
 import { LAND_EDGE, LAND_TOP, STATE_LINE } from "../ui/colors.ts";
 import { LAND, STATE_LINES } from "./outline.ts";
-import { LAYER, toWorld } from "./space.ts";
+import { LAYER, ORDER, toWorld } from "./space.ts";
 
-const THICKNESS = 1.1;
+const THICKNESS = 0.5;
 
-const TOP = new MeshStandardMaterial({
-  color: LAND_TOP,
-  roughness: 0.85,
-});
-const EDGE = new MeshStandardMaterial({ color: LAND_EDGE, roughness: 0.85 });
+// Unlit, so the colors are the ones in `colors.ts`.
+const TOP = new MeshBasicMaterial({ color: LAND_TOP, toneMapped: false });
+const EDGE = new MeshBasicMaterial({ color: LAND_EDGE, toneMapped: false });
 
 function makeLand() {
   const shapes = LAND.map(
@@ -51,9 +49,19 @@ export function Land() {
   const { slab, borders } = useMemo(() => makeLand(), []);
   return (
     <>
-      <mesh geometry={slab} material={[TOP, EDGE]} castShadow receiveShadow />
-      <lineSegments geometry={borders}>
-        <lineBasicMaterial color={STATE_LINE} />
+      <mesh
+        geometry={slab}
+        material={[TOP, EDGE]}
+        renderOrder={ORDER.land}
+        frustumCulled={false}
+      />
+      {/* Only the shadows of the trucks. */}
+      <mesh rotation-x={-Math.PI / 2} position-y={LAYER.shadow} receiveShadow>
+        <planeGeometry args={[120, 90]} />
+        <shadowMaterial opacity={0.25} depthWrite={false} />
+      </mesh>
+      <lineSegments geometry={borders} renderOrder={ORDER.border}>
+        <lineBasicMaterial color={STATE_LINE} toneMapped={false} />
       </lineSegments>
     </>
   );

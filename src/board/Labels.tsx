@@ -12,10 +12,18 @@ import {
   type SpotId,
 } from "../data/highwayMap.ts";
 import { ownerOf, type GameState, type Night } from "../engine/index.ts";
-import { ACCENT, INK, ownerColor, PAPER, playerColor } from "../ui/colors.ts";
+import {
+  ACCENT,
+  INK,
+  ownerColor,
+  PAPER,
+  playerColor,
+  roadColor,
+} from "../ui/colors.ts";
 import { money, plural } from "../ui/describe.ts";
 import { boxAround, crowd, type Rect, type Screen } from "./layout.ts";
 import { useOverlay, type ToScreen } from "./overlay.tsx";
+import { growth, PIXELS } from "./size.ts";
 
 const FONT = `"Avenir Next", "Segoe UI", system-ui, sans-serif`;
 /** Named first when there is not room for every city. */
@@ -120,6 +128,7 @@ function draw(
   const mine = playerColor(player.id);
   const [a, b] = [toScreen({ x: 480, y: 300 }), toScreen({ x: 520, y: 300 })];
   const zoom = Math.abs(b.x - a.x) / 40;
+  const radius = PIXELS.city * growth(zoom);
   const at = (id: SpotId) => toScreen(spotAt(id));
   const seen = ({ x, y }: Point, room = 60) =>
     x > -room &&
@@ -203,14 +212,13 @@ function draw(
     const point = at(picked);
     top.push(() => {
       brush.beginPath();
-      brush.arc(point.x, point.y, Math.max(9, zoom * 7), 0, 2 * Math.PI);
+      brush.arc(point.x, point.y, radius + 6, 0, 2 * Math.PI);
       brush.lineWidth = 3;
       brush.strokeStyle = INK;
       brush.stroke();
     });
   }
 
-  const radius = Math.max(4, zoom * 5);
   const placeCity = (city: CityId, chosen: boolean) => {
     const point = at(city);
     if (!seen(point)) return;
@@ -292,7 +300,12 @@ function draw(
       put.push(point);
       hits.push({ box, selection: { kind: "highway", highway: id } });
       const free = owner === null;
-      pill(brush, box, free ? PAPER : ownerColor(owner), free ? INK : PAPER);
+      pill(
+        brush,
+        box,
+        free ? PAPER : ownerColor(owner),
+        free ? roadColor(id) : PAPER,
+      );
       brush.font = font;
       brush.textAlign = "center";
       brush.fillStyle = free ? INK : "#fff";
