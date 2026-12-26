@@ -1,24 +1,18 @@
-import type { Point } from "./geometry.ts";
+import type { Point } from "../data/highwayMap.ts";
 
 /** World units per map unit. The board lies flat, with y up. */
 export const SCALE = 0.1;
-/** Size of everything standing on the board: cities, tracks and trains. */
-export const PIECES = 0.56;
-/** Size of the names on it: city cards and regions. */
-export const CARDS = 0.75;
 const CENTER = { x: 500, y: 300 };
 
 /** Heights that keep flat shapes in order. The board's surface is 0. */
 export const LAYER = {
-  patch: 0.012,
-  border: 0.03,
-  regionName: 0.035,
-  highlight: 0.05,
-  ring: 0.06,
-  /** Over the city dots and track posts, and under the trains. */
-  card: 0.27,
-  /** Over the city cards, so they never hide it. */
-  trainRing: 0.29,
+  border: 0.02,
+  /** Under a road that is selected or planned. */
+  glow: 0.04,
+  roadEdge: 0.06,
+  road: 0.08,
+  dot: 0.1,
+  truckRing: 0.16,
 } as const;
 
 export function toWorld({ x, y }: Point, height = 0): [number, number, number] {

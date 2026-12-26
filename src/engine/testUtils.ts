@@ -1,44 +1,32 @@
 import { expect } from "vitest";
-import {
-  boardFor,
-  trackBetween,
-  type Cargo,
-  type CityId,
-  type TrackId,
-} from "../data/railMap.ts";
+import { CITIES, HIGHWAYS, isCity, spotAt } from "../data/highwayMap.ts";
 import { applyAction } from "./apply.ts";
-import { boardOf } from "./network.ts";
-import type { Rules } from "./rules.ts";
-import { createGame, newTrain } from "./setup.ts";
-import type { Action, GameState } from "./types.ts";
+import { highwayPrice, rangeWith, upgradePrice, type Rules } from "./rules.ts";
+import { createGame } from "./setup.ts";
+import type { Action, GameEvent, GameState, Player } from "./types.ts";
 
 /** Fixed prices, so that tuning the real ones breaks no test. */
-const TEST_RULES: Partial<Rules> = {
-  trackCostPerSpace: 200,
-  landGrant: 300,
-  speedCosts: [1000, 2000],
-  slotCost: 750,
-  secondTrainCost: 3500,
-  crewCost: 1000,
-  pointsPerRegion: 5,
-  orderPay1: 400,
-  orderPay2: 1000,
-  orderPay3: 2000,
-  orderGrowth: 0,
-  orderShare2: 0.3,
-  orderShare3: 0.1,
-  specialtyPay: 2,
-  cityLoads: 1,
-  capitalLoads: 2,
-  connectedLoads: 2,
+export const TEST_RULES: Partial<Rules> = {
+  startingCash: 50_000,
+  dayCabRange: 8,
+  sleeperCost: 60_000,
+  sleeperRange: 4,
+  radarCost: 40_000,
+  radarRange: 3,
+  nightPrice: 3000,
+  highwayBase: 8000,
+  highwayPerMeet: 1000,
+  buysPerDelivery: 1,
+  cannonballPrize: 75_000,
+  scorePerHighway: 20_000,
 };
 
-export function newGame(
+export const newGame = (
   players = 2,
   seed = 1,
   rules?: Partial<Rules>,
-): GameState {
-  return createGame({
+): GameState =>
+  createGame({
     seed,
     players: Array.from({ length: players }, (_, i) => ({
       name: `P${i}`,
@@ -46,146 +34,117 @@ export function newGame(
     })),
     rules: { ...TEST_RULES, ...rules },
   });
+
+/** Skips setup: player 0's turn on day 1, with trucks at these places. */
+export function inTurn(
+  at: string[],
+  change: {
+    rules?: Partial<Rules>;
+    phase?: { left?: number; buys?: number };
+    game?: Partial<GameState>;
+    players?: Partial<Player>[];
+  } = {},
+): GameState {
+  const state = newGame(at.length, 1, change.rules);
+  return {
+    ...state,
+    day: 1,
+    phase: {
+      kind: "turn",
+      left: state.rules.dayCabRange,
+      buys: 0,
+      ...change.phase,
+    },
+    ...change.game,
+    players: state.players.map((player, i) => ({
+      ...player,
+      at: at[i]!,
+      ...change.players?.[i],
+    })),
+  };
 }
 
-export function must(state: GameState, action: Action): GameState {
+/** Every highway sold, the ones in `mine` to p0 and the rest to p1. */
+export const soldOut = (mine: string[] = []): GameState["owners"] =>
+  Object.fromEntries(
+    [...HIGHWAYS.keys()].map((id) => [id, mine.includes(id) ? "p0" : "p1"]),
+  );
+
+export function step(
+  state: GameState,
+  action: Action,
+): { state: GameState; events: GameEvent[] } {
   const result = applyAction(state, action);
   if (result.error)
     throw new Error(`${result.error.code}: ${result.error.message}`);
-  return result.state;
+  return result;
 }
 
-export function trackId(a: CityId, b: CityId): TrackId {
-  const track = trackBetween(boardFor(6), a, b);
-  if (!track) throw new Error(`No track from ${a} to ${b}`);
-  return track.id;
-}
+export const must = (state: GameState, action: Action): GameState =>
+  step(state, action).state;
 
-/** Skips setup: player 0's turn. `own[i]` is player i's track. */
-export function inTurn(
-  homes: CityId[],
-  options: {
-    own?: [CityId, CityId][][];
-    cash?: number[];
-    round?: number;
-    rules?: Partial<Rules>;
-  } = {},
-): GameState {
-  const state = newGame(homes.length, 1, options.rules);
-  state.players.forEach((player, i) => {
-    player.home = homes[i]!;
-    player.trains = [newTrain(state.rules, homes[i]!)];
-    player.cash = options.cash?.[i] ?? player.cash;
-    for (const [a, b] of options.own?.[i] ?? [])
-      state.owners[trackId(a, b)] = player.id;
-  });
-  state.round = options.round ?? 1;
-  state.phase = {
-    kind: "turn",
-    buildsLeft: state.rules.buildsPerTurn,
-    upgraded: false,
-    taken: {},
-  };
-  return state;
-}
+export const refusal = (state: GameState, action: Action) =>
+  applyAction(state, action).error?.code;
 
-export function withOrder(
-  state: GameState,
-  city: CityId,
-  cargo: Cargo,
-  loads: number,
-): GameState {
-  const next = structuredClone(state);
-  next.orders[city] = { cargo, loads, since: Math.max(1, state.round) };
-  return next;
-}
-
-export function withCargo(
-  state: GameState,
-  player: number,
-  train: number,
-  cargo: Cargo[],
-): GameState {
-  const next = structuredClone(state);
-  next.players[player]!.trains[train]!.cargo = [...cargo];
-  return next;
-}
+/** Drives the current player's truck through these spots. */
+export const driveOn = (state: GameState, path: readonly string[]): GameState =>
+  path.reduce(
+    (now, to) =>
+      must(now, { type: "drive", player: now.players[now.current]!.id, to }),
+    state,
+  );
 
 /** Rules that must hold after any action. */
 export function expectSound(state: GameState): void {
-  const { rules, players } = state;
-  const board = boardOf(state);
+  const { rules, players, owners, jobs, phase } = state;
   let paid = 0;
   let received = 0;
   for (const player of players) {
-    const { id, cash, ledger, trains } = player;
-    let spaces = 0;
-    for (const [track, owner] of Object.entries(state.owners))
-      if (owner === id) spaces += board.tracks.get(Number(track))?.spaces ?? 0;
-    let upgrades =
-      (player.hasCrew ? rules.crewCost : 0) +
-      Math.max(0, trains.length - 1) * rules.secondTrainCost;
-    for (const { speed, slots } of trains) {
-      const steps = rules.speeds.indexOf(speed);
-      for (const cost of rules.speedCosts.slice(0, steps)) upgrades += cost;
-      upgrades += (slots - rules.startingSlots) * rules.slotCost;
-    }
-    expect({ id, upgrades: ledger.upgrades }).toStrictEqual({ id, upgrades });
-    if (state.round === 0) expect(ledger.track).toBe(0);
-    // Starter tracks are free, so a player may own more than they paid for.
-    const unpaid = spaces * rules.trackCostPerSpace - ledger.track;
-    const longest = Math.max(
-      ...[...board.tracks.values()].map((t) => t.spaces),
-    );
-    expect(unpaid).toBeGreaterThanOrEqual(0);
-    expect(unpaid).toBeLessThanOrEqual(
-      rules.starterTracks * longest * rules.trackCostPerSpace,
-    );
+    const { id, cash, ledger, upgrades, at, job, runTo } = player;
+    const owned = Object.keys(owners).filter((h) => owners[h] === id);
+    const spent = {
+      highways: owned.reduce((sum, h) => sum + highwayPrice(rules, h), 0),
+      upgrades: upgrades.reduce((sum, u) => sum + upgradePrice(rules, u), 0),
+    };
+    expect({ id, ...ledger }).toMatchObject({ id, ...spent });
     const audit =
       rules.startingCash +
-      ledger.deliveries +
-      ledger.grants +
-      ledger.tollsReceived -
-      ledger.tollsPaid -
-      ledger.track -
+      ledger.jobs +
+      ledger.nightsReceived +
+      ledger.prize -
+      ledger.nightsPaid -
+      ledger.highways -
       ledger.upgrades;
     expect({ id, cash }).toStrictEqual({ id, cash: audit });
     expect(cash).toBeGreaterThanOrEqual(0);
-    paid += ledger.tollsPaid;
-    received += ledger.tollsReceived;
-    expect(trains.length).toBeLessThanOrEqual(rules.maxTrains);
-    for (const train of trains) {
-      expect(train.cargo.length).toBeLessThanOrEqual(train.slots);
-      expect(train.slots).toBeLessThanOrEqual(rules.maxSlots);
-      expect(train.movesLeft).toBeGreaterThanOrEqual(0);
-    }
+    expect(new Set(upgrades).size).toBe(upgrades.length);
+    if (at !== null) expect(spotAt(at).id).toBe(at);
+    if (job) expect(isCity(job.to) && job.to !== job.from).toBe(true);
+    expect(job !== null && runTo !== null).toBe(false);
+    paid += ledger.nightsPaid;
+    received += ledger.nightsReceived;
   }
-  expect(paid).toBe(received);
-
+  // The rest went to the bank.
+  expect(received).toBeLessThanOrEqual(paid);
   const ids = players.map((p) => p.id);
-  for (const [track, owner] of Object.entries(state.owners)) {
-    expect(ids, `owner of track ${track}`).toContain(owner);
-    expect(board.tracks.has(Number(track)), `track ${track} in play`).toBe(
-      true,
+  for (const [highway, owner] of Object.entries(owners)) {
+    expect(ids).toContain(owner);
+    expect(HIGHWAYS.has(highway)).toBe(true);
+  }
+  expect(Object.keys(jobs)).toStrictEqual([...CITIES]);
+  for (const [city, { from, to, pay }] of Object.entries(jobs)) {
+    expect(from).toBe(city);
+    expect(to).not.toBe(city);
+    expect(isCity(to)).toBe(true);
+    expect(pay).toBeGreaterThan(0);
+  }
+  if (phase.kind === "turn") {
+    expect(phase.left).toBeGreaterThanOrEqual(0);
+    expect(phase.left).toBeLessThanOrEqual(
+      rangeWith(rules, players[state.current]!.upgrades),
     );
+    expect(phase.buys).toBeGreaterThanOrEqual(0);
   }
-
-  expect(Object.keys(state.orders)).toStrictEqual([...board.cities.keys()]);
-  for (const { id: city, makes } of board.cities.values()) {
-    const { cargo, loads, since } = state.orders[city]!;
-    expect(cargo, `order in ${city}`).not.toBe(makes);
-    expect([1, 2, 3], `order in ${city}`).toContain(loads);
-    expect(since).toBeGreaterThanOrEqual(1);
-    expect(since).toBeLessThanOrEqual(Math.max(1, state.round));
-  }
-  const mostTaken = Math.max(
-    rules.cityLoads,
-    rules.capitalLoads,
-    rules.connectedLoads,
-  );
-  if (state.phase.kind === "turn")
-    for (const taken of Object.values(state.phase.taken))
-      expect(taken).toBeLessThanOrEqual(mostTaken);
 }
 
 /** So that any write to `value` throws. */

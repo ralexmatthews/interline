@@ -2,15 +2,28 @@ import { MapControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import { MathUtils, Vector3 } from "three";
-import type { Board } from "../data/railMap.ts";
-import { closeUp, frame, inSight, readableFrom, TILT } from "./frame.ts";
-import { boundsOf, type Point } from "./geometry.ts";
+import { SPOTS, type Point } from "../data/highwayMap.ts";
+import {
+  dayView,
+  frame,
+  inSight,
+  shiftFor,
+  TILT,
+  type Covered,
+} from "./frame.ts";
+import { boundsOf } from "./geometry.ts";
 import { looks } from "./look.ts";
-import { toWorld } from "./space.ts";
+import { SCALE, toWorld } from "./space.ts";
 
 /** Bigger is faster. */
 const GLIDE = 6;
 const NEAREST = 16;
+
+const BOARD = boundsOf(SPOTS.values());
+const CORNERS = [
+  { x: BOARD.x0, y: BOARD.y0 },
+  { x: BOARD.x1, y: BOARD.y1 },
+];
 
 type View = { target: Vector3; distance: number };
 
@@ -18,14 +31,14 @@ const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Looks down at a slant. Glides to `start` when `turn` changes. */
 export function Camera(props: {
-  board: Board;
   /** Names the person and turn. Null leaves the camera alone. */
   turn: string | null;
   start: readonly Point[];
-  /** The train to keep in view as it moves. */
+  /** The truck to keep in view as it moves. */
   follow: Point | null;
+  covered: Covered;
 }) {
-  const { board, turn, start, follow } = props;
+  const { turn, start, follow, covered } = props;
   const controls = useRef<ComponentRef<typeof MapControls>>(null);
   const goal = useRef<View | null>(null);
   /** The turn last shown. Null until the camera is first placed. */
@@ -64,43 +77,62 @@ export function Camera(props: {
 
   const show = useCallback(
     (points: readonly Point[], keepZoom: boolean) => {
-      const { center, distance } = frame(points, size);
+      const { center, distance } = frame(points, size, covered);
       const now = camera.position.distanceTo(controls.current!.target);
       glideTo({
         target: new Vector3(...toWorld(center)),
-        distance: keepZoom ? Math.min(now, closeUp(size)) : distance,
+        distance: keepZoom ? Math.min(now, dayView(size)) : distance,
       });
     },
-    [camera, glideTo, size],
+    [camera, covered, glideTo, size],
   );
+
+  const onScreen = useCallback(
+    (point: Point): Point => {
+      camera.updateMatrixWorld();
+      const { x, y } = new Vector3(...toWorld(point)).project(camera);
+      return {
+        x: ((x + 1) / 2) * size.width,
+        y: ((1 - y) / 2) * size.height,
+      };
+    },
+    [camera, size],
+  );
+
+  // What was in the middle stays there when a sheet opens or closes.
+  const before = useRef(covered);
+  useEffect(() => {
+    const right = covered.right - before.current.right;
+    const bottom = covered.bottom - before.current.bottom;
+    before.current = covered;
+    if (right === 0 && bottom === 0) return;
+    const now = goal.current ?? {
+      target: controls.current!.target.clone(),
+      distance: camera.position.distanceTo(controls.current!.target),
+    };
+    const { x, y } = shiftFor({ right, bottom }, now.distance, size);
+    const target = now.target.clone();
+    target.x += x * SCALE;
+    target.z += y * SCALE;
+    glideTo({ target, distance: now.distance });
+  }, [covered, camera, glideTo, size]);
 
   const followX = follow?.x;
   const followY = follow?.y;
   useEffect(() => {
     if (followX === undefined || followY === undefined) return;
     if (placed.current === null || pressed.current) return;
-    const spot = new Vector3(...toWorld({ x: followX, y: followY }));
-    camera.updateMatrixWorld();
-    const { x, y } = spot.clone().project(camera);
-    const onScreen = {
-      x: ((x + 1) / 2) * size.width,
-      y: ((1 - y) / 2) * size.height,
-    };
-    if (inSight(onScreen, size)) return;
+    const spot = { x: followX, y: followY };
+    if (inSight(onScreen(spot), size)) return;
     const distance =
       goal.current?.distance ??
       camera.position.distanceTo(controls.current!.target);
-    glideTo({ target: spot, distance });
-  }, [followX, followY, camera, glideTo, size]);
+    glideTo({ target: new Vector3(...toWorld(spot)), distance });
+  }, [followX, followY, camera, glideTo, onScreen, size]);
 
   useEffect(() => {
-    const corners = boundsOf(board);
-    const all = [
-      { x: corners.x0, y: corners.y0 },
-      { x: corners.x1, y: corners.y1 },
-    ];
-    controls.current!.maxDistance = frame(all, size).distance * 1.2;
-  }, [board, size]);
+    controls.current!.maxDistance = frame(CORNERS, size).distance * 1.2;
+  }, [size]);
 
   useEffect(() => {
     if (placed.current === (turn ?? "")) return;
@@ -108,11 +140,15 @@ export function Camera(props: {
       const { center, distance } = frame(start, size);
       move({
         target: new Vector3(...toWorld(center)),
-        distance: Math.min(distance, readableFrom(size)),
+        distance: start.length === 1 ? dayView(size) : distance,
       });
-    } else if (turn !== null) show(start, start.length === 1);
+    } else if (
+      turn !== null &&
+      !start.every((point) => inSight(onScreen(point), size))
+    )
+      show(start, start.length === 1);
     if (turn !== null || placed.current === null) placed.current = turn ?? "";
-  }, [turn, start, size, move, show]);
+  }, [turn, start, size, move, onScreen, show]);
 
   useEffect(
     () => looks.subscribe(({ points }) => points && show(points, false)),
@@ -149,7 +185,7 @@ export function Camera(props: {
     if (pressed.current && !gliding.current) goal.current = null;
     // Keeps the middle of the view on the board.
     const { target, object } = controls.current!;
-    const { x0, y0, x1, y1 } = boundsOf(board);
+    const { x0, y0, x1, y1 } = BOARD;
     const [left, , top] = toWorld({ x: x0, y: y0 });
     const [right, , bottom] = toWorld({ x: x1, y: y1 });
     const x = MathUtils.clamp(target.x, left, right);
@@ -158,7 +194,7 @@ export function Camera(props: {
     object.position.z += z - target.z;
     target.x = x;
     target.z = z;
-  }, [board]);
+  }, []);
 
   return (
     <MapControls

@@ -1,11 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { useStore } from "zustand";
 import { createGameStore, isBotTurn, type GameStore } from "./store.ts";
-import { tripFor, type Trip } from "./trip.ts";
+import type { Plan } from "./plan.ts";
+import { viewerOf } from "./view.ts";
 
 /** How long each move stays on screen before the next, in ms. */
-const GO_PAUSE = 380;
-const BOT_PAUSE = 520;
+const GO_PAUSE = 120;
+const BOT_DRIVE_PAUSE = 70;
+const BOT_PAUSE = 480;
 
 const refuse = () => {
   throw new Error("This browser blocks storage");
@@ -37,10 +39,11 @@ export function useGame<T>(selector: (store: GameStore) => T): T {
   return useStore(gameStore, selector);
 }
 
-/** Plays out bot turns and Go, one step at a time. */
+/** Plays out bot turns and drives, one step at a time. */
 export function useAutoplay(): void {
   const game = useGame((s) => s.game);
   const going = useGame((s) => s.going);
+  const drove = useGame((s) => s.lastAction === "drive");
   const playing = useGame((s) => s.screen === "game");
   useEffect(() => {
     if (!game || !playing) return;
@@ -49,19 +52,14 @@ export function useAutoplay(): void {
     const { goStep, botStep } = gameStore.getState();
     const timer = setTimeout(
       going ? goStep : botStep,
-      going ? GO_PAUSE : BOT_PAUSE,
+      going ? GO_PAUSE : drove ? BOT_DRIVE_PAUSE : BOT_PAUSE,
     );
     return () => clearTimeout(timer);
-  }, [game, going, playing]);
+  }, [game, going, drove, playing]);
 }
 
-/** The routes for what is selected, if it has any. */
-export function useTrip(): Trip | null {
-  const game = useGame((s) => s.game);
-  const train = useGame((s) => s.train);
-  const selection = useGame((s) => s.selection);
-  return useMemo(
-    () => (game && !isBotTurn(game) ? tripFor(game, train, selection) : null),
-    [game, train, selection],
-  );
-}
+const NO_PLAN: Plan = [];
+
+/** The route of the person looking. */
+export const usePlan = (): Plan =>
+  useGame(({ game, plans }) => (game && plans[viewerOf(game)]) || NO_PLAN);

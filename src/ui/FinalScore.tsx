@@ -1,39 +1,39 @@
 import {
-  connectedRegions,
+  highwaysOf,
   scoreOf,
   type GameState,
   type PlayerId,
 } from "../engine/index.ts";
-import { playerColor } from "./colors.ts";
 import { gameStore } from "../app/useGame.ts";
-import { describeChange, money } from "./describe.ts";
+import { playerColor } from "./colors.ts";
+import { describeEvent, money, plural } from "./describe.ts";
 
 export function FinalScore(props: { game: GameState; winners: PlayerId[] }) {
   const { game, winners } = props;
   const rows = game.players
-    .map((player) => {
-      const score = scoreOf(game, player.id);
-      const regions = connectedRegions(game, player.id);
-      const fromRegions = regions.length * game.rules.pointsPerRegion;
-      return { player, score, regions, fromRegions };
-    })
+    .map((player) => ({
+      player,
+      score: scoreOf(game, player.id),
+      highways: highwaysOf(game, player.id).length,
+    }))
     .toSorted((a, b) => b.score - a.score);
   return (
     <section className="final list">
       <h3 className="winner">
-        {describeChange({ kind: "gameOver", winners }, game)}
+        {describeEvent({ kind: "gameOver", winners }, game)} after{" "}
+        {plural(game.day, "day")}
       </h3>
       <table>
         <thead>
           <tr>
             <th>Player</th>
             <th>Cash</th>
-            <th>Regions</th>
+            <th>Highways</th>
             <th>Total</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ player, score, regions, fromRegions }) => (
+          {rows.map(({ player, score, highways }) => (
             <tr key={player.id}>
               <th>
                 <span
@@ -41,18 +41,15 @@ export function FinalScore(props: { game: GameState; winners: PlayerId[] }) {
                   style={{ background: playerColor(player.id) }}
                 />
                 {player.name}
-                <small>{player.delivered} delivered</small>
+                <small>{plural(player.delivered, "job")}</small>
               </th>
+              <td>{money(player.cash)}</td>
               <td>
-                {score - fromRegions}
-                <small>{money(player.cash)}</small>
+                {money(highways * game.rules.scorePerHighway)}
+                <small>{highways} owned</small>
               </td>
               <td>
-                {fromRegions}
-                <small>{regions.join(", ") || "none"}</small>
-              </td>
-              <td>
-                <b>{score}</b>
+                <b>{money(score)}</b>
               </td>
             </tr>
           ))}

@@ -4,7 +4,7 @@ A trucking board game built as a video game. Inspired by Rail Baron / Boxcars, b
 
 Read `docs/RULES.md` before touching game logic. It is the source of truth. If code and rules disagree, ask.
 
-**The code is still the old train game.** The rules changed to trucking (v4) after Alex played the train version and it had no feeling of finding your way across the country. Everything in `src/` plays the old rules (v3, `git show 38482ff:docs/RULES.md`) until it is rebuilt. That mismatch is expected.
+The trucking game (rules v4) replaced a train game that had no feeling of finding your way across the country. The train game is in git history: `git show 38482ff`.
 
 ## What the game should feel like
 
@@ -27,7 +27,7 @@ Read `docs/RULES.md` before touching game logic. It is the source of truth. If c
   - The roads were traced from Natural Earth's public domain data.
 - `data/us-outline.json`: the coast and state lines, in the same map units
 
-Left over from the train game, for the code that still uses it: `data/rail-map.json`, `docs/BALANCE.md`, `docs/map.png`, `docs/player-scaling.png`, `docs/superpowers/` and `sim/`.
+Left over from the train game and used by nothing: `data/rail-map.json`, `docs/BALANCE.md`, `docs/map.png`, `docs/player-scaling.png`, `docs/superpowers/` and `sim/`.
 
 ## Tech
 
@@ -46,14 +46,15 @@ Hard requirements, whatever the stack:
 
 ## Where the app lives
 
-This describes the train game's code. The structure should carry over.
-
-- `src/engine/`: rules, plus `planRoutes` (full routes) and `changesBetween` (what an action did)
+- `src/data/highwayMap.ts`: loads the map. Every place a truck can stand is a "spot"; dots are named by stretch and step, like `12.3`.
+- `src/engine/`: the rules. `applyAction` also returns `events`, which the log and the money on the board come from. `route.ts` finds the ways along one highway and where nights fall.
+- `src/bots/`: `decide` picks one action. `styles.ts` has the four kinds of bot.
 - `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
-- The board is the interface: people play by pressing things on the map, not in side panels. `src/app/tokens.ts` decides what can be pressed; `src/app/view.ts` what a person sees.
-- `src/board/`: the three.js board. `layout.ts` keeps tokens apart and off the corner plates. `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
+- The board is the interface: people play by pressing things on the map. `src/app/plan.ts` is the route a person has drawn, `tokens.ts` decides what can be pressed, `view.ts` what a person sees.
+- `src/board/`: the three.js board. `Labels.tsx` draws names, shields, jobs and nights on a flat canvas over it, so they stay readable at any zoom. `layout.ts` keeps buttons off each other and the corner plates.
+- `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
 - The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
-- When the shape of a saved game changes, raise `GameState.version` or the save version, so old saves are refused. Map changes are noticed by themselves.
+- When the shape of a saved game changes, raise `GameState.version` or the save version (both 6 now), so old saves are refused. Map changes are noticed by themselves.
 
 ## Commands
 
@@ -71,20 +72,14 @@ This describes the train game's code. The structure should carry over.
 
 ## Build order
 
-Proposed for the trucking game. Alex has not said to start yet.
-
-1. Rules engine with tests, including full bot games run without a screen
-2. The highway board: pan/zoom, see each city's job, draw a route and see its distance and nights
-3. Pass-and-play for 2 players, start to finish
-4. Bots to play against
-5. Play it, tune the numbers, and only then add depth, art and iOS
-
-The goal of the first version is to learn whether the game is fun. Do not spend time on art before step 5.
+1. Done: rules engine, highway board, pass-and-play and bots
+2. **Now: play it, and tune the numbers.** The goal is to learn whether the game is fun.
+3. Only then add depth, art and iOS
 
 ## Tests worth having
 
 - The map loads with 108 cities, 63 junctions, 57 highways and 896 dots (shared stretches counted once), and everything is connected. Los Angeles to New York is 58 dots.
-- Highway prices come from the map: US-83 costs $11,000 and I-80 $47,000
+- Highway prices come from the map: US-83 costs $10,400 and I-80 $39,200
 - Money audit after every action: cash = start + jobs + nights received + cannonball prize - nights paid - highways - upgrades. Never negative.
 - A highway can never have two owners
 - All players get the same number of turns in every finished game

@@ -15,7 +15,8 @@ export default defineConfig({
         id: "/",
         name: "Interline",
         short_name: "Interline",
-        description: "Build a railroad and haul cargo across the map.",
+        description:
+          "Haul loads across the country and buy the highways you drive.",
         start_url: "/",
         display: "standalone",
         background_color: GROUND,

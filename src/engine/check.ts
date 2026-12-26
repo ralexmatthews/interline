@@ -1,7 +1,6 @@
-import { CARGOS } from "../data/railMap.ts";
-import { boardOf, networkOf, ownerOf } from "./network.ts";
-import { canFill, loadsLeft } from "./orders.ts";
-import { trackCost, type Rules } from "./rules.ts";
+import { HIGHWAYS, isCity, spotAt } from "../data/highwayMap.ts";
+import { allSold, nightsAt, ownerOf, RUN_ENDS } from "./highways.ts";
+import { highwayPrice, upgradePrice, UPGRADES } from "./rules.ts";
 import type {
   Action,
   ErrorCode,
@@ -9,11 +8,10 @@ import type {
   GameState,
   Phase,
   Player,
-  Train,
-  Upgrade,
 } from "./types.ts";
 
 type ActionType = Action["type"];
+type Turn = Extract<Phase, { kind: "turn" }>;
 type Check<T extends ActionType> = (
   state: GameState,
   player: Player,
@@ -24,210 +22,95 @@ const fail = (code: ErrorCode, message: string): GameError => ({
   code,
   message,
 });
+const dollars = (amount: number) => `$${amount.toLocaleString("en-US")}`;
 
-const chooseHome: Check<"chooseHome"> = (state, _player, { city }) => {
-  const target = boardOf(state).cities.get(city);
-  if (!target) return fail("invalid-target", "That city is not on the board.");
-  if (!target.isCapital)
-    return fail("invalid-target", "Your home must be a capital.");
-  if (state.players.some((p) => p.home === city))
-    return fail("invalid-target", "That city is already someone's home.");
+const chooseStart: Check<"chooseStart"> = (_state, _player, { city }) =>
+  isCity(city) ? null : fail("invalid-target", "Pick a city to start in.");
+
+const drive: Check<"drive"> = (state, player, { to }) => {
+  if (!spotAt(player.at!).next.includes(to))
+    return fail("invalid-target", "That is not the next stop on any road.");
+  if ((state.phase as Turn).left <= 0)
+    return fail("not-allowed", "You have driven as far as you can today.");
   return null;
 };
 
-const placeStarter: Check<"placeStarter"> = (state, player, action) => {
-  const { cities, tracks } = boardOf(state);
-  const track = tracks.get(action.track);
-  if (!track) return fail("invalid-target", "That track is not on the board.");
-  if (ownerOf(state, track.id) !== null)
-    return fail("invalid-target", "That track is already built.");
-  const network = networkOf(state, player.id);
-  if (!network.has(track.from) && !network.has(track.to))
-    return fail(
-      "not-allowed",
-      "A starter track must touch your home or your own track.",
-    );
-  const { region } = cities.get(player.home!)!;
-  if ([track.from, track.to].some((c) => cities.get(c)!.region !== region))
-    return fail(
-      "not-allowed",
-      "A starter track must stay inside your home region.",
-    );
+const pickUp: Check<"pickUp"> = (_state, player) => {
+  if (!isCity(player.at!)) return fail("not-allowed", "Only cities have jobs.");
+  if (player.job)
+    return fail("not-allowed", "You already have a job on board.");
+  if (player.runTo)
+    return fail("not-allowed", "You cannot take a job on a cannonball run.");
   return null;
 };
 
-const trainAt = (player: Player, index: number): Train | undefined =>
-  Number.isInteger(index) ? player.trains[index] : undefined;
+const NO_BUYS = "You can buy one thing after each delivery, on the same day.";
 
-const move: Check<"move"> = (state, player, action) => {
-  const train = trainAt(player, action.train);
-  if (!train) return fail("invalid-target", "You do not have that train.");
-  const track = boardOf(state).tracks.get(action.track);
-  if (!track) return fail("invalid-target", "That track is not on the board.");
-  const { position } = train;
-  if (position.at === "track") {
-    if (position.track !== track.id)
-      return fail("not-allowed", "That train must finish its track first.");
-  } else if (track.from !== position.city && track.to !== position.city) {
-    return fail("invalid-target", "That track does not leave from this city.");
-  }
-  const owner = ownerOf(state, track.id);
-  if (owner === null) return fail("not-allowed", "That track is not built.");
-  if (train.movesLeft <= 0)
-    return fail("not-allowed", "That train has no moves left.");
-  const entering = position.at === "city" && owner !== player.id;
-  if (entering && player.cash < state.rules.toll)
-    return fail("cannot-afford", "You cannot afford the toll.");
-  return null;
-};
-
-const load: Check<"load"> = (state, player, action) => {
-  const train = trainAt(player, action.train);
-  if (!train) return fail("invalid-target", "You do not have that train.");
-  const { position } = train;
-  if (position.at !== "city")
-    return fail("not-allowed", "That train is not in a city.");
-  if (train.cargo.length >= train.slots)
-    return fail("not-allowed", "That train has no room left.");
-  const { city } = position;
-  if (loadsLeft(state, city) === 0) {
-    const { makes } = boardOf(state).cities.get(city)!;
-    return fail(
-      "not-allowed",
-      `${city} has no more ${makes} for you this turn.`,
-    );
-  }
-  return null;
-};
-
-const deliver: Check<"deliver"> = (state, player, action) => {
-  const train = trainAt(player, action.train);
-  if (!train) return fail("invalid-target", "You do not have that train.");
-  const { position } = train;
-  if (position.at !== "city")
-    return fail("not-allowed", "That train is not in a city.");
-  const order = state.orders[position.city]!;
-  if (!canFill(train, order)) {
-    const loads = order.loads === 1 ? "load" : "loads";
-    return fail(
-      "not-allowed",
-      `${position.city} wants ${order.loads} ${loads} of ${order.cargo}.`,
-    );
-  }
-  return null;
-};
-
-const dump: Check<"dump"> = (_state, player, action) => {
-  const train = trainAt(player, action.train);
-  if (!train) return fail("invalid-target", "You do not have that train.");
-  if (typeof action.cargo !== "string" || !CARGOS.includes(action.cargo))
-    return fail("invalid-target", "There is no such cargo.");
-  if (!train.cargo.includes(action.cargo))
-    return fail("not-allowed", `That train carries no ${action.cargo}.`);
-  return null;
-};
-
-const build: Check<"build"> = (state, player, action) => {
-  const track = boardOf(state).tracks.get(action.track);
-  if (!track) return fail("invalid-target", "That track is not on the board.");
-  if (ownerOf(state, track.id) !== null)
-    return fail("invalid-target", "That track is already built.");
-  if (state.phase.kind === "turn" && state.phase.buildsLeft <= 0)
-    return fail("not-allowed", "You have no builds left this turn.");
-  const reach = networkOf(state, player.id);
-  for (const { position } of player.trains)
-    if (position.at === "city") reach.add(position.city);
-  if (!reach.has(track.from) && !reach.has(track.to))
-    return fail(
-      "not-allowed",
-      "A track must touch your network or one of your trains.",
-    );
-  const cost = trackCost(state.rules, track);
-  if (player.cash < cost)
-    return fail("cannot-afford", `You need $${cost} in cash.`);
-  return null;
-};
-
-type UpgradePrice = (
-  rules: Rules,
-  player: Player,
-  train: Train,
-) => number | null;
-
-const upgradePrices: Record<Upgrade, UpgradePrice> = {
-  speed: (rules, _player, train) => {
-    const step = rules.speeds.indexOf(train.speed);
-    return rules.speedCosts[step] ?? null;
-  },
-  slot: (rules, _player, train) =>
-    train.slots < rules.maxSlots ? rules.slotCost : null,
-  crew: (rules, player) => (player.hasCrew ? null : rules.crewCost),
-  train: (rules, player) =>
-    player.trains.length < rules.maxTrains ? rules.secondTrainCost : null,
-};
-
-const maxedOut: Record<Upgrade, string> = {
-  speed: "That train is already at top speed.",
-  slot: "That train already has every cargo slot.",
-  crew: "You already have a second crew.",
-  train: "You already have the most trains allowed.",
-};
-
-export const UPGRADES = Object.keys(upgradePrices) as Upgrade[];
-
-/** Null when there is nothing left to buy. */
-export function upgradePrice(
-  rules: Rules,
-  player: Player,
-  train: Train,
-  upgrade: Upgrade,
-): number | null {
-  return upgradePrices[upgrade](rules, player, train);
-}
-
-const upgrade: Check<"upgrade"> = (state, player, action) => {
-  const train = trainAt(player, action.train);
-  if (!train) return fail("invalid-target", "You do not have that train.");
-  if (
-    typeof action.upgrade !== "string" ||
-    !Object.hasOwn(upgradePrices, action.upgrade)
-  )
-    return fail("invalid-target", "There is no such upgrade.");
-  if (state.phase.kind === "turn" && state.phase.upgraded)
-    return fail("not-allowed", "You have already upgraded this turn.");
-  if (train.position.at !== "city")
-    return fail("not-allowed", "That train is not in a city.");
-  const price = upgradePrice(state.rules, player, train, action.upgrade);
-  if (price === null) return fail("not-allowed", maxedOut[action.upgrade]);
+const buyHighway: Check<"buyHighway"> = (state, player, { highway }) => {
+  if (!HIGHWAYS.has(highway))
+    return fail("invalid-target", "There is no such highway.");
+  if (ownerOf(state, highway) !== null)
+    return fail("invalid-target", "That highway is already sold.");
+  if ((state.phase as Turn).buys <= 0) return fail("not-allowed", NO_BUYS);
+  const price = highwayPrice(state.rules, highway);
   if (player.cash < price)
-    return fail("cannot-afford", "You cannot afford that upgrade.");
+    return fail("cannot-afford", `You need ${dollars(price)}.`);
   return null;
 };
 
-const endTurn: Check<"endTurn"> = () => null;
+const buyUpgrade: Check<"buyUpgrade"> = (state, player, { upgrade }) => {
+  if (!UPGRADES.includes(upgrade))
+    return fail("invalid-target", "There is no such upgrade.");
+  if (player.upgrades.includes(upgrade))
+    return fail("not-allowed", "Your truck already has that.");
+  if ((state.phase as Turn).buys <= 0) return fail("not-allowed", NO_BUYS);
+  const price = upgradePrice(state.rules, upgrade);
+  if (player.cash < price)
+    return fail("cannot-afford", `You need ${dollars(price)}.`);
+  return null;
+};
+
+const startRun: Check<"startRun"> = (state, player) => {
+  if (!allSold(state))
+    return fail("not-allowed", "Every highway must be sold first.");
+  if (state.finishedBy)
+    return fail("not-allowed", "Someone has already finished a run.");
+  if (player.runTo) return fail("not-allowed", "You are already on a run.");
+  if (!RUN_ENDS.includes(player.at!))
+    return fail("not-allowed", `A run starts in ${RUN_ENDS.join(" or ")}.`);
+  if (player.job) return fail("not-allowed", "Deliver your job first.");
+  return null;
+};
+
+const endDay: Check<"endDay"> = (state, player, { highway }) => {
+  const { highways } = spotAt(player.at!);
+  if (!highways.includes(highway))
+    return fail("invalid-target", "You are not on that highway.");
+  const nights = nightsAt(state, player.id, player.at!);
+  const to = ownerOf(state, highway);
+  if (!nights.some((night) => night.to === to))
+    return fail("not-allowed", "You can sleep here for free.");
+  return null;
+};
 
 const phaseFor: Record<ActionType, Phase["kind"]> = {
-  chooseHome: "chooseHome",
-  placeStarter: "starterTrack",
-  move: "turn",
-  load: "turn",
-  deliver: "turn",
-  dump: "turn",
-  build: "turn",
-  upgrade: "turn",
-  endTurn: "turn",
+  chooseStart: "chooseStart",
+  drive: "turn",
+  pickUp: "turn",
+  buyHighway: "turn",
+  buyUpgrade: "turn",
+  startRun: "turn",
+  endDay: "turn",
 };
 
 const checks: { [T in ActionType]: Check<T> } = {
-  chooseHome,
-  placeStarter,
-  move,
-  load,
-  deliver,
-  dump,
-  build,
-  upgrade,
-  endTurn,
+  chooseStart,
+  drive,
+  pickUp,
+  buyHighway,
+  buyUpgrade,
+  startRun,
+  endDay,
 };
 
 /** Null means allowed. */

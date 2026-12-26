@@ -1,27 +1,27 @@
-import { boardFor, type CityId } from "../data/railMap.ts";
-import { drawOrder } from "./orders.ts";
-import { checkSeed } from "./rng.ts";
-import { DEFAULT_RULES, type Rules } from "./rules.ts";
-import type { GameState, Order, Player, Train } from "./types.ts";
+import { CITIES, distance, type CityId } from "../data/highwayMap.ts";
+import { checkSeed, nextFloat, nextInt, type RngState } from "./rng.ts";
+import { DEFAULT_RULES, usualPay, type Rules } from "./rules.ts";
+import type { GameState, Job, Player } from "./types.ts";
+
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 6;
+const ROUND_TO = 100;
 
 export type PlayerSetup = { name: string; bot: string | null };
 
-/** A basic train standing in `city`. */
-export function newTrain(rules: Rules, city: CityId): Train {
-  const speed = rules.speeds[0]!;
-  return {
-    position: { at: "city", city },
-    speed,
-    slots: rules.startingSlots,
-    cargo: [],
-    movesLeft: speed,
-  };
-}
-
-/** Snake order: forward, back, forward. */
-export function starterPlayer(pick: number, players: number): number {
-  const seat = pick % players;
-  return Math.floor(pick / players) % 2 === 0 ? seat : players - 1 - seat;
+/** A job from `from` to a random other city. */
+export function drawJob(
+  rules: Rules,
+  from: CityId,
+  rng: RngState,
+): [Job, RngState] {
+  const others = CITIES.filter((city) => city !== from);
+  const [index, afterCity] = nextInt(rng, others.length);
+  const to = others[index]!;
+  const [roll, next] = nextFloat(afterCity);
+  const share = 1 + rules.payVaries * (2 * roll - 1);
+  const exact = usualPay(rules, distance(from, to)) * share;
+  return [{ from, to, pay: Math.round(exact / ROUND_TO) * ROUND_TO }, next];
 }
 
 export function createGame(options: {
@@ -31,59 +31,49 @@ export function createGame(options: {
 }): GameState {
   const { seed } = options;
   checkSeed(seed);
+  const seats = options.players.length;
+  if (seats < MIN_PLAYERS || seats > MAX_PLAYERS)
+    throw new RangeError(`The game does not work with ${seats} players`);
   const overrides = Object.entries(options.rules ?? {}).filter(
     ([, value]) => value !== undefined,
   );
-  const merged: Rules = {
+  const rules: Rules = {
     ...DEFAULT_RULES,
     ...(Object.fromEntries(overrides) as Partial<Rules>),
   };
-  const rules: Rules = {
-    ...merged,
-    speeds: [...merged.speeds],
-    speedCosts: [...merged.speedCosts],
-  };
-  const board = boardFor(options.players.length);
-
-  const players: Player[] = options.players.map(({ name, bot }, i) => ({
+  const players = options.players.map(({ name, bot }, i): Player => ({
     id: `p${i}`,
     name,
     bot,
-    home: null,
     cash: rules.startingCash,
-    trains: [],
-    hasCrew: false,
+    at: null,
+    job: null,
+    runTo: null,
+    upgrades: [],
     delivered: 0,
     ledger: {
-      deliveries: 0,
-      grants: 0,
-      tollsReceived: 0,
-      tollsPaid: 0,
-      track: 0,
+      jobs: 0,
+      nightsReceived: 0,
+      nightsPaid: 0,
+      prize: 0,
+      highways: 0,
       upgrades: 0,
     },
   }));
-
   let rng = seed >>> 0;
-  const orders: Record<string, Order> = {};
-  for (const city of board.cities.values()) {
-    const [order, next] = drawOrder(rules, city.makes, null, 1, rng);
-    orders[city.id] = order;
-    rng = next;
-  }
-
+  const jobs: Record<CityId, Job> = {};
+  for (const city of CITIES) [jobs[city], rng] = drawJob(rules, city, rng);
   return {
-    version: 5,
+    version: 6,
     seed,
     rng,
     rules,
     players,
     current: 0,
-    round: 0,
-    phase: { kind: "chooseHome" },
+    day: 0,
+    phase: { kind: "chooseStart" },
     owners: {},
-    orders,
-    spikeBy: null,
-    finalRound: null,
+    jobs,
+    finishedBy: null,
   };
 }

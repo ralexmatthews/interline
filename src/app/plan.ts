@@ -1,0 +1,103 @@
+import type { SpotId } from "../data/highwayMap.ts";
+import {
+  nightsAt,
+  nightsOn,
+  rangeWith,
+  type GameState,
+  type Night,
+  type Step,
+} from "../engine/index.ts";
+
+/**
+ * The route a person has drawn, from where their truck is. The game never
+ * suggests one. `leg` marks the end of each piece they added, for undoing.
+ */
+export type Plan = (Step & { leg?: boolean })[];
+
+/** Where the next leg would start. */
+export const endOf = (game: GameState, plan: Plan): SpotId =>
+  plan.at(-1)?.spot ?? game.players[game.current]!.at!;
+
+export const withLeg = (plan: Plan, path: readonly SpotId[]): Plan => [
+  ...plan,
+  ...path.map((spot, i) =>
+    i === path.length - 1 ? { spot, leg: true } : { spot },
+  ),
+];
+
+export function withoutLastLeg(plan: Plan): Plan {
+  const before = plan.slice(0, -1).findLastIndex(({ leg }) => leg);
+  return plan.slice(0, before + 1);
+}
+
+/** Ends the route at this place in it. */
+export const cutAfter = (plan: Plan, index: number): Plan =>
+  plan
+    .slice(0, index + 1)
+    .map((step, i) => (i === index ? { ...step, leg: true } : step));
+
+/** Plans to stop there for the night, or no longer does. */
+export const withSleep = (plan: Plan, index: number): Plan =>
+  plan.map((step, i) =>
+    i === index ? { ...step, sleep: step.sleep ? undefined : true } : step,
+  );
+
+export type PlannedNight = {
+  /** Its place in the plan. */
+  index: number;
+  spot: SpotId;
+  /** The ways to spend it, as things stand now. */
+  nights: Night[];
+};
+
+/** None for a player whose turn it is not. */
+const dotsLeft = ({ phase, current }: GameState, seat: number): number =>
+  phase.kind === "turn" && seat === current ? phase.left : 0;
+
+/** Every night on a player's route. */
+export function plannedNights(
+  game: GameState,
+  plan: Plan,
+  seat = game.current,
+): PlannedNight[] {
+  const player = game.players[seat]!;
+  const range = rangeWith(game.rules, player.upgrades);
+  return nightsOn(plan, dotsLeft(game, seat), range).map((index) => {
+    const { spot } = plan[index]!;
+    return { index, spot, nights: nightsAt(game, player.id, spot) };
+  });
+}
+
+/** How many steps of the route to drive now, up to today's stop. */
+export function stepsToday(game: GameState, plan: Plan): number {
+  if (dotsLeft(game, game.current) === 0) return 0;
+  const [first] = plannedNights(game, plan);
+  return first ? first.index + 1 : plan.length;
+}
+
+export type PlanTotals = {
+  dots: number;
+  /** The day it ends. */
+  arrives: number;
+  nights: number;
+  free: number;
+  /** For all nights on the way that are not free. */
+  cost: number;
+};
+
+/** For the current player's route, not counting the night at its end. */
+export function totalsOf(game: GameState, plan: Plan): PlanTotals {
+  const nights = plannedNights(game, plan).filter(
+    ({ index }) => index < plan.length - 1,
+  );
+  const prices = nights.map((night) => night.nights[0]!.price);
+  // With no dots left, the first night is right here.
+  const today = dotsLeft(game, game.current) > 0 ? 0 : 1;
+  return {
+    dots: plan.length,
+    arrives: game.day + nights.length + today,
+    nights: nights.length,
+    free: prices.filter((price) => price === 0).length,
+    cost: prices.reduce((sum, price) => sum + price, 0),
+  };
+}

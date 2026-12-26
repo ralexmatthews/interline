@@ -1,18 +1,25 @@
-import type { Point } from "../board/geometry.ts";
-import { distance, type CityId, type TrackId } from "../data/railMap.ts";
 import {
-  boardOf,
-  canFill,
-  changesBetween,
-  legalActions,
-  payFor,
-  type Action,
-  type GameChange,
+  CITIES,
+  distance,
+  distancesFrom,
+  HIGHWAYS,
+  highwayAt,
+  numberOf,
+  spotAt,
+  type CityId,
+  type HighwayId,
+  type Point,
+  type SpotId,
+} from "../data/highwayMap.ts";
+import {
+  highwayPrice,
+  ownerOf,
+  type GameEvent,
   type GameState,
-  type Order,
+  type Job,
   type PlayerId,
 } from "../engine/index.ts";
-import { money, plural } from "../ui/describe.ts";
+import { money, nameOf } from "../ui/describe.ts";
 
 /** The seat of the person looking: playing now, or the last who did. */
 export function viewerOf({ players, current }: GameState): number {
@@ -23,117 +30,115 @@ export function viewerOf({ players, current }: GameState): number {
   return current;
 }
 
-export type OpenOrder = {
+export type OpenJob = {
   city: CityId;
-  order: Order;
-  pay: number;
+  job: Job;
+  /** From the viewer's truck to the city, by the shortest way. */
   away: number;
-  /** The viewer's selected train holds enough. */
-  ready: boolean;
+  /** From the city to where the job goes. */
+  dots: number;
 };
+export type JobOrder = "near" | "pay";
 
-/** Ready ones first, then nearest. */
-export function openOrders(
+/** Every city's job. */
+export function openJobs(
   game: GameState,
-  train: number,
+  order: JobOrder,
   seat = viewerOf(game),
-): OpenOrder[] {
-  const board = boardOf(game);
-  const player = game.players[seat]!;
-  const held = player.trains[train];
-  const awayFrom = (city: CityId): number => {
-    const position = held?.position;
-    if (!position) return 0;
-    return position.at === "city"
-      ? distance(board, position.city, city)
-      : position.left + distance(board, position.to, city);
-  };
-  return [...board.cities.keys()]
-    .map((city) => {
-      const order = game.orders[city]!;
-      return {
-        city,
-        order,
-        pay: payFor(game, player.id, order),
-        away: awayFrom(city),
-        ready: held !== undefined && canFill(held, order),
-      };
-    })
+): OpenJob[] {
+  const { at } = game.players[seat]!;
+  const away = at === null ? null : distancesFrom(at);
+  return CITIES.map((city) => {
+    const job = game.jobs[city]!;
+    return {
+      city,
+      job,
+      away: away?.[numberOf(city)] ?? 0,
+      dots: distance(city, job.to),
+    };
+  }).sort(
+    (a, b) =>
+      (order === "near" ? a.away - b.away : b.job.pay - a.job.pay) ||
+      a.away - b.away ||
+      a.city.localeCompare(b.city),
+  );
+}
+
+export type ForSale = { highway: HighwayId; price: number };
+
+/** Unsold highways, the dearest first. */
+export const forSale = (game: GameState): ForSale[] =>
+  [...HIGHWAYS.keys()]
+    .filter((highway) => ownerOf(game, highway) === null)
+    .map((highway) => ({
+      highway,
+      price: highwayPrice(game.rules, highway),
+    }))
     .sort(
       (a, b) =>
-        Number(b.ready) - Number(a.ready) ||
-        a.away - b.away ||
-        a.city.localeCompare(b.city),
+        b.price - a.price ||
+        highwayAt(b.highway).dots - highwayAt(a.highway).dots,
     );
-}
 
-/** What the player can still use this turn, and how to say it. */
-export function turnLeft(game: GameState): { done: boolean; left: string } {
-  const moves = game.players[game.current]!.trains.reduce(
-    (sum, t) => sum + t.movesLeft,
-    0,
+/** The spot halfway along a highway's longest piece. */
+export function middleOf(highway: HighwayId): SpotId {
+  const [piece] = highwayAt(highway).pieces.toSorted(
+    (a, b) => b.length - a.length,
   );
-  const builds = game.phase.kind === "turn" ? game.phase.buildsLeft : 0;
-  const can = new Set(legalActions(game).map((action) => action.type));
-  const order = can.has("deliver") ? ", an order to fill" : "";
-  return {
-    done:
-      moves === 0 && builds === 0 && !can.has("deliver") && !can.has("load"),
-    left: `${plural(moves, "move")} and ${plural(builds, "build")} left${order}`,
-  };
+  return piece![Math.floor(piece!.length / 2)]!;
 }
 
-/** Money shown rising from the board. */
+/** Money or news shown rising from the board. */
 export type Float = { at: Point; text: string; player: PlayerId };
 
-export function floatsBetween(
-  before: GameState,
-  after: GameState,
-  action: Action,
-): Float[] {
-  const board = boardOf(after);
-  const { trains } = before.players[before.current]!;
-  const cityAt = (id: CityId): Point => {
-    const { x, y } = board.cities.get(id)!;
-    return { x, y };
-  };
-  const middleOf = (id: TrackId): Point => {
-    const { from, to } = board.tracks.get(id)!;
-    const [a, b] = [cityAt(from), cityAt(to)];
-    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-  };
-  /** Where the train that acted was. */
-  const position = "train" in action ? trains[action.train]?.position : null;
-  const city = position?.at === "city" ? position.city : null;
-
-  const floatFor = (change: GameChange): Float[] => {
-    switch (change.kind) {
-      case "built": {
-        const { player, track, cost, grant } = change;
-        const text = `−${money(cost)}`;
+/** `game` is the state after the events. */
+export function floatsFor(game: GameState, events: GameEvent[]): Float[] {
+  const whereIs = (player: PlayerId): Point =>
+    spotAt(game.players.find(({ id }) => id === player)!.at!);
+  return events.flatMap((event): Float[] => {
+    switch (event.kind) {
+      case "delivered":
         return [
           {
-            at: middleOf(track),
-            text: grant > 0 ? `${text}, +${money(grant)} grant` : text,
-            player,
+            at: whereIs(event.player),
+            text: `+${money(event.job.pay)}`,
+            player: event.player,
           },
         ];
+      case "night": {
+        const { player, to, paid } = event;
+        if (paid === 0) return [];
+        const payee = to === null ? "" : ` to ${nameOf(game, to)}`;
+        return [
+          { at: whereIs(player), text: `−${money(paid)}${payee}`, player },
+        ];
       }
-      case "filled": {
-        const { player, city: to, pay } = change;
-        return [{ at: cityAt(to), text: `+${money(pay)}`, player }];
-      }
-      case "toll": {
-        const text = `−${money(change.amount)} toll`;
-        return city ? [{ at: cityAt(city), text, player: change.from }] : [];
-      }
-      case "upgraded": {
-        const text = `−${money(change.cost)}`;
-        return city ? [{ at: cityAt(city), text, player: change.player }] : [];
-      }
+      case "boughtHighway":
+        return [
+          {
+            at: spotAt(middleOf(event.highway)),
+            text: `${event.highway} −${money(event.price)}`,
+            player: event.player,
+          },
+        ];
+      case "boughtUpgrade":
+        return [
+          {
+            at: whereIs(event.player),
+            text: `−${money(event.price)}`,
+            player: event.player,
+          },
+        ];
+      case "runFinished":
+        return [
+          {
+            at: whereIs(event.player),
+            text: `+${money(event.prize)}`,
+            player: event.player,
+          },
+        ];
       default:
         return [];
     }
-  };
-  return changesBetween(before, after).flatMap(floatFor);
+  });
 }

@@ -1,10 +1,10 @@
 import { isBotTurn, type Sheet } from "../app/store.ts";
-import { gameStore, useGame } from "../app/useGame.ts";
-import { turnLeft, viewerOf } from "../app/view.ts";
-import type { GameState, Player } from "../engine/index.ts";
-import { CargoIcon } from "./cargo.tsx";
+import { gameStore, usePlan } from "../app/useGame.ts";
+import { viewerOf } from "../app/view.ts";
+import { distance } from "../data/highwayMap.ts";
+import { highwaysOf, type GameState, type Player } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
-import { listOf, money, plural } from "./describe.ts";
+import { money } from "./describe.ts";
 import { EndTurn } from "./EndTurn.tsx";
 import { usePause } from "./usePause.ts";
 
@@ -24,7 +24,7 @@ export function Players({ game }: { game: GameState }) {
   return (
     <button
       className="plate players"
-      aria-label="Players, regions and log"
+      aria-label="Players and log"
       onClick={() => toggle("info")}
     >
       {shown.map(({ player, seat }) => (
@@ -37,35 +37,33 @@ export function Players({ game }: { game: GameState }) {
           <i className="chip" style={{ background: playerColor(player.id) }} />
           {seat === viewer && <span className="name">{player.name}</span>}
           <b>{money(player.cash)}</b>
+          <small title="Highways owned">
+            {highwaysOf(game, player.id).length}
+          </small>
         </span>
       ))}
     </button>
   );
 }
 
-export function Satchel({ game }: { game: GameState }) {
-  const selected = useGame((s) => s.train);
-  if (game.round === 0) return null;
-  const viewer = viewerOf(game);
-  const { trains } = game.players[viewer]!;
-  const train = trains[viewer === game.current ? selected : 0] ?? trains[0]!;
-  const { cargo, slots } = train;
-  const free = slots - cargo.length;
-  const aboard = [...cargo, ...(free > 0 ? [plural(free, "empty slot")] : [])];
+/** Top right: the job on board, and the way to the lists. */
+export function Lists({ game }: { game: GameState }) {
+  const { at, job, runTo } = game.players[viewerOf(game)]!;
+  const goal = job?.to ?? runTo;
   return (
-    <button
-      className="plate satchel"
-      aria-label={`Cargo: ${listOf(aboard)}. Show the orders`}
-      onClick={() => toggle("orders")}
-    >
-      Cargo
-      {cargo.map((load, i) => (
-        <CargoIcon key={i} cargo={load} />
-      ))}
-      {Array.from({ length: free }, (_, i) => (
-        <i key={i} className="empty" />
-      ))}
-    </button>
+    <div className="plate lists">
+      <button onClick={() => toggle("jobs")}>
+        {goal && at ? (
+          <>
+            <span className="goal">→ {goal}</span>
+            <small>{distance(at, goal)} dots</small>
+          </>
+        ) : (
+          "Jobs"
+        )}
+      </button>
+      <button onClick={() => toggle("shop")}>Shop</button>
+    </div>
   );
 }
 
@@ -88,30 +86,24 @@ function SkipAhead({ player }: { player: Player }) {
     <button
       className="plate turn"
       disabled={!ready}
-      aria-label={`Skip ${player.name}'s turn`}
       onClick={() => gameStore.getState().skipBots()}
     >
-      <i className="chip" style={{ background: playerColor(player.id) }} />
-      Skip ahead
+      <span>
+        <i className="chip" style={{ background: playerColor(player.id) }} />
+        Skip ahead
+      </span>
     </button>
   );
 }
 
-/** Bottom right: what is left to do, and ending the turn. */
+/** Bottom right: driving, and ending the day. */
 export function TurnPlate({ game }: { game: GameState }) {
-  const selected = useGame((s) => s.train);
+  const plan = usePlan();
   const player = game.players[game.current]!;
   if (game.phase.kind === "gameOver") return <ShowScore />;
   if (isBotTurn(game)) return <SkipAhead player={player} />;
   if (game.phase.kind !== "turn") return null;
-  const train = player.trains[selected] ?? player.trains[0]!;
   return (
-    <EndTurn
-      key={`${game.round} ${game.current}`}
-      player={player.id}
-      train={train}
-      buildsLeft={game.phase.buildsLeft}
-      {...turnLeft(game)}
-    />
+    <EndTurn key={`${game.day} ${game.current}`} game={game} plan={plan} />
   );
 }

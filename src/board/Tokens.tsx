@@ -1,256 +1,116 @@
-import { invalidate, useFrame } from "@react-three/fiber";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from "react";
-import { Vector3 } from "three";
+import { useRef, type ReactNode } from "react";
 import type { Token } from "../app/tokens.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
-import type { Board, Cargo, CityId } from "../data/railMap.ts";
-import type { GameState, TripRoute } from "../engine/index.ts";
-import { CargoIcon } from "../ui/cargo.tsx";
+import { spotAt } from "../data/highwayMap.ts";
+import { ownerOf, type GameState, type Night } from "../engine/index.ts";
 import { playerColor } from "../ui/colors.ts";
-import { money, plural, trackName } from "../ui/describe.ts";
-import { Icon } from "../ui/Icon.tsx";
-import { endsOf, trainSpots, type Point, type Rect } from "./geometry.ts";
-import { layoutPins, type Pin, type Screen } from "./layout.ts";
+import { listOf, money, nameOf, plural } from "../ui/describe.ts";
+import { Shield } from "../ui/Shield.tsx";
+import { placeStacks, type Rect } from "./layout.ts";
 import { lookAt } from "./look.ts";
-import { toWorld } from "./space.ts";
+import { useOverlay } from "./overlay.tsx";
 
-type ToScreen = (point: Point) => Point;
-/** Set by the tokens, called by the board after the camera moves. */
-export type Draw = RefObject<
-  ((toScreen: ToScreen, screen: Screen) => void) | null
->;
-
-const HEIGHT = 0.3;
-
-/** Goes inside the canvas, and keeps the tokens on their places. */
-export function TokenDriver({ drawRef }: { drawRef: Draw }) {
-  const flat = useRef(new Vector3());
-  useFrame(({ camera, size }) => {
-    camera.updateMatrixWorld();
-    drawRef.current?.((point) => {
-      const { x, y } = flat.current
-        .set(...toWorld(point, HEIGHT))
-        .project(camera);
-      return {
-        x: ((x + 1) / 2) * size.width,
-        y: ((1 - y) / 2) * size.height,
-      };
-    }, size);
-  });
-  return null;
-}
+/** Between a place and its buttons, in pixels. */
+const GAP = 22;
 
 type Item = {
-  pin: Pin;
-  className: string;
-  label: string;
+  key: string;
+  className?: string;
   press: () => void;
   face: ReactNode;
 };
 
-const Disc = (props: {
-  icon: Parameters<typeof Icon>[0]["name"];
-  tag?: string;
-}) => (
-  <>
-    <Icon name={props.icon} />
-    {props.tag && <small>{props.tag}</small>}
-  </>
-);
+const priceOf = (game: GameState, nights: Night[]): string => {
+  const { price } = nights[0]!;
+  if (price === 0) return "free";
+  const payees = nights.map(({ to }) =>
+    to === null ? "the bank" : nameOf(game, to),
+  );
+  return `${money(price)} to ${listOf(payees, "or")}`;
+};
 
-function rideTag(route: TripRoute): string {
-  const tolls = Object.values(route.tolls).reduce((sum, t) => sum + t, 0);
-  const cost = tolls + route.trackCost;
-  const time =
-    route.turns > 1
-      ? plural(route.turns, "turn")
-      : plural(route.spaces, "move");
-  return cost > 0 ? `${time} · ${money(cost)}` : time;
-}
-
-const Loads = ({ cargo, count }: { cargo: Cargo; count: number }) =>
-  Array.from({ length: count }, (_, i) => <CargoIcon key={i} cargo={cargo} />);
-
-/** The token that was tapped once and needs a second tap. */
-type Armed = { key: string | null; arm: (key: string | null) => void };
-
-/** Any click that is not on the armed token calls it off. */
-function useArmed(): Armed {
-  const [key, arm] = useState<string | null>(null);
-  useEffect(() => {
-    if (key === null) return;
-    const callOff = ({ target }: MouseEvent) => {
-      const token = (target as Element).closest<HTMLElement>("[data-pin]");
-      if (token?.dataset.pin !== key) arm(null);
-    };
-    document.addEventListener("click", callOff, true);
-    return () => document.removeEventListener("click", callOff, true);
-  }, [key]);
-  return { key, arm };
-}
-
-function itemFor(
-  token: Token,
-  board: Board,
-  game: GameState,
-  selected: number,
-  armed: Armed,
-): Item {
-  const cityAt = (id: CityId): Point => board.cities.get(id)!;
-  const { act, openSheet, selectTrain, chooseRoute, startGo } =
-    gameStore.getState();
-  const player = game.players[game.current]!;
-  const faded = (why: string | null) => (why === null ? "" : " faded");
-  const train = player.trains[selected];
-  const position = train?.position;
-  const aboard = train?.cargo ?? [];
-  // The cards slide over when the load changes, so they come back as new ones.
-  const card = (name: string): Pin => {
-    const place = position?.at === "city" ? position.city : "";
-    const key = `${name} ${selected} ${aboard.length} ${place}`;
-    return { key, kind: "cargo" };
-  };
+function itemFor(token: Token, game: GameState): Item {
+  const { act, addLeg, cutPlan, toggleSleep } = gameStore.getState();
   switch (token.kind) {
-    case "arrow": {
-      const { to, toll, action, why, track } = token;
+    case "start":
       return {
-        pin: { key: `arrow ${track} ${to}`, kind: "arrow", to: cityAt(to) },
-        className: `disc turning${faded(why)}`,
-        label: `Move to ${to}${toll > 0 ? `, ${money(toll)} toll` : ""}`,
-        press: () => act(action),
-        face: <Disc icon="arrow" tag={toll > 0 ? money(toll) : undefined} />,
-      };
-    }
-    case "load": {
-      const { cargo, left, action, why } = token;
-      return {
-        pin: card("load"),
-        className: `card${faded(why)}`,
-        label: `Load ${cargo}, ${left} left`,
-        press: () => act(action),
-        face: (
-          <>
-            <b>Load {cargo}</b>
-            <span>
-              <CargoIcon cargo={cargo} />
-              {left > 0 ? `${left} left` : "None left"}
-            </span>
-          </>
-        ),
-      };
-    }
-    case "deliver": {
-      const { order, pay, action, why } = token;
-      const { cargo, loads } = order;
-      return {
-        pin: card("deliver"),
-        className: `card ${why === null ? "mine" : "faded"}`,
-        label: `Deliver ${plural(loads, "load")} of ${cargo} for ${money(pay)}`,
-        press: () => act(action),
-        face: (
-          <>
-            <b>
-              {why === null ? "Deliver" : "Wants"} {money(pay)}
-            </b>
-            <span>
-              <Loads cargo={cargo} count={loads} />
-            </span>
-          </>
-        ),
-      };
-    }
-    case "dump": {
-      const { cargo, action } = token;
-      const pin = card(`dump ${cargo}`);
-      const sure = armed.key === pin.key;
-      const held = aboard.filter((c) => c === cargo).length;
-      return {
-        pin,
-        className: `card${sure ? " sure" : ""}`,
-        label: sure
-          ? `Throw away? Press again to lose 1 load of ${cargo}`
-          : `Throw away 1 load of ${cargo}`,
-        press: () => {
-          armed.arm(sure ? null : pin.key);
-          if (sure) act(action);
-        },
-        face: (
-          <>
-            <b>{sure ? "Throw away?" : "On board"}</b>
-            <span>
-              <Loads cargo={cargo} count={sure ? 1 : held} />
-            </span>
-          </>
-        ),
-      };
-    }
-    case "workshop":
-      return {
-        pin: { key: `workshop ${token.train}`, kind: "workshop" },
-        className: "disc",
-        label: "Upgrades",
-        press: () => openSheet("workshop"),
-        face: <Disc icon="wrench" />,
-      };
-    case "train": {
-      const other = token.train;
-      const at = trainSpots(board, game.players)[game.current]![other]!;
-      return {
-        pin: { key: `train ${other}`, kind: "train", at },
-        className: "disc mine",
-        label: `Play train ${other + 1}`,
-        press: () => {
-          selectTrain(other);
-          lookAt([at]);
-        },
-        face: <Disc icon="train" tag={`Train ${other + 1}`} />,
-      };
-    }
-    case "home":
-      return {
-        pin: {
-          key: `home ${token.city}`,
-          kind: "home",
-          at: cityAt(token.city),
-        },
-        className: `disc mine${faded(token.why)}`,
-        label: `Make ${token.city} your home`,
+        key: "start",
+        className: "go",
         press: () => act(token.action),
-        face: <Disc icon="home" tag="Home" />,
+        face: <b>Start here</b>,
       };
-    case "build": {
-      const { track, cost, action, why, spike } = token;
-      const [a, b] = endsOf(board, board.tracks.get(track)!);
-      const at = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      const price = cost > 0 ? money(cost) : "Free";
+    case "pickUp": {
+      const { job, dots, action } = token;
       return {
-        pin: { key: `build ${track}`, kind: "build", at },
-        className: `disc build${faded(why)}`,
-        label: `Build ${trackName(game, track)}, ${price}${spike ? ". Drives the Golden Spike" : ""}`,
-        press: () => act(action),
-        face: <Disc icon="hammer" tag={spike ? `${price} · spike` : price} />,
+        key: "pickUp",
+        className: "go",
+        press: () => {
+          if (act(action)) lookAt([spotAt(job.from), spotAt(job.to)]);
+        },
+        face: (
+          <>
+            <b>Take the job</b>
+            <small>
+              {job.to}, {plural(dots, "dot")}, {money(job.pay)}
+            </small>
+          </>
+        ),
       };
     }
-    case "ride": {
-      const { at, choice, shown, stop, route } = token;
-      const way = shown ? "Ride" : `Show the ${choice} way`;
+    case "startRun":
       return {
-        pin: {
-          key: `ride ${choice} ${shown} ${at}`,
-          kind: "ride",
-          at: cityAt(at),
-        },
-        className: `disc ${shown ? "mine" : ""}${faded(stop)}`,
-        label: `${way} to ${at}, ${plural(route.turns, "turn")}`,
-        press: () => (shown ? startGo() : chooseRoute(choice)),
-        face: <Disc icon="flag" tag={rideTag(route)} />,
+        key: "startRun",
+        className: "go",
+        press: () => act(token.action),
+        face: <b>Cannonball run to {token.to}</b>,
+      };
+    case "way": {
+      const { highways, path } = token;
+      return {
+        key: `way ${highways.join()} ${path.length}`,
+        press: () => addLeg(path),
+        face: (
+          <>
+            {highways.map((id) => (
+              <Shield key={id} highway={id} owner={ownerOf(game, id)} />
+            ))}
+            <span>Go {plural(path.length, "dot")}</span>
+          </>
+        ),
+      };
+    }
+    case "sleep": {
+      const { index, planned, nights } = token;
+      return {
+        key: "sleep",
+        press: () => toggleSleep(index),
+        face: (
+          <>
+            <b>{planned ? "Do not stop here" : "Sleep here"}</b>
+            {!planned && <small>{priceOf(game, nights)}</small>}
+          </>
+        ),
+      };
+    }
+    case "cut":
+      return {
+        key: "cut",
+        press: () => cutPlan(token.index),
+        face: <span>End the route here</span>,
+      };
+    case "buy": {
+      const { highway, price, action, why } = token;
+      return {
+        key: `buy ${highway}`,
+        className: why === null ? "buy" : "buy faded",
+        press: () => act(action),
+        face: (
+          <>
+            <b>Buy</b>
+            <Shield highway={highway} owner={null} />
+            <span>{money(price)}</span>
+          </>
+        ),
       };
     }
   }
@@ -259,7 +119,7 @@ function itemFor(
 /** The parts of the board under a plate or message. */
 function platesOver(layer: HTMLElement): Rect[] {
   const { left, top } = layer.getBoundingClientRect();
-  const plates = layer.closest(".game")!.querySelectorAll(".plate:not(.sheet)");
+  const plates = layer.closest(".game")!.querySelectorAll(".plate");
   return [...plates].map((plate) => {
     const box = plate.getBoundingClientRect();
     return {
@@ -273,75 +133,65 @@ function platesOver(layer: HTMLElement): Rect[] {
 
 /** Everything to press on the board, and money rising from it. */
 export function Tokens(props: {
-  board: Board;
   game: GameState;
   tokens: Token[];
-  viewer: number;
-  drawRef: Draw;
+  seat: number;
 }) {
-  const { board, game, tokens, viewer, drawRef } = props;
-  const train = useGame((s) => s.train);
+  const { game, tokens, seat } = props;
   const going = useGame((s) => s.going);
   const floats = useGame((s) => s.floats);
   // A notice changes how much room there is.
   useGame((s) => s.notice);
   const layer = useRef<HTMLDivElement>(null);
-  const armed = useArmed();
-  const items = going
-    ? []
-    : tokens.map((token) => itemFor(token, board, game, train, armed));
+  const stacks = Map.groupBy(going ? [] : tokens, ({ at }) => at);
 
-  useLayoutEffect(() => {
-    const playing = game.phase.kind === "turn" && tokens.length > 0;
-    const spot = playing
-      ? trainSpots(board, game.players)[game.current]![train]!
-      : null;
-    drawRef.current = (toScreen, screen) => {
-      const placed = layoutPins(
-        items.map((item) => item.pin),
-        spot,
-        toScreen,
-        screen,
-        platesOver(layer.current!),
-      );
-      for (const el of layer.current!.children as Iterable<HTMLElement>) {
-        const { pin, float } = el.dataset;
-        if (pin !== undefined) {
-          const { x, y, turn } = placed.get(pin)!;
-          el.style.translate = `${x}px ${y}px`;
-          el.style.setProperty("--turn", `${turn}rad`);
-        } else {
-          const found = floats.find(({ id }) => String(id) === float);
-          if (!found) continue;
-          const { x, y } = toScreen(found.at);
-          el.style.translate = `${x}px ${y}px`;
-        }
-      }
-    };
-    invalidate();
-    return () => {
-      drawRef.current = null;
-    };
+  useOverlay((toScreen, screen) => {
+    const children = [...layer.current!.children] as HTMLElement[];
+    const buttons = children.flatMap((el) => {
+      const key = el.dataset.stack;
+      if (key === undefined) return [];
+      const { offsetWidth: width, offsetHeight: height } = el;
+      return [{ el, key, at: toScreen(spotAt(key)), width, height }];
+    });
+    const placed = placeStacks(
+      buttons,
+      screen,
+      platesOver(layer.current!),
+      GAP,
+    );
+    for (const { el, key } of buttons) {
+      const { x, y } = placed.get(key)!;
+      el.style.translate = `${x}px ${y}px`;
+    }
+    for (const el of children) {
+      const float = floats.find(({ id }) => String(id) === el.dataset.float);
+      if (!float) continue;
+      const { x, y } = toScreen(float.at);
+      el.style.translate = `${x}px ${y}px`;
+    }
   });
 
   return (
     <div
       ref={layer}
       className="tokens"
-      style={{
-        ["--mine" as string]: playerColor(game.players[viewer]!.id),
-      }}
+      style={{ ["--mine" as string]: playerColor(game.players[seat]!.id) }}
     >
-      {items.map(({ pin, className, label, press, face }) => (
-        <button
-          key={pin.key}
-          data-pin={pin.key}
-          className={`token ${className}`}
-          aria-label={label}
-          onClick={press}
-        >
-          {face}
-        </button>
+      {[...stacks].map(([at, group]) => (
+        <div key={at} data-stack={at} className="stack">
+          {group.map((token) => {
+            const { key, className, press, face } = itemFor(token, game);
+            return (
+              <button
+                key={key}
+                className={`token ${className ?? ""}`}
+                onClick={press}
+              >
+                {face}
+              </button>
+            );
+          })}
+        </div>
       ))}
       {floats.map(({ id, text, player }) => (
         <span

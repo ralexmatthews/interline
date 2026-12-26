@@ -1,55 +1,38 @@
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useMemo } from "react";
 import { isBotTurn } from "../app/store.ts";
 import { tokensFor } from "../app/tokens.ts";
-import { gameStore, useGame, useTrip } from "../app/useGame.ts";
+import { gameStore, useGame, usePlan } from "../app/useGame.ts";
 import { viewerOf } from "../app/view.ts";
-import type { TrackId } from "../data/railMap.ts";
-import { boardOf, legalActions, type GameState } from "../engine/index.ts";
+import { SPOTS, spotAt, type Point } from "../data/highwayMap.ts";
+import type { GameState } from "../engine/index.ts";
 import { WATER } from "../ui/colors.ts";
 import { Camera } from "./Camera.tsx";
-import { Cities } from "./Cities.tsx";
-import { CityCards } from "./CityCards.tsx";
 import { FIELD_OF_VIEW } from "./frame.ts";
-import { labelSpots, pickAt, trainSpot, type Point } from "./geometry.ts";
+import { pickAt } from "./geometry.ts";
+import { labelAt, Labels } from "./Labels.tsx";
 import { Land } from "./Land.tsx";
-import { Regions } from "./Regions.tsx";
-import { RouteLine } from "./RouteLine.tsx";
+import { OverlayDriver } from "./overlay.tsx";
+import { Roads } from "./Roads.tsx";
 import { SCALE, toMap } from "./space.ts";
-import { TokenDriver, Tokens, type Draw } from "./Tokens.tsx";
-import { Tracks } from "./Tracks.tsx";
-import { Trains } from "./Trains.tsx";
+import { Tokens } from "./Tokens.tsx";
+import { Trucks } from "./Trucks.tsx";
 
 /** How near a tap must be, in screen pixels. */
 const TAP_PX = 26;
 /** Moving further than this while pressing is a pan. */
 const DRAG_PX = 8;
 const SEEN = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+/** Matches the stylesheet: sheets cover the bottom of narrow screens, and the
+ * right of wide ones. */
+const NARROW = 760;
+const SHEET = { share: 0.52, width: 412 };
 
-/** Tracks a person can place during setup. */
-function openTracks(game: GameState): ReadonlySet<TrackId> {
-  if (game.phase.kind !== "starterTrack" || isBotTurn(game)) return new Set();
-  return new Set(
-    legalActions(game).flatMap((action) =>
-      action.type === "placeStarter" ? [action.track] : [],
-    ),
-  );
-}
+const EVERYTHING: readonly Point[] = [...SPOTS.values()];
 
-/** What a person should see as their turn begins. */
-function startOf(game: GameState): Point[] {
-  const board = boardOf(game);
-  const player = game.players[game.current]!;
-  if (game.phase.kind === "turn")
-    return [trainSpot(board, player.trains[0]!.position)];
-  if (game.phase.kind === "starterTrack")
-    return [board.cities.get(player.home!)!];
-  return [...board.cities.values()];
-}
-
+/** Names the person and turn. Null while a bot plays. */
 function turnName(game: GameState): string | null {
-  if (isBotTurn(game)) return null;
-  return `${game.phase.kind} ${game.round} ${game.current}`;
+  return isBotTurn(game) ? null : `${game.day} ${game.current}`;
 }
 
 function Sun() {
@@ -66,41 +49,52 @@ function Sun() {
       >
         <orthographicCamera
           attach="shadow-camera"
-          args={[-55, 55, 40, -40, 1, 130]}
+          args={[-60, 60, 45, -45, 1, 130]}
         />
       </directionalLight>
     </>
   );
 }
 
-export function BoardView({ game }: { game: GameState }) {
-  const board = boardOf(game);
-  const train = useGame((s) => s.train);
-  const selection = useGame((s) => s.selection);
-  const routeChoice = useGame((s) => s.routeChoice);
-  const trip = useTrip();
-  const drawRef: Draw = useRef(null);
-  const labels = useMemo(() => labelSpots(board), [board]);
-  const open = useMemo(() => openTracks(game), [game]);
-  const viewer = viewerOf(game);
-  const tokens = useMemo(
-    () => tokensFor(game, { selection, train, routeChoice }, trip),
-    [game, selection, train, routeChoice, trip],
-  );
-  const turn = turnName(game);
-  const start = startOf(game);
-  const playing = game.phase.kind === "turn" && !isBotTurn(game);
-  const played = playing ? game.players[game.current]!.trains[train] : null;
-  const follow = played ? trainSpot(board, played.position) : null;
+function tap(event: ThreeEvent<MouseEvent>) {
+  if (event.delta > DRAG_PX) return;
+  const { openSheet, select } = gameStore.getState();
+  const element = event.nativeEvent.target as HTMLElement;
+  const { left, top, height } = element.getBoundingClientRect();
+  const { clientX, clientY } = event.nativeEvent;
+  openSheet(null);
+  const label = labelAt({ x: clientX - left, y: clientY - top });
+  const radius = (TAP_PX * SEEN * event.distance) / height / SCALE;
+  const spot = pickAt(toMap(event.point.x, event.point.z), radius);
+  const place = spot === null ? null : ({ kind: "spot", spot } as const);
+  select(label ?? place);
+}
 
-  const tap = (event: ThreeEvent<MouseEvent>) => {
-    if (event.delta > DRAG_PX) return;
-    const { x, y } = toMap(event.point.x, event.point.z);
-    const { clientHeight } = event.nativeEvent.target as HTMLElement;
-    const radius = (TAP_PX * SEEN * event.distance) / clientHeight / SCALE;
-    gameStore.getState().openSheet(null);
-    gameStore.getState().select(pickAt(board, x, y, radius));
-  };
+export function BoardView({ game }: { game: GameState }) {
+  const selection = useGame((s) => s.selection);
+  const sheet = useGame((s) => s.sheet);
+  const plan = usePlan();
+  const seat = viewerOf(game);
+  const player = game.players[seat]!;
+  const tokens = useMemo(
+    () => tokensFor(game, selection, plan),
+    [game, selection, plan],
+  );
+  const route = useMemo(
+    () =>
+      player.at && plan.length > 0
+        ? [player.at, ...plan.map(({ spot }) => spot)]
+        : [],
+    [player.at, plan],
+  );
+  const playing = game.phase.kind === "turn" && !isBotTurn(game);
+  const truck = playing ? spotAt(player.at!) : null;
+  const covered = useMemo(() => {
+    if (!sheet) return { right: 0, bottom: 0 };
+    return window.innerWidth <= NARROW
+      ? { right: 0, bottom: window.innerHeight * SHEET.share }
+      : { right: SHEET.width, bottom: 0 };
+  }, [sheet]);
 
   return (
     <div className="board">
@@ -109,7 +103,6 @@ export function BoardView({ game }: { game: GameState }) {
         flat
         shadows="percentage"
         dpr={[1, 2]}
-        gl={{ stencil: true }}
         camera={{ fov: FIELD_OF_VIEW, near: 4, far: 900 }}
         style={{ touchAction: "none" }}
       >
@@ -119,42 +112,22 @@ export function BoardView({ game }: { game: GameState }) {
           <planeGeometry args={[400, 400]} />
         </mesh>
         <Land />
-        <Regions board={board} />
-        {trip && (
-          <RouteLine
-            board={board}
-            route={trip.choices[routeChoice]}
-            stops={trip.stops}
-          />
-        )}
-        <Tracks
-          board={board}
-          game={game}
-          open={open}
-          selected={selection?.kind === "track" ? selection.track : null}
+        <Roads
+          owners={game.owners}
+          selected={selection?.kind === "highway" ? selection.highway : null}
+          route={route}
         />
-        <Cities
-          board={board}
-          game={game}
-          selected={selection?.kind === "city" ? selection.city : null}
+        <Trucks game={game} />
+        <Camera
+          turn={turnName(game)}
+          start={truck ? [truck] : EVERYTHING}
+          follow={truck}
+          covered={covered}
         />
-        <CityCards
-          board={board}
-          game={game}
-          viewer={game.players[viewer]!.id}
-          labels={labels}
-        />
-        <Trains board={board} game={game} selected={train} />
-        <Camera board={board} turn={turn} start={start} follow={follow} />
-        <TokenDriver drawRef={drawRef} />
+        <OverlayDriver />
       </Canvas>
-      <Tokens
-        board={board}
-        game={game}
-        tokens={tokens}
-        viewer={viewer}
-        drawRef={drawRef}
-      />
+      <Labels game={game} seat={seat} selection={selection} plan={plan} />
+      <Tokens game={game} tokens={tokens} seat={seat} />
     </div>
   );
 }

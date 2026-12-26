@@ -1,247 +1,136 @@
 import {
-  otherEnd,
-  type Cargo,
+  distance,
+  isCity,
+  spotAt,
   type CityId,
-  type TrackId,
-} from "../data/railMap.ts";
+  type HighwayId,
+  type SpotId,
+} from "../data/highwayMap.ts";
 import {
-  allSettled,
-  boardOf,
   checkAction,
-  grantFor,
-  loadsLeft,
+  highwayPrice,
+  nightsAt,
   ownerOf,
-  payFor,
-  trackCost,
-  upgradePrice,
-  UPGRADES,
+  RUN_ENDS,
+  waysBetween,
   type Action,
   type GameState,
-  type Order,
-  type RouteChoices,
-  type TripRoute,
+  type Job,
+  type Night,
 } from "../engine/index.ts";
-import { nextMove, tripFor, type Selection, type Trip } from "./trip.ts";
+import { endOf, type Plan } from "./plan.ts";
+import { middleOf } from "./view.ts";
 
-/** Something to press on the board. `why` is the engine's reason against it. */
-export type Token =
+export type Selection =
+  { kind: "spot"; spot: SpotId } | { kind: "highway"; highway: HighwayId };
+
+/** Something to press on the board, next to the spot `at`. `why` is the
+ * engine's reason against it. */
+export type Token = { at: SpotId } & (
+  | { kind: "start"; action: Action }
+  | { kind: "pickUp"; job: Job; dots: number; action: Action }
+  | { kind: "startRun"; to: CityId; action: Action }
+  /** Adds one highway to the end of the route. */
+  | { kind: "way"; highways: HighwayId[]; path: SpotId[] }
+  /** Plans a night at this place on the route, or takes it back. */
+  | { kind: "sleep"; index: number; planned: boolean; nights: Night[] }
+  /** Ends the route here. */
+  | { kind: "cut"; index: number }
   | {
-      kind: "arrow";
-      to: CityId;
-      track: TrackId;
-      toll: number;
+      kind: "buy";
+      highway: HighwayId;
+      price: number;
       action: Action;
       why: string | null;
     }
-  /** `left` is how many loads the city still has for the player. */
-  | {
-      kind: "load";
-      cargo: Cargo;
-      left: number;
-      action: Action;
-      why: string | null;
-    }
-  | {
-      kind: "deliver";
-      order: Order;
-      pay: number;
-      action: Action;
-      why: string | null;
-    }
-  /** Throws away one load. */
-  | { kind: "dump"; cargo: Cargo; action: Action }
-  | { kind: "workshop"; train: number }
-  /** Picks the player's other train. */
-  | { kind: "train"; train: number }
-  | { kind: "home"; city: CityId; action: Action; why: string | null }
-  | {
-      kind: "build";
-      track: TrackId;
-      cost: number;
-      grant: number;
-      /** Building it drives the Golden Spike. */
-      spike: boolean;
-      action: Action;
-      why: string | null;
-    }
-  | {
-      kind: "ride";
-      choice: keyof RouteChoices;
-      at: CityId;
-      route: TripRoute;
-      /** Its route is the one drawn. */
-      shown: boolean;
-      /** Why the train cannot set off. */
-      stop: string | null;
-    };
+);
 
-export type Picked = {
-  selection: Selection | null;
-  train: number;
-  routeChoice: keyof RouteChoices;
-};
+/** The most buy buttons to put on one spot. */
+const MAX_BUYS = 3;
 
-const reason = (game: GameState, action: Action): string | null =>
-  checkAction(game, action)?.message ?? null;
-
-function buildToken(game: GameState, track: TrackId): Token {
+function buyToken(game: GameState, highway: HighwayId, at: SpotId): Token {
   const player = game.players[game.current]!.id;
-  const starter = game.phase.kind === "starterTrack";
-  const action: Action = {
-    type: starter ? "placeStarter" : "build",
-    player,
-    track,
-  };
+  const action: Action = { type: "buyHighway", player, highway };
   return {
-    kind: "build",
-    track,
-    cost: starter ? 0 : trackCost(game.rules, boardOf(game).tracks.get(track)!),
-    grant: starter ? 0 : grantFor(game, track),
-    spike: !starter && game.spikeBy === null && allSettled(game, track),
+    kind: "buy",
+    at,
+    highway,
+    price: highwayPrice(game.rules, highway),
     action,
-    why: reason(game, action),
+    why: checkAction(game, action)?.message ?? null,
   };
 }
 
-function arrows(game: GameState, index: number): Token[] {
-  const player = game.players[game.current]!;
-  const { position, movesLeft } = player.trains[index]!;
-  if (movesLeft <= 0) return [];
-  const board = boardOf(game);
-  const tracks =
-    position.at === "city"
-      ? board.tracksAt.get(position.city)!
-      : [position.track];
-  return tracks.flatMap((track): Token[] => {
-    const owner = ownerOf(game, track);
-    if (owner === null) return [];
-    const inCity = position.at === "city";
-    const to = inCity
-      ? otherEnd(board.tracks.get(track)!, position.city)
-      : position.to;
-    const toll = inCity && owner !== player.id ? game.rules.toll : 0;
-    const action: Action = {
-      type: "move",
-      player: player.id,
-      train: index,
-      track,
-    };
-    return [
-      { kind: "arrow", to, track, toll, action, why: reason(game, action) },
-    ];
-  });
-}
-
-/** The city's cargo, its order and the workshop, where the train stands. */
-function atStation(game: GameState, index: number): Token[] {
-  if (game.phase.kind !== "turn") return [];
-  const player = game.players[game.current]!;
-  const train = player.trains[index]!;
-  if (train.position.at !== "city") return [];
-  const { city: here } = train.position;
-  const { makes } = boardOf(game).cities.get(here)!;
-  const order = game.orders[here]!;
-  const load: Action = { type: "load", player: player.id, train: index };
-  const deliver: Action = { type: "deliver", player: player.id, train: index };
-  const tokens: Token[] = [
-    {
-      kind: "load",
-      cargo: makes,
-      left: loadsLeft(game, here),
-      action: load,
-      why: reason(game, load),
-    },
-    {
-      kind: "deliver",
-      order,
-      pay: payFor(game, player.id, order),
-      action: deliver,
-      why: reason(game, deliver),
-    },
-  ];
-  const more = UPGRADES.some(
-    (upgrade) => upgradePrice(game.rules, player, train, upgrade) !== null,
-  );
-  if (more && !game.phase.upgraded)
-    tokens.push({ kind: "workshop", train: index });
+/** What can be done where the truck stands. */
+function atTruck(game: GameState): Token[] {
+  const { id: player, at, job } = game.players[game.current]!;
+  const allowed = (action: Action) => checkAction(game, action) === null;
+  const tokens: Token[] = [];
+  const pickUp: Action = { type: "pickUp", player };
+  if (!job && allowed(pickUp)) {
+    const offer = game.jobs[at!]!;
+    const dots = distance(at!, offer.to);
+    tokens.push({ kind: "pickUp", at: at!, job: offer, dots, action: pickUp });
+  }
+  const startRun: Action = { type: "startRun", player };
+  if (allowed(startRun)) {
+    const to = RUN_ENDS.find((city) => city !== at)!;
+    tokens.push({ kind: "startRun", at: at!, to, action: startRun });
+  }
   return tokens;
 }
 
-/** One for each different cargo aboard. */
-function dumps(game: GameState, index: number): Token[] {
-  const player = game.players[game.current]!;
-  const { cargo: aboard } = player.trains[index]!;
-  return [...new Set(aboard)].map((cargo) => ({
-    kind: "dump",
-    cargo,
-    action: { type: "dump", player: player.id, train: index, cargo },
-  }));
-}
-
-const tracksIn = (route: TripRoute): string =>
-  route.steps.map(({ track }) => track).join();
-
-function rides(
-  game: GameState,
-  trip: Trip,
-  routeChoice: keyof RouteChoices,
-): Token[] {
-  const { choices, stops, train } = trip;
-  const { position } = game.players[game.current]!.trains[train]!;
-  const here = position.at === "city" ? position.city : null;
-  if (here === stops.at(-1)) return [];
-  const same = tracksIn(choices.fastest) === tracksIn(choices.cheapest);
-  const keys: (keyof RouteChoices)[] = same
-    ? ["fastest"]
-    : ["fastest", "cheapest"];
-  const tokens: Token[] = keys.map((choice) => ({
-    kind: "ride",
-    choice,
-    at: stops[0]!,
-    route: choices[choice],
-    shown: same || choice === routeChoice,
-    stop: nextMove(game, trip, choice).stop ?? null,
-  }));
-  const gap = choices[routeChoice].steps.find(({ owner }) => owner === null);
-  if (gap) tokens.push(buildToken(game, gap.track));
+function atSpot(game: GameState, plan: Plan, at: SpotId): Token[] {
+  const { id: player } = game.players[game.current]!;
+  const index = plan.findLastIndex(({ spot }) => spot === at);
+  const tokens: Token[] = [];
+  if (index >= 0) {
+    const nights = nightsAt(game, player, at);
+    const planned = plan[index]!.sleep === true;
+    tokens.push({ kind: "sleep", at, index, planned, nights });
+    if (index < plan.length - 1) tokens.push({ kind: "cut", at, index });
+  } else
+    for (const { highways, path } of waysBetween(endOf(game, plan), at))
+      tokens.push({ kind: "way", at, highways, path });
+  if (game.phase.kind === "turn" && game.phase.buys > 0)
+    tokens.push(
+      ...spotAt(at)
+        .highways.filter((id) => ownerOf(game, id) === null)
+        .slice(0, MAX_BUYS)
+        .map((highway) => buyToken(game, highway, at)),
+    );
   return tokens;
 }
 
 /** Everything the current player can press on the board. */
 export function tokensFor(
   game: GameState,
-  { selection, train, routeChoice }: Picked,
-  trip: Trip | null = tripFor(game, train, selection),
+  selection: Selection | null,
+  plan: Plan,
 ): Token[] {
   const player = game.players[game.current]!;
   if (player.bot !== null) return [];
   switch (game.phase.kind) {
     case "gameOver":
       return [];
-    case "chooseHome": {
-      if (selection?.kind !== "city") return [];
-      const { city } = selection;
-      const action: Action = { type: "chooseHome", player: player.id, city };
-      return [{ kind: "home", city, action, why: reason(game, action) }];
+    case "chooseStart": {
+      if (selection?.kind !== "spot" || !isCity(selection.spot)) return [];
+      const city = selection.spot;
+      const action: Action = { type: "chooseStart", player: player.id, city };
+      return [{ kind: "start", at: city, action }];
     }
-    case "starterTrack":
-      return selection?.kind === "track"
-        ? [buildToken(game, selection.track)]
-        : [];
     case "turn": {
-      const others = [...player.trains.keys()].filter((i) => i !== train);
-      const tokens: Token[] = [
-        ...others.map((i): Token => ({ kind: "train", train: i })),
-        ...arrows(game, train),
-        ...atStation(game, train),
-        ...dumps(game, train),
-      ];
-      if (trip) tokens.push(...rides(game, trip, routeChoice));
+      const tokens = atTruck(game);
+      if (selection?.kind === "spot")
+        tokens.push(...atSpot(game, plan, selection.spot));
       if (
-        selection?.kind === "track" &&
-        ownerOf(game, selection.track) === null
-      )
-        tokens.push(buildToken(game, selection.track));
+        selection?.kind === "highway" &&
+        game.phase.buys > 0 &&
+        ownerOf(game, selection.highway) === null
+      ) {
+        const { highway } = selection;
+        tokens.push(buyToken(game, highway, middleOf(highway)));
+      }
       return tokens;
     }
   }

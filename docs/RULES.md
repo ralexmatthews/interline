@@ -25,7 +25,7 @@ All numbers are first guesses from bot games. Expect them to change once people 
 
 1. **Drive** up to your truck's range, on any roads you like. You may turn around, and you may stop early.
 2. **Pick up** the job in a city you are in, if you are not carrying one.
-3. **Deliver** when you reach the job's destination. You are paid at once and may buy one thing (see below). You can then pick up a new job and keep driving on the same day.
+3. **Deliver** by reaching the job's destination. It happens by itself: you are paid at once and may buy one thing (see below). You can then pick up a new job and keep driving on the same day.
 4. **Stop for the night** wherever you end the day, on any dot, junction or city. If the highway there is not yours, pay for the night.
 
 ## Jobs
@@ -54,28 +54,28 @@ All numbers are first guesses from bot games. Expect them to change once people 
 
 ## Buying
 
-After each delivery you may buy **one** thing: a highway or an upgrade.
+After each delivery you may buy **one** thing: a highway or an upgrade. You have until the end of that day. Two deliveries in a day give you two.
 
 **Highways.** Any highway nobody owns, anywhere on the map. You own all of it. A highway has one owner, and it cannot be sold or traded.
 
-**Price: $8,000, plus $1,500 for each other highway it meets.** Useful roads are the ones that cross many others, so length does not count.
+**Price: $8,000, plus $1,200 for each other highway it meets.** Useful roads are the ones that cross many others, so length does not count.
 
 | Highway | Meets | Price |
 |---|---|---|
-| US-1 (Miami to Key West) | 2 | $11,000 |
-| US-2 | 4 | $14,000 |
-| I-79 | 6 | $17,000 |
-| I-44 | 8 | $20,000 |
-| I-70 | 21 | $39,500 |
-| I-80 | 26 | $47,000 |
+| US-1 (Miami to Key West) | 2 | $10,400 |
+| US-2 | 4 | $12,800 |
+| I-79 | 6 | $15,200 |
+| I-44 | 8 | $17,600 |
+| I-70 | 21 | $33,200 |
+| I-80 | 26 | $39,200 |
 
 **Upgrades.** Each can be bought once, in either order. They work from your next day.
 
 | Upgrade | Cost | Range |
 |---|---|---|
 | None (day cab) | | 8 dots a day |
-| Sleeper cab | $120,000 | +4 |
-| Radar detector | $96,000 | +3 |
+| Sleeper cab | $180,000 | +4 |
+| Radar detector | $140,000 | +3 |
 
 With both, a truck goes 15 dots a day.
 
@@ -102,12 +102,11 @@ With both, a truck goes 15 dots a day.
 |---|---|
 | Starting cash | 50000 |
 | Range of a day cab | 8 |
-| Sleeper cab: cost / range | 120000 / +4 |
-| Radar detector: cost / range | 96000 / +3 |
+| Sleeper cab: cost / range | 180000 / +4 |
+| Radar detector: cost / range | 140000 / +3 |
 | Night | 3000 |
-| Highway price: base / per highway it meets | 8000 / 1500 |
+| Highway price: base / per highway it meets | 8000 / 1200 |
 | Purchases per delivery | 1 |
-| Jobs per city | 1 |
 | Job pay per dot: first step / added each step / dots in a step | 1000 / 100 / 10 |
 | Job pay varies by | 20% |
 | Cannonball prize | 75000 |
@@ -115,25 +114,38 @@ With both, a truck goes 15 dots a day.
 
 ## What the bot games showed
 
-From 606 games with 4 players, played by a throwaway script on this map, with random starting cities. The game ended the moment a run was finished. The bots were simple, so trust this for broken math, not for fun.
+From 600 games with 4 of the game's own bots (`pnpm sim players=4 games=600 seed=11`). Trust this for broken math, not for fun.
 
-- Every game ended, after about 60 days and 17 jobs per player. The middle 80% took 57 to 64 days.
-- The winner usually finished with about $520,000 (the middle 80%: $466,000 to $605,000), and last place with about $410,000.
-- **The $20,000 per highway mostly hands back what highways cost.** All 57 cost $1,152,000 and score $1,140,000. The winner averaged 15.1 highways and last place 13.4, and both spent about $290,000 on them. So highways explain about $32,000 of the $110,000 between them. The rest came from jobs and nights.
-- The player with the most highways won 45% of games, where 25% would be chance.
+- Every game ended by itself. The middle one took 67 days, and 80% took 64 to 70. The last highway sold on about day 62.
+- The winner usually finished with about $509,000 (the middle 80%: $455,000 to $581,000), and last place with about $396,000.
+- A player made about 23 deliveries, paid $72,000 to the bank for nights and $31,000 to rivals.
+- **The $20,000 per highway mostly hands back what highways cost.** All 57 cost $1,012,800 and score $1,140,000. The winner averaged 15.1 highways and last place 13.3, so most of the gap between them came from jobs and nights.
 
-| What a player bought first | Wins (25% is fair) |
+| Bot | Wins (25% is fair) |
 |---|---|
-| Cheap highways | 30% |
-| The sleeper | 27% |
-| Useful and cheap highways in turn | 26% |
-| Useful highways | 17% |
+| Useful and cheap highways in turn, first upgrade after 3 | 35% |
+| Truck upgrades first, then useful highways | 30% |
+| Useful highways, first upgrade after 4 | 25% |
+| Cheap highways, first upgrade after 5 | 10% |
+
+| Players | Days | Winner |
+|---|---|---|
+| 2 | 93 | $945,000 |
+| 3 | 76 | $670,000 |
+| 4 | 67 | $509,000 |
+| 6 | 56 | $425,000 |
+
+**Why these prices**
+
+- **$1,200 per crossing.** At $1,500, the bot that goes for useful highways won 15% of games. At $1,200 it wins its fair share.
+- **The truck costs more than first planned** ($180,000 and $140,000, up from $120,000 and $96,000). At the old prices, buying the truck first won 55% of games, so the choice of what to buy first was no choice. Games take about 10 days longer for it.
 
 **To watch**
 
-- **Useful highways may be a bit too expensive.** Going for them first won least. Lowering the $1,500 per crossing helps them: at $1,200 they won 25% and cheap highways 16%, in a smaller test of 144 games.
-- **The late game may go quiet.** In an earlier test, a player who owned four of the best highways and planned every stop slept free on 78% to 91% of nights. If it gets dull, swap nights for gas: every dot costs the same, paid to whoever owns the road. When players with sleepers planned their stops, that moved over twice as much money between them.
-- **60 days could be long.** Nobody has timed a real game yet.
+- **Cheap highways alone win too little.** They are good beside useful ones, which is what the best bot does.
+- **With 6 players the truck comes too late.** Money is split more ways, and the truck-first bot won almost never.
+- **The late game may go quiet.** In an earlier test, a player who owned four of the best highways and planned every stop slept free on 78% to 91% of nights. If it gets dull, swap nights for gas: every dot costs the same, paid to whoever owns the road.
+- **67 days could be long,** and 93 with 2 players more so. Nobody has timed a real game yet.
 
 ## Not decided yet
 

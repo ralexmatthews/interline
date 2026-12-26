@@ -1,29 +1,16 @@
-import type { Cargo, CityId, TrackId } from "../data/railMap.ts";
+import type { CityId, HighwayId, SpotId } from "../data/highwayMap.ts";
 import type { RngState } from "./rng.ts";
-import type { Rules } from "./rules.ts";
+import type { Rules, Upgrade } from "./rules.ts";
 
 /** "p0", "p1", ... in turn order. */
 export type PlayerId = string;
-/** `since` is the round it opened in. */
-export type Order = { cargo: Cargo; loads: number; since: number };
-export type TrainPosition =
-  | { at: "city"; city: CityId }
-  /** `left` is the spaces still to go. */
-  | { at: "track"; track: TrackId; to: CityId; left: number };
-export type Train = {
-  position: TrainPosition;
-  speed: number;
-  slots: number;
-  /** In loading order. */
-  cargo: Cargo[];
-  movesLeft: number;
-};
+export type Job = { from: CityId; to: CityId; pay: number };
 export type Ledger = {
-  deliveries: number;
-  grants: number;
-  tollsReceived: number;
-  tollsPaid: number;
-  track: number;
+  jobs: number;
+  nightsReceived: number;
+  nightsPaid: number;
+  prize: number;
+  highways: number;
   upgrades: number;
 };
 export type Player = {
@@ -31,54 +18,79 @@ export type Player = {
   name: string;
   /** Bot style, null for a person. */
   bot: string | null;
-  home: CityId | null;
   cash: number;
-  trains: Train[];
-  hasCrew: boolean;
+  /** Where the truck is. Null until its player picks a city. */
+  at: SpotId | null;
+  /** On board. */
+  job: Job | null;
+  /** Where a cannonball run is headed. */
+  runTo: CityId | null;
+  upgrades: Upgrade[];
+  /** How many jobs. */
   delivered: number;
   ledger: Ledger;
 };
 export type Phase =
-  | { kind: "chooseHome" }
-  /** `pick` is the 0-based position in the snake order. */
-  | { kind: "starterTrack"; pick: number }
-  | {
-      kind: "turn";
-      buildsLeft: number;
-      upgraded: boolean;
-      /** Loads taken this turn; absent means 0. */
-      taken: Record<CityId, number>;
-    }
+  | { kind: "chooseStart" }
+  /** `left` is the dots left today, `buys` the things that may be bought. */
+  | { kind: "turn"; left: number; buys: number }
   | { kind: "gameOver"; winners: PlayerId[] };
 export type GameState = {
-  version: 5;
+  version: 6;
   seed: number;
   rng: RngState;
   rules: Rules;
   players: Player[];
   current: number;
   /** 0 during setup. */
-  round: number;
+  day: number;
   phase: Phase;
-  /** Keyed by String(trackId). Unowned tracks are absent. */
-  owners: Record<string, PlayerId>;
-  orders: Record<CityId, Order>;
-  spikeBy: PlayerId | null;
-  finalRound: number | null;
+  /** Unowned highways are absent. */
+  owners: Record<HighwayId, PlayerId>;
+  jobs: Record<CityId, Job>;
+  /** The first to finish a cannonball run. */
+  finishedBy: PlayerId | null;
 };
-export type Upgrade = "speed" | "slot" | "crew" | "train";
 export type Action =
-  | { type: "chooseHome"; player: PlayerId; city: CityId }
-  | { type: "placeStarter"; player: PlayerId; track: TrackId }
-  | { type: "move"; player: PlayerId; train: number; track: TrackId }
-  /** What the city makes. */
-  | { type: "load"; player: PlayerId; train: number }
-  /** The city's whole order. */
-  | { type: "deliver"; player: PlayerId; train: number }
-  | { type: "dump"; player: PlayerId; train: number; cargo: Cargo }
-  | { type: "build"; player: PlayerId; track: TrackId }
-  | { type: "upgrade"; player: PlayerId; train: number; upgrade: Upgrade }
-  | { type: "endTurn"; player: PlayerId };
+  | { type: "chooseStart"; player: PlayerId; city: CityId }
+  /** One dot. Reaching a job's city delivers it. */
+  | { type: "drive"; player: PlayerId; to: SpotId }
+  | { type: "pickUp"; player: PlayerId }
+  | { type: "buyHighway"; player: PlayerId; highway: HighwayId }
+  | { type: "buyUpgrade"; player: PlayerId; upgrade: Upgrade }
+  | { type: "startRun"; player: PlayerId }
+  /** `highway` is the one whose rest stop is used. */
+  | { type: "endDay"; player: PlayerId; highway: HighwayId };
+/** What an action did, for the log. */
+export type GameEvent =
+  | { kind: "started"; player: PlayerId; city: CityId }
+  | { kind: "day"; player: PlayerId; day: number }
+  | { kind: "pickedUp"; player: PlayerId; job: Job }
+  | { kind: "delivered"; player: PlayerId; job: Job }
+  | {
+      kind: "boughtHighway";
+      player: PlayerId;
+      highway: HighwayId;
+      price: number;
+    }
+  | {
+      kind: "boughtUpgrade";
+      player: PlayerId;
+      upgrade: Upgrade;
+      price: number;
+    }
+  | { kind: "soldOut" }
+  /** `to` is null for the bank, and the player's own id when it is free. */
+  | {
+      kind: "night";
+      player: PlayerId;
+      highway: HighwayId;
+      to: PlayerId | null;
+      paid: number;
+    }
+  | { kind: "runStarted"; player: PlayerId; to: CityId }
+  | { kind: "runFinished"; player: PlayerId; prize: number }
+  | { kind: "gameOver"; winners: PlayerId[] };
 export type ErrorCode =
   | "game-over"
   | "not-your-turn"
@@ -89,5 +101,5 @@ export type ErrorCode =
 /** `message` is shown to players. */
 export type GameError = { code: ErrorCode; message: string };
 export type ApplyResult =
-  | { state: GameState; error?: undefined }
-  | { error: GameError; state?: undefined };
+  | { state: GameState; events: GameEvent[]; error?: undefined }
+  | { error: GameError; state?: undefined; events?: undefined };

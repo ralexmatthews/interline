@@ -1,18 +1,21 @@
 import type { BotMemory } from "../bots/decide.ts";
-import { mapFingerprint } from "../data/railMap.ts";
-import type { GameChange, GameState } from "../engine/index.ts";
+import { mapFingerprint } from "../data/highwayMap.ts";
+import type { GameEvent, GameState } from "../engine/index.ts";
+import type { Plan } from "./plan.ts";
 
 export const SAVE_KEY = "rail-game.save";
-const SAVE_VERSION = 5;
-const GAME_VERSION: GameState["version"] = 5;
+const SAVE_VERSION = 6;
+const GAME_VERSION: GameState["version"] = 6;
 
-export type LogEntry = { id: number; round: number; change: GameChange };
+export type LogEntry = { id: number; day: number; event: GameEvent };
 export type Save = {
   saveVersion: typeof SAVE_VERSION;
   map: string;
   state: GameState;
   /** One for each seat. */
   bots: BotMemory[];
+  /** The route each seat has drawn. */
+  plans: Plan[];
   log: LogEntry[];
 };
 export type LoadResult =
@@ -25,8 +28,7 @@ const UNREADABLE = "The saved game could not be read.";
 const OTHER_VERSION = "The saved game is from another version of the game.";
 
 const PHASES: Record<GameState["phase"]["kind"], true> = {
-  chooseHome: true,
-  starterTrack: true,
+  chooseStart: true,
   turn: true,
   gameOver: true,
 };
@@ -36,15 +38,19 @@ const isObject = (value: unknown): boolean =>
 
 /** Checks what the app cannot start without, not every field. */
 function isSave(value: unknown): value is Save {
-  const { state, bots, log } = value as Partial<Save>;
+  const { state, bots, plans, log } = value as Partial<Save>;
   return (
     Array.isArray(state?.players) &&
     Object.hasOwn(PHASES, String(state.phase?.kind)) &&
-    isObject(state.orders) &&
+    isObject(state.jobs) &&
+    isObject(state.owners) &&
     isObject(state.rules) &&
     Array.isArray(bots) &&
     bots.length === state.players.length &&
-    bots.every((bot) => Array.isArray(bot?.targets)) &&
+    bots.every(isObject) &&
+    Array.isArray(plans) &&
+    plans.length === state.players.length &&
+    plans.every(Array.isArray) &&
     Array.isArray(log)
   );
 }
@@ -77,13 +83,14 @@ export function loadGame(storage: Storage): LoadResult {
 /** False when the browser will not store it. */
 export function writeGame(
   storage: Storage,
-  { state, bots, log }: Omit<Save, "saveVersion" | "map">,
+  { state, bots, plans, log }: Omit<Save, "saveVersion" | "map">,
 ): boolean {
   const save: Save = {
     saveVersion: SAVE_VERSION,
     map: mapFingerprint(),
     state,
     bots,
+    plans,
     log,
   };
   try {

@@ -1,11 +1,10 @@
 import type { LogEntry } from "../app/save.ts";
-import type { RegionId, TrackId } from "../data/railMap.ts";
-import {
-  boardOf,
-  type GameChange,
-  type GameState,
-  type PlayerId,
-  type Upgrade,
+import { spotAt, STRETCHES, type SpotId } from "../data/highwayMap.ts";
+import type {
+  GameEvent,
+  GameState,
+  PlayerId,
+  Upgrade,
 } from "../engine/index.ts";
 
 export const money = (amount: number): string =>
@@ -14,85 +13,76 @@ export const money = (amount: number): string =>
 export const plural = (count: number, one: string, many = `${one}s`): string =>
   `${count} ${count === 1 ? one : many}`;
 
-export const listOf = (items: string[]): string =>
+export const listOf = (items: readonly string[], and = "and"): string =>
   items.length < 2
     ? items.join("")
-    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+    : `${items.slice(0, -1).join(", ")} ${and} ${items.at(-1)}`;
 
 export function nameOf(state: GameState, player: PlayerId): string {
   return state.players.find((p) => p.id === player)?.name ?? player;
 }
 
-export function trackName(state: GameState, id: TrackId): string {
-  const { from, to } = boardOf(state).tracks.get(id)!;
-  return `${from}–${to}`;
+/** Dots have no name of their own. */
+export function placeName(id: SpotId): string {
+  if (spotAt(id).kind !== "dot") return id;
+  const { spots } = STRETCHES[Number(id.split(".")[0])]!;
+  return `between ${spots[0]} and ${spots.at(-1)}`;
 }
 
-/** What connecting a region gives. */
-export function rewardFor(state: GameState, region: RegionId): string {
-  const cargo = boardOf(state).specialties.get(region);
-  return cargo
-    ? `double pay for ${cargo}`
-    : `${plural(state.rules.connectedLoads, "load")} a turn from its cities`;
-}
+/** "in Denver", or "between Denver and Limon". */
+export const inPlace = (id: SpotId): string =>
+  spotAt(id).kind === "dot" ? placeName(id) : `in ${id}`;
 
-const BOUGHT: Record<Upgrade, string> = {
-  speed: "a faster train",
-  slot: "another cargo slot",
-  crew: "a second construction crew",
-  train: "a second train",
+export const UPGRADE_NAMES: Record<Upgrade, string> = {
+  sleeper: "Sleeper cab",
+  radar: "Radar detector",
 };
 
-export function describeChange(change: GameChange, state: GameState): string {
+export function describeEvent(event: GameEvent, state: GameState): string {
   const name = (player: PlayerId) => nameOf(state, player);
-  switch (change.kind) {
-    case "home":
-      return `${name(change.player)} starts in ${change.city}`;
-    case "starter":
-      return `${name(change.player)} places ${trackName(state, change.track)}`;
-    case "starterSkipped":
-      return `${name(change.player)} has no starter track within reach and skips`;
-    case "toll":
-      return `${name(change.from)} pays ${name(change.to)} a ${money(change.amount)} toll`;
-    case "loaded":
-      return `${name(change.player)} loads ${change.cargo} in ${change.city}`;
-    case "filled": {
-      const { cargo, loads } = change.order;
-      return `${name(change.player)} delivers ${plural(loads, "load")} of ${cargo} to ${change.city} for ${money(change.pay)}`;
+  switch (event.kind) {
+    case "started":
+      return `${name(event.player)} starts in ${event.city}`;
+    case "day":
+      return `Day ${event.day}: ${name(event.player)}`;
+    case "pickedUp": {
+      const { from, to, pay } = event.job;
+      return `${name(event.player)} takes a job from ${from} to ${to} for ${money(pay)}`;
     }
-    case "dumped":
-      return `${name(change.player)} throws away 1 load of ${change.cargo}`;
-    case "connected": {
-      const reward = rewardFor(state, change.region);
-      return `${name(change.player)} connects ${change.region} and gets ${reward}`;
+    case "delivered":
+      return `${name(event.player)} delivers to ${event.job.to} for ${money(event.job.pay)}`;
+    case "boughtHighway":
+      return `${name(event.player)} buys ${event.highway} for ${money(event.price)}`;
+    case "boughtUpgrade":
+      return `${name(event.player)} buys a ${UPGRADE_NAMES[event.upgrade].toLowerCase()} for ${money(event.price)}`;
+    case "soldOut":
+      return "Every highway is sold. Cannonball runs are open";
+    case "night": {
+      const { player, highway, to, paid } = event;
+      if (to === player) return `${name(player)} sleeps free on ${highway}`;
+      const payee = to === null ? "the bank" : name(to);
+      return `${name(player)} sleeps on ${highway} and pays ${payee} ${money(paid)}`;
     }
-    case "built": {
-      const grant =
-        change.grant > 0 ? ` and gets a ${money(change.grant)} land grant` : "";
-      return `${name(change.player)} builds ${trackName(state, change.track)} for ${money(change.cost)}${grant}`;
-    }
-    case "upgraded":
-      return `${name(change.player)} buys ${BOUGHT[change.upgrade]} for ${money(change.cost)}`;
-    case "spike":
-      return `${name(change.player)} drives the Golden Spike. Round ${change.finalRound} is the last.`;
-    case "turn":
-      return `Round ${change.round}: ${name(change.player)}`;
+    case "runStarted":
+      return `${name(event.player)} starts a cannonball run to ${event.to}`;
+    case "runFinished":
+      return `${name(event.player)} finishes the cannonball run and wins ${money(event.prize)}`;
     case "gameOver":
-      return change.winners.length === 1
-        ? `${name(change.winners[0]!)} wins`
-        : `${listOf(change.winners.map(name))} share the win`;
+      return event.winners.length === 1
+        ? `${name(event.winners[0]!)} wins`
+        : `${listOf(event.winners.map(name))} share the win`;
   }
 }
 
-/** Newest turn first, each under its own heading. */
-export function newestFirst(log: LogEntry[]): LogEntry[] {
-  const turns: LogEntry[][] = [[]];
+/** Newest day first, each player's under their own heading. */
+export function newestFirst(log: readonly LogEntry[]): LogEntry[] {
+  const days: LogEntry[][] = [[]];
   for (const entry of log) {
-    if (entry.change.kind === "turn") turns.push([entry]);
-    else turns.at(-1)!.push(entry);
+    if (entry.event.kind === "day") days.push([entry]);
+    else days.at(-1)!.push(entry);
   }
-  return turns.toReversed().flatMap((turn) => {
-    const heading = turn[0]?.change.kind === "turn" ? 1 : 0;
-    return [...turn.slice(0, heading), ...turn.slice(heading).toReversed()];
+  return days.toReversed().flatMap((day) => {
+    const heading = day[0]?.event.kind === "day" ? 1 : 0;
+    return [...day.slice(0, heading), ...day.slice(heading).toReversed()];
   });
 }

@@ -108,6 +108,19 @@ button.primary {
   gap: 12px;
 }
 
+.menu summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.menu details ul {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding-left: 18px;
+  list-style: disc;
+}
+
 .seats {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -134,9 +147,16 @@ button.primary {
 }
 
 .board,
+.labels,
 .tokens {
   position: absolute;
   inset: 0;
+}
+
+.labels {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .tokens {
@@ -144,138 +164,74 @@ button.primary {
   pointer-events: none;
 }
 
-.icon {
-  width: 24px;
-  height: 24px;
-  flex: none;
-}
-
-.icon.cargo {
-  padding: 2px;
+.shield {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1.5px solid var(--ink);
   border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
-/* Tokens on the board. Hidden while they wait, so a double tap hits nothing. */
-.token {
+.shield.owned {
+  border-color: #fff;
+  color: #fff;
+}
+
+/* Buttons on the board, next to the place they are about. */
+.stack {
   position: absolute;
   left: 0;
   top: 0;
-  min-height: 0;
-  padding: 0;
-  transform: translate(-50%, -50%);
-  pointer-events: auto;
-  touch-action: manipulation;
-  color: var(--ink);
-  background: var(--paper);
-  border: 2.5px solid var(--ink);
-  box-shadow: 0 3px 0 rgb(29 42 46 / 45%);
-  animation: appear 0.16s 0.28s ease-out backwards;
+  display: grid;
+  gap: 5px;
+  width: max-content;
+  max-width: 230px;
 }
 
-/* Easier to hit than it looks. */
-.token::after {
-  content: "";
-  position: absolute;
-  inset: -5px;
+/* Hidden while they wait, so a double tap hits nothing. */
+.token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 7px;
+  min-height: 38px;
+  padding: 5px 11px;
+  pointer-events: auto;
+  touch-action: manipulation;
+  text-align: left;
+  line-height: 1.2;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  box-shadow: 0 2px 0 rgb(29 42 46 / 45%);
+  animation: appear 0.14s 0.2s ease-out backwards;
+}
+
+.token small {
+  flex-basis: 100%;
+  font-size: 12px;
 }
 
 .token:active {
   box-shadow: none;
 }
 
+.token.go {
+  background: var(--mine);
+  border-color: #fff;
+  color: #fff;
+}
+
+.token.buy {
+  background: var(--accent);
+}
+
 .token.faded {
-  color: #6d777a;
-  border-color: #8b9496;
-}
-
-.token.faded > * {
-  opacity: 0.75;
-}
-
-.disc {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-}
-
-.disc .icon {
-  width: 19px;
-  height: 19px;
-}
-
-.disc small {
-  position: absolute;
-  bottom: -11px;
-  padding: 0 5px;
-  border-radius: 5px;
-  background: var(--ink);
-  color: #fff;
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.turning .icon {
-  rotate: var(--turn);
-}
-
-.disc.build {
-  background: var(--accent);
-}
-
-.disc.mine {
-  background: var(--mine);
-  border-color: #fff;
-  color: #fff;
-}
-
-.disc.faded {
-  background: #d8dad0;
-}
-
-.card {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  width: 92px;
-  height: 38px;
-  border-radius: 7px;
-  line-height: 1.2;
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.card span {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.card .icon {
-  width: 16px;
-  height: 16px;
-}
-
-.card.mine {
-  background: var(--mine);
-  border-color: #fff;
-  color: #fff;
-}
-
-.card.sure {
-  background: var(--accent);
-}
-
-.card.faded {
   background: #e4e6dc;
   color: var(--quiet);
-}
-
-/* What a city wants matters before it can be filled. */
-.card.faded > * {
-  opacity: 1;
 }
 
 .float {
@@ -339,12 +295,27 @@ button.plate {
   font-weight: 600;
 }
 
-.players {
+/* Holds the plates in both top corners. */
+.top {
+  position: absolute;
   left: calc(12px + env(safe-area-inset-left));
+  right: calc(12px + env(safe-area-inset-right));
   top: calc(12px + env(safe-area-inset-top));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.top .plate {
+  position: static;
+  pointer-events: auto;
+}
+
+.players {
   flex-wrap: wrap;
   gap: 2px 12px;
-  max-width: calc(100vw - 150px);
   padding: 6px 12px;
 }
 
@@ -367,38 +338,74 @@ button.plate {
   font-size: 14px;
 }
 
-.satchel {
-  right: calc(12px + env(safe-area-inset-right));
-  top: calc(12px + env(safe-area-inset-top));
-  gap: 6px;
-}
-
-.satchel .icon {
-  width: 21px;
-  height: 21px;
-}
-
-.satchel .empty {
-  width: 19px;
-  height: 19px;
-  border: 2px dashed var(--quiet);
+.players small {
+  margin-left: 5px;
+  padding: 0 5px;
+  border: 1.5px solid currentColor;
   border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.lists {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+}
+
+.lists button {
+  min-height: 42px;
+  border: 0;
+  border-radius: 0;
+  font-weight: 600;
+}
+
+.lists button + button {
+  border-left: 1px solid var(--line);
+}
+
+.lists small {
+  margin-left: 6px;
+  color: var(--quiet);
+  font-weight: 500;
 }
 
 .turn {
   right: calc(12px + env(safe-area-inset-right));
   bottom: calc(12px + env(safe-area-inset-bottom));
-  gap: 12px;
 }
 
 button.turn:disabled {
   opacity: 1;
 }
 
-.turn.done {
-  background: var(--mine);
-  border-color: #fff;
-  color: #fff;
+div.turn {
+  display: grid;
+  gap: 7px;
+  width: 280px;
+  padding: 10px;
+}
+
+div.turn button {
+  font-weight: 600;
+}
+
+div.turn .row button {
+  flex: 1;
+}
+
+.turn .shop {
+  background: var(--accent);
+  border-color: var(--ink);
+}
+
+.today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 13px;
 }
 
 .pips {
@@ -407,24 +414,14 @@ button.turn:disabled {
 }
 
 .pips i {
-  width: 8px;
-  height: 18px;
+  width: 7px;
+  height: 15px;
   border-radius: 3px;
-  background: currentColor;
+  background: var(--mine);
 }
 
-.pips [data-used="true"],
-.hammers[data-used="true"] {
-  opacity: 0.22;
-}
-
-.hammers {
-  display: flex;
-}
-
-.hammers .icon {
-  width: 20px;
-  height: 20px;
+.pips [data-used="true"] {
+  opacity: 0.2;
 }
 
 .messages {
@@ -436,7 +433,7 @@ button.turn:disabled {
   justify-items: center;
   gap: 6px;
   width: max-content;
-  max-width: calc(100vw - 560px);
+  max-width: calc(100vw - 580px);
   pointer-events: none;
 }
 
@@ -456,7 +453,7 @@ button.message {
   color: #fff;
 }
 
-.message.spike {
+.message.finish {
   background: var(--accent);
 }
 
@@ -467,7 +464,8 @@ button.message {
   display: flex;
   flex-direction: column;
   width: min(400px, calc(100vw - 24px));
-  max-height: calc(100dvh - 146px);
+  /* Over the turn plate. */
+  max-height: calc(100dvh - 300px);
   padding: 12px 14px;
 }
 
@@ -511,12 +509,12 @@ button.message {
   color: var(--quiet);
 }
 
-.order {
+.line {
   display: flex;
   width: 100%;
   align-items: center;
   gap: 10px;
-  min-height: 48px;
+  min-height: 46px;
   padding: 6px 4px;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -525,33 +523,57 @@ button.message {
   text-align: left;
 }
 
-.order > span:first-child {
+.line > span:first-child {
   flex: 1;
 }
 
-.order .loads {
+.line > .shield:first-child {
+  flex: none;
+}
+
+.line b {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.line[aria-pressed="true"] {
+  background: #fff3c4;
+}
+
+.onboard {
+  flex: none;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 8px;
+}
+
+.tabs {
   display: flex;
-  gap: 2px;
+  flex: none;
+  gap: 6px;
+  margin: 8px 0;
 }
 
-.order .icon {
-  width: 20px;
-  height: 20px;
+.tabs button {
+  flex: 1;
+  font-size: 13px;
 }
 
-.order b {
-  min-width: 56px;
-  text-align: right;
+.tabs [aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 
 .action {
-  margin: 10px 0;
+  margin: 8px 0;
 }
 
 .action button {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   width: 100%;
   text-align: left;
 }
@@ -569,33 +591,35 @@ button.message {
   border-bottom: 1px solid var(--line);
 }
 
+.scores li {
+  align-items: flex-start;
+}
+
+.scores .chip {
+  margin-top: 5px;
+}
+
 .scores b {
+  flex: none;
   margin-left: auto;
+  text-align: right;
 }
 
-.regions {
-  display: grid;
-  gap: 4px;
-  margin-top: 6px;
+.scores b small {
+  font-weight: 400;
 }
 
-.regions li {
+.owned-list {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  column-gap: 8px;
-  padding: 2px 9px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--quiet);
-  font-size: 13px;
+  gap: 3px;
 }
 
-.regions [data-settled="true"] {
-  border-color: var(--ink);
-  color: var(--ink);
-  font-weight: 600;
+.bare {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .log {
@@ -613,13 +637,14 @@ button.message {
   font-size: 13px;
 }
 
-.log .turn {
+.log .day {
   margin-top: 6px;
   color: var(--quiet);
   font-weight: 600;
 }
 
-.log .spike,
+.log .runFinished,
+.log .soldOut,
 .log .gameOver {
   font-weight: 700;
 }
@@ -644,41 +669,51 @@ button.message {
 }
 
 @media (max-width: 760px) {
+  .top {
+    flex-direction: column;
+  }
+
+  .top .lists {
+    align-self: flex-end;
+  }
+
+  /* The message goes over the turn plate, which spans the screen. */
+  .bottom {
+    position: absolute;
+    left: calc(12px + env(safe-area-inset-left));
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    pointer-events: none;
+  }
+
+  .bottom > * {
+    pointer-events: auto;
+  }
+
   .messages {
-    bottom: calc(68px + env(safe-area-inset-bottom));
-    width: calc(100vw - 24px);
+    position: static;
+    translate: none;
+    width: auto;
     max-width: none;
   }
 
-  .players {
-    padding: 5px 10px;
-    /* Room for the cargo plate with three slots. */
-    max-width: calc(100vw - 166px);
+  .bottom > .turn {
+    position: static;
+    align-self: flex-end;
+  }
+
+  .message {
+    padding: 6px 11px;
+    font-size: 14px;
   }
 
   .players {
     column-gap: 7px;
-  }
-
-  /* Below the players plate, which can take two lines. */
-  .sheet {
-    top: calc(84px + env(safe-area-inset-top));
-    max-height: calc(100dvh - 164px);
-  }
-
-  .satchel {
-    gap: 4px;
-    padding: 6px 8px;
-  }
-
-  .satchel .icon {
-    width: 18px;
-    height: 18px;
-  }
-
-  .satchel .empty {
-    width: 16px;
-    height: 16px;
+    padding: 5px 10px;
   }
 
   .players .rival {
@@ -689,6 +724,46 @@ button.message {
     width: 9px;
     height: 9px;
     margin-right: 3px;
+  }
+
+  .players .me b {
+    font-size: 16px;
+  }
+
+  .lists button {
+    min-height: 40px;
+    padding: 5px 11px;
+  }
+
+  div.turn {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    padding: 8px;
+  }
+
+  .turn .today {
+    flex-basis: 100%;
+  }
+
+  div.turn button {
+    flex: 1 1 auto;
+    padding: 6px 9px;
+    font-size: 14px;
+  }
+
+  /* Leaves the map in view above, as in BoardView. */
+  .sheet {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: auto;
+    height: 52dvh;
+    max-height: none;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-width: 2px 0 0;
+    border-radius: 14px 14px 0 0;
   }
 }
 

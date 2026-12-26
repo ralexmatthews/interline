@@ -1,19 +1,17 @@
 import {
   DEFAULT_RULES,
+  MAX_PLAYERS,
+  MIN_PLAYERS,
   nextInt,
-  UPGRADES,
   type RngState,
   type Rules,
 } from "../engine/index.ts";
 import { playGame, type GameRecord } from "./play.ts";
-import { summarize, type Summary } from "./stats.ts";
+import { summarize, type Spread, type Summary } from "./stats.ts";
 import { STYLES, type BotStyle } from "./styles.ts";
 
 const USAGE = "pnpm sim players=4 games=200 seed=1 [rule=number ...]";
-
-const ruleNames = Object.entries(DEFAULT_RULES)
-  .filter(([, value]) => typeof value === "number")
-  .map(([name]) => name);
+const ruleNames = Object.keys(DEFAULT_RULES);
 
 function fail(message: string): never {
   console.error(`${message}\nUsage: ${USAGE}`);
@@ -39,13 +37,18 @@ function parse(args: string[]) {
     target[name] = value;
   }
   const { players, games, seed } = run;
-  if (![2, 3, 4, 5, 6].includes(players)) fail("players must be 2 to 6.");
+  if (
+    !Number.isInteger(players) ||
+    players < MIN_PLAYERS ||
+    players > MAX_PLAYERS
+  )
+    fail(`players must be ${MIN_PLAYERS} to ${MAX_PLAYERS}.`);
   if (!Number.isInteger(games) || games < 1) fail("games must be at least 1.");
   if (!Number.isInteger(seed)) fail("seed must be a whole number.");
   return { ...run, rules: rules as Partial<Rules> };
 }
 
-/** Each game gets its own seed and a random style per seat. */
+/** Each game gets its own seed. Styles take turns, in a random order. */
 function playMany({ players, games, seed, rules }: ReturnType<typeof parse>) {
   const names = Object.keys(STYLES) as BotStyle[];
   let rng: RngState = seed >>> 0;
@@ -54,42 +57,42 @@ function playMany({ players, games, seed, rules }: ReturnType<typeof parse>) {
     rng = next;
     return value;
   };
-  return Array.from({ length: games }, (): GameRecord => {
+  return Array.from({ length: games }, (_, game): GameRecord => {
     const gameSeed = roll(2 ** 32);
     const styles = Array.from(
       { length: players },
-      () => names[roll(names.length)]!,
+      (_seat, i) => names[(i + game) % names.length]!,
     );
+    for (let i = players - 1; i > 0; i--) {
+      const j = roll(i + 1);
+      [styles[i], styles[j]] = [styles[j]!, styles[i]!];
+    }
     return playGame({ seed: gameSeed, styles, rules });
   });
 }
 
+const round = (value: number) => Math.round(value).toLocaleString("en-US");
+const range = ({ p10, p50, p90 }: Spread, unit = "") =>
+  [p10, p50, p90].map((value) => unit + round(value)).join(" / ");
+
 function report(summary: Summary): string {
-  const { rounds, styles, firstConnectedWins, firstUpgrades } = summary;
-  const connectors = `win/fair ${firstConnectedWins.toFixed(2)}`;
-  const upgrades = UPGRADES.flatMap((name) => {
-    const first = firstUpgrades[name];
-    if (!first) return [];
-    const share = `${(100 * first.share).toFixed(0)}%`;
-    return `  ${name.padEnd(12)} win/fair ${first.winVsFair.toFixed(2)}  bought by ${share}`;
-  });
   const rows = (Object.keys(STYLES) as BotStyle[]).flatMap((name) => {
-    const style = styles[name];
+    const style = summary.styles[name];
     if (!style) return [];
     const win = style.winVsFair.toFixed(2);
-    return `  ${name.padEnd(12)} win/fair ${win}  score ${style.score.toFixed(1)}`;
+    return `  ${name.padEnd(12)} win/fair ${win}  score $${round(style.score)}  upgrades ${style.upgrades.toFixed(1)}`;
   });
   return [
-    `rounds p10/p50/p90  ${rounds.p10}/${rounds.p50}/${rounds.p90}`,
-    `never finished      ${(100 * summary.unfinished).toFixed(1)}%`,
-    "per player:",
-    `  score   ${summary.score.toFixed(1)}`,
-    `  loads   ${summary.loads.toFixed(1)}`,
-    `  tracks  ${summary.tracks.toFixed(1)}`,
-    `  regions ${summary.regions.toFixed(2)}`,
-    `first to connect    ${Number.isNaN(firstConnectedWins) ? "none" : connectors}`,
-    "first upgrade:",
-    ...upgrades,
+    `finished          ${(100 * summary.finished).toFixed(1)}%`,
+    "10th / middle / 90th of 100 games:",
+    `  days            ${range(summary.days)}`,
+    `  sold out on     ${range(summary.soldOut)}`,
+    `  winner          ${range(summary.winner, "$")}`,
+    `  last place      ${range(summary.last, "$")}`,
+    "average:",
+    `  highways        ${summary.winnerHighways.toFixed(1)} for the winner, ${summary.lastHighways.toFixed(1)} for last place`,
+    `  jobs            ${summary.jobs.toFixed(1)}`,
+    `  paid for nights $${round(summary.toRivals)} to rivals, $${round(summary.toBank)} to the bank`,
     "styles:",
     ...rows,
   ].join("\n");

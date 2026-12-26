@@ -1,465 +1,177 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-import type * as Decide from "../bots/decide.ts";
-import { decide, newMemories, type BotMemory } from "../bots/decide.ts";
-import {
-  type Action,
-  type GameState,
-  type PlayerSetup,
-} from "../engine/index.ts";
-import { inTurn, trackId, withCargo, withOrder } from "../engine/testUtils.ts";
-import { loadGame, writeGame } from "./save.ts";
+import { describe, expect, it } from "vitest";
+import { spotAt } from "../data/highwayMap.ts";
+import { waysBetween, type PlayerSetup } from "../engine/index.ts";
+import { SAVE_KEY } from "./save.ts";
 import { createGameStore, isBotTurn } from "./store.ts";
 import { memoryStorage } from "./testStorage.ts";
 
-/** Lets a test choose what a bot does. */
-const scripted = vi.hoisted(() => ({ action: null as Action | null }));
-vi.mock("../bots/decide.ts", async (importOriginal) => {
-  const real = await importOriginal<typeof Decide>();
-  return {
-    ...real,
-    decide: (state: GameState, memory: BotMemory) =>
-      scripted.action
-        ? { action: scripted.action, memory }
-        : real.decide(state, memory),
-  };
-});
-afterEach(() => {
-  scripted.action = null;
-});
+const person = (name: string): PlayerSetup => ({ name, bot: null });
+const bot = (name: string): PlayerSetup => ({ name, bot: "networker" });
 
-const ANN: PlayerSetup = { name: "Ann", bot: null };
-const BO: PlayerSetup = { name: "Bo", bot: null };
-const BOT: PlayerSetup = { name: "Bot", bot: "roamer" };
-
-function open(storage = memoryStorage()) {
-  return createGameStore({ storage, newSeed: () => 42 });
-}
-
-/** A store resuming the given state. */
-function resuming(state: GameState) {
+function start(players = [person("Ann"), person("Bo")]) {
   const storage = memoryStorage();
-  const bots = newMemories(1, state.players.length);
-  writeGame(storage, { state, bots, log: [] });
-  return { store: open(storage), storage };
+  const options = { storage, newSeed: () => 7 };
+  const store = createGameStore(options);
+  store.getState().newGame(players);
+  return {
+    get: store.getState,
+    storage,
+    set: store.setState,
+    reopen: () => createGameStore(options).getState(),
+  };
 }
 
-const DALLAS_HOUSTON = trackId("Dallas", "Houston");
+function onRoad(players?: PlayerSetup[]) {
+  const table = start(players);
+  const { act } = table.get();
+  act({ type: "chooseStart", player: "p0", city: "Denver" });
+  if (!isBotTurn(table.get().game!))
+    act({ type: "chooseStart", player: "p1", city: "Miami" });
+  table.get().skipBots();
+  return table;
+}
 
-describe("the game store", () => {
-  it("starts at the menu, and a new game is saved at once", () => {
-    const storage = memoryStorage();
-    const store = open(storage);
-    expect(store.getState()).toMatchObject({ screen: "menu", game: null });
-    store.getState().newGame([ANN, BO]);
-    const { game, screen } = store.getState();
-    expect(screen).toBe("game");
-    expect(loadGame(storage)).toMatchObject({ save: { state: game } });
+const toKansasCity = waysBetween("Denver", "Kansas City")[0]!.path;
+const sleepHere = ({ get }: ReturnType<typeof start>) => {
+  const { game, act } = get();
+  const { id, at } = game!.players[game!.current]!;
+  const [highway] = spotAt(at!).highways;
+  return act({ type: "endDay", player: id, highway: highway! });
+};
+
+/** Puts player 0's job one dot from its city, with a route there. */
+function nearlyThere() {
+  const table = onRoad();
+  const { game } = table.get();
+  const job = { from: "Boise", to: "Kansas City", pay: 90_000 };
+  const before = toKansasCity.at(-2)!;
+  table.set({
+    game: {
+      ...game!,
+      players: game!.players.map((p, i) =>
+        i === 0 ? { ...p, at: before, job } : p,
+      ),
+    },
+  });
+  table.get().addLeg(["Kansas City"]);
+  return table;
+}
+
+describe("a game", () => {
+  it("is saved after every action, and comes back whole", () => {
+    const table = onRoad();
+    table.get().addLeg(toKansasCity);
+    const { game, plans, log } = table.get();
+    expect(table.reopen()).toMatchObject({ screen: "game", game, plans, log });
   });
 
-  it("applies and saves an action, and logs what happened", () => {
-    const storage = memoryStorage();
-    const store = open(storage);
-    store.getState().newGame([ANN, BO]);
-    const action: Action = { type: "chooseHome", player: "p0", city: "Dallas" };
-    store.getState().select({ kind: "city", city: "Dallas" });
-    expect(store.getState().act(action)).toBe(true);
-    const { game, log, selection } = store.getState();
-    expect(game!.players[0]!.home).toBe("Dallas");
-    expect(log.map((entry) => entry.change.kind)).toStrictEqual(["home"]);
-    expect(selection).toBeNull();
-    expect(loadGame(storage)).toMatchObject({ save: { state: game, log } });
+  it("refuses what the rules do not allow, and says why", () => {
+    const { get, storage } = onRoad();
+    const saved = storage.getItem(SAVE_KEY);
+    const before = get().game;
+    expect(get().act({ type: "startRun", player: "p0" })).toBe(false);
+    expect(get().notice).toMatch(/sold/);
+    expect(get().game).toBe(before);
+    expect(storage.getItem(SAVE_KEY)).toBe(saved);
   });
 
-  it("shows the engine's message when an action is refused", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"], { cash: [0] }));
-    const before = store.getState().game;
-    const build: Action = {
-      type: "build",
-      player: "p0",
-      track: DALLAS_HOUSTON,
-    };
-    expect(store.getState().act(build)).toBe(false);
-    expect(store.getState().game).toBe(before);
-    expect(store.getState().notice).toMatch(/You need \$400/);
-    store.getState().select(null);
-    expect(store.getState().notice).toBeNull();
-  });
-
-  it("does not let a stale End turn end the next player's turn", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    const end: Action = { type: "endTurn", player: "p0" };
-    store.getState().act(end);
-    expect(store.getState().act(end)).toBe(false);
-    expect(store.getState().game!.current).toBe(1);
-  });
-
-  it("goes on when the browser will not save", () => {
-    const storage = memoryStorage();
-    storage.setItem = () => {
-      throw new Error("full");
-    };
-    const store = open(storage);
-    store.getState().newGame([ANN, BO]);
-    expect(store.getState().saveFailed).toBe(true);
-    const action: Action = { type: "chooseHome", player: "p0", city: "Dallas" };
-    expect(store.getState().act(action)).toBe(true);
-  });
-
-  it("shows why a save was refused until a new game starts", () => {
-    const storage = memoryStorage();
-    storage.setItem("rail-game.save", "{ nope");
-    const store = open(storage);
-    expect(store.getState()).toMatchObject({ screen: "menu", game: null });
-    expect(store.getState().refused).toMatch(/read/);
-    store.getState().newGame([ANN, BO]);
-    expect(store.getState().refused).toBeNull();
-  });
-
-  it("can leave for the menu and come back", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    expect(store.getState().screen).toBe("game");
-    store.getState().leave();
-    expect(store.getState().screen).toBe("menu");
-    store.getState().resume();
-    expect(store.getState().screen).toBe("game");
+  it("can be left and picked up again", () => {
+    const { get } = onRoad();
+    get().leave();
+    expect(get().screen).toBe("menu");
+    get().resume();
+    expect(get().screen).toBe("game");
   });
 });
 
-describe("selecting", () => {
-  it("starts each person's turn with nothing selected", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    store.getState().select({ kind: "city", city: "Houston" });
-    store.getState().chooseRoute("cheapest");
-    store.getState().act({ type: "endTurn", player: "p0" });
-    expect(store.getState()).toMatchObject({
-      selection: null,
-      train: 0,
-      routeChoice: "fastest",
-      going: false,
-    });
-  });
-});
-
-describe("tapping track", () => {
-  it("selects the far end of built track, as a place to ride to", () => {
-    const { store } = resuming(
-      inTurn(["Dallas", "Chicago"], {
-        own: [
-          [
-            ["Dallas", "Houston"],
-            ["Houston", "New Orleans"],
-          ],
-        ],
-      }),
-    );
-    const tapped = trackId("Houston", "New Orleans");
-    store.getState().select({ kind: "track", track: tapped });
-    expect(store.getState().selection).toStrictEqual({
-      kind: "city",
-      city: "New Orleans",
-    });
-    store.getState().select({ kind: "track", track: DALLAS_HOUSTON });
-    expect(store.getState().selection).toStrictEqual({
-      kind: "city",
-      city: "Houston",
-    });
-  });
-
-  it("keeps unbuilt track selected until it is built", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    const selection = { kind: "track", track: DALLAS_HOUSTON } as const;
-    store.getState().select(selection);
-    expect(store.getState().selection).toStrictEqual(selection);
-    store
-      .getState()
-      .act({ type: "build", player: "p0", track: DALLAS_HOUSTON });
-    expect(store.getState().selection).toBeNull();
-  });
-});
-
-describe("sheets", () => {
-  it("close when the next person's turn begins", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    store.getState().openSheet("orders");
-    store.getState().act({ type: "endTurn", player: "p0" });
-    expect(store.getState().sheet).toBeNull();
-  });
-
-  it("stay open while a bot plays, except the workshop", () => {
-    const state = inTurn(["Dallas", "Chicago"]);
-    state.players[1]!.bot = "roamer";
-    const { store } = resuming(state);
-    store.getState().openSheet("info");
-    store.getState().act({ type: "endTurn", player: "p0" });
-    expect(store.getState().sheet).toBe("info");
-    const other = resuming(state).store;
-    other.getState().openSheet("workshop");
-    other.getState().act({ type: "endTurn", player: "p0" });
-    expect(other.getState().sheet).toBeNull();
-  });
-
-  it("stay open for one person when their own turn comes round", () => {
-    const game = inTurn(["Dallas", "Chicago"]);
-    game.players[1]!.bot = "roamer";
-    const { store } = resuming(game);
-    store.getState().act({ type: "endTurn", player: "p0" });
-    store.getState().openSheet("orders");
-    store.getState().skipBots();
-    expect(store.getState().game!.current).toBe(0);
-    expect(store.getState().sheet).toBe("orders");
-  });
-
-  it("are closed after a trip to the menu", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    store.getState().openSheet("info");
-    store.getState().leave();
-    store.getState().resume();
-    expect(store.getState().sheet).toBeNull();
-  });
-
-  it("close the workshop after buying, which happens once a turn", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    store.getState().openSheet("workshop");
-    store
-      .getState()
-      .act({ type: "upgrade", player: "p0", train: 0, upgrade: "crew" });
-    expect(store.getState().sheet).toBeNull();
-  });
-
-  it("show the final score at the end, and after a reload", () => {
-    const state = inTurn(["Dallas", "Chicago"], { round: 20 });
-    state.finalRound = 20;
-    state.current = 1;
-    const { store, storage } = resuming(state);
-    store.getState().act({ type: "endTurn", player: "p1" });
-    expect(store.getState().game!.phase.kind).toBe("gameOver");
-    expect(store.getState().sheet).toBe("score");
-    expect(open(storage).getState().sheet).toBe("score");
-  });
-});
-
-describe("Go", () => {
-  const trainOf = (store: ReturnType<typeof open>) =>
-    store.getState().game!.players[0]!.trains[0]!;
-
-  /** Presses Go and lets it run out. */
-  function go(store: ReturnType<typeof open>) {
-    store.getState().startGo();
+describe("driving a route", () => {
+  it("goes as far as today allows and keeps the rest", () => {
+    const { get } = onRoad();
+    get().addLeg(toKansasCity);
+    get().startGo();
     let steps = 0;
-    while (store.getState().going) {
-      store.getState().goStep();
-      expect(++steps).toBeLessThan(20);
+    while (get().going && steps < 50) {
+      get().goStep();
+      steps++;
     }
-  }
-
-  it("rides on until the moves run out", () => {
-    const { store } = resuming(
-      inTurn(["Dallas", "Chicago"], {
-        own: [
-          [
-            ["Dallas", "Houston"],
-            ["Houston", "New Orleans"],
-            ["New Orleans", "Mobile"],
-          ],
-        ],
-      }),
+    expect(steps).toBe(8);
+    expect(get().game!.players[0]!.at).toBe(toKansasCity[7]);
+    expect(get().plans[0]!.map(({ spot }) => spot)).toEqual(
+      toKansasCity.slice(8),
     );
-    store.getState().select({ kind: "city", city: "Mobile" });
-    go(store);
-    expect(trainOf(store)).toMatchObject({
-      position: { at: "city", city: "New Orleans" },
-      movesLeft: 0,
-    });
   });
 
-  it("stops at unbuilt track without building it", () => {
-    const { store } = resuming(
-      inTurn(["Dallas", "Chicago"], { own: [[["Dallas", "Houston"]]] }),
-    );
-    store.getState().select({ kind: "city", city: "New Orleans" });
-    store.getState().chooseRoute("cheapest");
-    go(store);
-    expect(trainOf(store).position).toStrictEqual({
-      at: "city",
-      city: "Houston",
-    });
-    expect(Object.keys(store.getState().game!.owners)).toHaveLength(1);
+  it("stops at once when asked", () => {
+    const { get } = onRoad();
+    get().addLeg(toKansasCity);
+    get().startGo();
+    get().goStep();
+    get().select(null);
+    get().goStep();
+    expect(get().game!.players[0]!.at).toBe(toKansasCity[0]);
   });
 
-  it("stops at a toll it cannot pay", () => {
-    const { store } = resuming(
-      inTurn(["Dallas", "Chicago"], {
-        cash: [100],
-        own: [
-          [],
-          [
-            ["Dallas", "Houston"],
-            ["Houston", "New Orleans"],
-          ],
-        ],
-      }),
-    );
-    store.getState().select({ kind: "city", city: "New Orleans" });
-    go(store);
-    expect(trainOf(store).position).toStrictEqual({
-      at: "city",
-      city: "Houston",
-    });
-    expect(store.getState().game!.players[0]!.cash).toBe(0);
-  });
-});
-
-describe("a ride past an order", () => {
-  /** A train holding ore in Kansas City, riding to Chicago. */
-  function riding(wanted: number) {
-    let state = inTurn(["Kansas City", "Dallas"], {
-      own: [
-        [
-          ["Kansas City", "St. Louis"],
-          ["St. Louis", "Chicago"],
-        ],
-      ],
-    });
-    state = withOrder(state, "St. Louis", "ore", wanted);
-    state = withOrder(state, "Chicago", "oil", 1);
-    state = withCargo(state, 0, 0, ["ore"]);
-    const { store } = resuming(state);
-    store.getState().select({ kind: "city", city: "Chicago" });
-    return store;
-  }
-
-  function go(store: ReturnType<typeof open>) {
-    store.getState().startGo();
-    let steps = 0;
-    while (store.getState().going) {
-      store.getState().goStep();
-      expect(++steps).toBeLessThan(20);
-    }
-  }
-
-  const where = (store: ReturnType<typeof open>) =>
-    store.getState().game!.players[0]!.trains[0]!.position;
-
-  it("a ride pauses where the train could deliver", () => {
-    const store = riding(1);
-    go(store);
-    expect(where(store)).toStrictEqual({ at: "city", city: "St. Louis" });
-    expect(store.getState()).toMatchObject({
-      going: false,
-      selection: { kind: "city", city: "Chicago" },
-      notice: "St. Louis wants 1 load of ore. Deliver it, or ride on.",
-    });
+  it("opens the shop on delivery, and closes it after buying", () => {
+    const { get } = nearlyThere();
+    get().startGo();
+    get().goStep();
+    expect(get()).toMatchObject({ going: false, sheet: "shop" });
+    expect(get().floats.at(-1)!.text).toBe("+$90,000");
+    get().act({ type: "buyHighway", player: "p0", highway: "I-80" });
+    expect(get().sheet).toBeNull();
+    expect(get().game!.owners).toEqual({ "I-80": "p0" });
   });
 
-  it("riding on from a pause reaches the end", () => {
-    const store = riding(1);
-    go(store);
-    go(store);
-    expect(where(store)).toStrictEqual({ at: "city", city: "Chicago" });
-    expect(store.getState().notice).toBeNull();
+  it("keeps each person's route while others play", () => {
+    const table = onRoad();
+    table.get().addLeg(toKansasCity);
+    sleepHere(table);
+    expect(table.get().game!.current).toBe(1);
+    table.get().addLeg(waysBetween("Miami", "Jacksonville")[0]!.path);
+    sleepHere(table);
+    expect(table.get().plans.map((plan) => plan.at(-1)!.spot)).toEqual([
+      "Kansas City",
+      "Jacksonville",
+    ]);
   });
 
-  it("a ride does not pause at a city it cannot supply", () => {
-    const store = riding(2);
-    go(store);
-    expect(where(store)).toStrictEqual({ at: "city", city: "Chicago" });
-    expect(store.getState().notice).toBeNull();
-  });
-
-  it("says nothing more where the ride ends anyway", () => {
-    const store = riding(1);
-    store.getState().select({ kind: "city", city: "St. Louis" });
-    go(store);
-    expect(where(store)).toStrictEqual({ at: "city", city: "St. Louis" });
-    expect(store.getState()).toMatchObject({ selection: null, notice: null });
+  it("drops the route if the truck goes another way", () => {
+    const { get } = onRoad();
+    get().addLeg(toKansasCity);
+    const other = spotAt("Denver").next.find((id) => id !== toKansasCity[0])!;
+    get().act({ type: "drive", player: "p0", to: other });
+    expect(get().plans[0]).toEqual([]);
   });
 });
 
 describe("bots", () => {
-  it("never act for a person, or after the end", () => {
-    const { store } = resuming(inTurn(["Dallas", "Chicago"]));
-    const before = store.getState().game;
-    store.getState().botStep();
-    store.getState().skipBots();
-    expect(store.getState().game).toBe(before);
-
-    const over = inTurn(["Dallas", "Chicago"]);
-    over.players[0]!.bot = "roamer";
-    over.phase = { kind: "gameOver", winners: ["p0"] };
-    const ended = resuming(over).store;
-    ended.getState().botStep();
-    ended.getState().skipBots();
-    expect(ended.getState().game).toStrictEqual(over);
+  it("play one step at a time, or all at once", () => {
+    const table = onRoad([person("Ann"), bot("Mabel"), bot("Gus")]);
+    sleepHere(table);
+    const { get } = table;
+    expect(isBotTurn(get().game!)).toBe(true);
+    const before = get().game;
+    get().botStep();
+    expect(get().game).not.toBe(before);
+    get().skipBots();
+    expect(get().game).toMatchObject({ current: 0, day: 2 });
   });
 
-  it("do not let a person act for them", () => {
-    const state = inTurn(["Dallas", "Chicago"]);
-    state.players[0]!.bot = "roamer";
-    const { store } = resuming(state);
-    expect(store.getState().act({ type: "endTurn", player: "p0" })).toBe(false);
-    expect(store.getState().game!.current).toBe(0);
+  it("cannot be played by a person", () => {
+    const table = onRoad([person("Ann"), bot("Mabel")]);
+    sleepHere(table);
+    const before = table.get().game;
+    table.get().addLeg(toKansasCity);
+    expect(sleepHere(table)).toBe(false);
+    expect(table.get().game).toBe(before);
+    expect(table.get().plans[1]).toEqual([]);
   });
 
-  it("are not driven by a person's ride", () => {
-    const state = inTurn(["Dallas", "Chicago"], {
-      own: [[["Dallas", "Houston"]]],
-    });
-    state.players[0]!.bot = "roamer";
-    const { store } = resuming(state);
-    store.getState().select({ kind: "city", city: "Houston" });
-    store.getState().startGo();
-    expect(store.getState().going).toBe(false);
-  });
-
-  it("play on to the next person when skipped", () => {
-    const store = open();
-    store.getState().newGame([BOT, { ...BOT, bot: "dispatcher" }, ANN]);
-    store.getState().skipBots();
-    expect(store.getState().game).toMatchObject({
-      current: 2,
-      phase: { kind: "chooseHome" },
-    });
-  });
-});
-
-describe("full games", () => {
-  type Store = ReturnType<typeof open>;
-
-  /** People here decide like bots, but act through the store. */
-  function personStep(store: Store, minds: BotMemory[]): void {
-    const game = store.getState().game!;
-    const { action, memory } = decide(game, minds[game.current]!);
-    minds[game.current] = memory;
-    if (!store.getState().act(action))
-      throw new Error(`Refused: ${store.getState().notice}`);
-  }
-
-  function play(players: PlayerSetup[], reload: boolean): GameState {
-    const storage = memoryStorage();
-    let store = open(storage);
-    store.getState().newGame(players);
-    const minds = newMemories(9, players.length);
-    for (;;) {
-      if (reload) store = open(storage);
-      const game = store.getState().game!;
-      if (game.phase.kind === "gameOver") return game;
-      if (isBotTurn(game)) store.getState().botStep();
-      else personStep(store, minds);
-      if (store.getState().game === game) throw new Error("The game is stuck");
-    }
-  }
-
-  it.each<[string, PlayerSetup[]]>([
-    ["two people", [ANN, BO]],
-    ["a person and a bot", [ANN, BOT]],
-    ["a person and three bots", [BOT, ANN, BOT, BOT]],
-  ])(
-    "%s end the same with a reload after every action",
-    (_who, players) => {
-      const final = play(players, true);
-      expect(final).toStrictEqual(play(players, false));
-      expect(final.players.every((p) => p.delivered > 0)).toBe(true);
-    },
-    30_000,
-  );
+  it("finish a game by themselves and show the score", () => {
+    const { get, reopen } = start([bot("Mabel"), bot("Gus"), bot("Pearl")]);
+    get().skipBots();
+    expect(get().game!.phase.kind).toBe("gameOver");
+    expect(get().sheet).toBe("score");
+    expect(reopen().sheet).toBe("score");
+  }, 20_000);
 });

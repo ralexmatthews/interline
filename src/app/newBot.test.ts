@@ -10,7 +10,7 @@ it("can pick every style, and gives none of them away", () => {
     new Set(Object.keys(STYLES)),
   );
   for (const name of BOT_NAMES)
-    expect(name).not.toMatch(/roam|home|haul|special|sprawl/i);
+    expect(name).not.toMatch(/network|gear|collect|round/i);
 });
 
 it("never repeats a name at the table", () => {

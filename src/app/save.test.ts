@@ -1,11 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newMemories } from "../bots/decide.ts";
-import {
-  applyAction,
-  changesBetween,
-  createGame,
-  type GameState,
-} from "../engine/index.ts";
+import { applyAction, createGame, type GameState } from "../engine/index.ts";
 import { loadGame, SAVE_KEY, writeGame, type Save } from "./save.ts";
 import { memoryStorage } from "./testStorage.ts";
 
@@ -14,20 +9,17 @@ function sample(): Omit<Save, "saveVersion" | "map"> {
     seed: 5,
     players: [
       { name: "Ann", bot: null },
-      { name: "Bo", bot: "dispatcher" },
+      { name: "Bo", bot: "gearhead" },
     ],
   });
-  const next = applyAction(state, {
-    type: "chooseHome",
+  const { state: next, events } = applyAction(state, {
+    type: "chooseStart",
     player: "p0",
     city: "Dallas",
-  }).state!;
-  const log = changesBetween(state, next).map((change, id) => ({
-    id,
-    round: 0,
-    change,
-  }));
-  return { state: next, bots: newMemories(5, 2), log };
+  });
+  const log = events!.map((event, id) => ({ id, day: 0, event }));
+  const plans = [[{ spot: "Austin", leg: true }], []];
+  return { state: next!, bots: newMemories(2), plans, log };
 }
 
 /** Saves, then changes the stored save. */
@@ -54,8 +46,8 @@ describe("saving", () => {
 
   it.each<[string, (save: Record<string, unknown>) => void, RegExp]>([
     ["another map", (s) => (s.map = "other"), /map/],
-    ["a newer save format", (s) => (s.saveVersion = 6), /version/],
-    ["an older save format", (s) => (s.saveVersion = 4), /version/],
+    ["a newer save format", (s) => (s.saveVersion = 7), /version/],
+    ["an older save format", (s) => (s.saveVersion = 5), /version/],
     [
       "another game version",
       (s) => ((s.state as { version: number }).version = 1),
@@ -64,8 +56,10 @@ describe("saving", () => {
     ["no state", (s) => delete s.state, /read/],
     ["too few bot memories", (s) => (s.bots = []), /read/],
     ["no log", (s) => delete s.log, /read/],
-    ["no orders", (s) => delete (s.state as Partial<GameState>).orders, /read/],
+    ["no jobs", (s) => delete (s.state as Partial<GameState>).jobs, /read/],
     ["no rules", (s) => delete (s.state as Partial<GameState>).rules, /read/],
+    ["no routes", (s) => delete s.plans, /read/],
+    ["a broken route", (s) => (s.plans = [[], null]), /read/],
     ["null bot memories", (s) => (s.bots = [null, null]), /read/],
     [
       "an unknown phase",
@@ -83,10 +77,10 @@ describe("saving", () => {
     expect(storage.getItem(SAVE_KEY)).toBe(stored);
   });
 
-  it("refuses a save from before cargo", () => {
+  it("refuses a save from the train game", () => {
     const storage = tampered((s) => {
-      s.saveVersion = 2;
-      (s.state as { version: number }).version = 1;
+      s.saveVersion = 5;
+      (s.state as { version: number }).version = 5;
     });
     expect(loadGame(storage)).toStrictEqual({
       kind: "refused",

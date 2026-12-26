@@ -2,14 +2,14 @@ import { useEffect, type MouseEvent } from "react";
 import { BoardView } from "../board/BoardView.tsx";
 import { doubleTapFilter } from "../app/doubleTap.ts";
 import { gameStore, useAutoplay, useGame } from "../app/useGame.ts";
-import { Players, Satchel, TurnPlate } from "./Corners.tsx";
+import { Lists, Players, TurnPlate } from "./Corners.tsx";
 import { FinalScore } from "./FinalScore.tsx";
 import { Info } from "./Info.tsx";
+import { Jobs } from "./Jobs.tsx";
 import { Menu } from "./Menu.tsx";
 import { Message } from "./Message.tsx";
-import { Orders } from "./Orders.tsx";
 import { Sheet } from "./Sheet.tsx";
-import { Workshop } from "./Workshop.tsx";
+import { Shop } from "./Shop.tsx";
 
 const ignoreTap = doubleTapFilter();
 
@@ -38,22 +38,26 @@ export function App() {
   return (
     <div className="game" onClickCapture={dropDoubleTap}>
       <BoardView game={game} />
-      <Players game={game} />
-      <Satchel game={game} />
-      <TurnPlate game={game} />
-      <Message game={game} />
-      {sheet === "orders" && (
-        <Sheet title="Orders">
-          <Orders game={game} />
+      <div className="top">
+        <Players game={game} />
+        <Lists game={game} />
+      </div>
+      <div className="bottom">
+        <Message game={game} />
+        <TurnPlate game={game} />
+      </div>
+      {sheet === "jobs" && (
+        <Sheet title="Jobs">
+          <Jobs game={game} />
         </Sheet>
       )}
-      {sheet === "workshop" && (
-        <Sheet title="Upgrades">
-          <Workshop game={game} />
+      {sheet === "shop" && (
+        <Sheet title="Shop">
+          <Shop game={game} />
         </Sheet>
       )}
       {sheet === "info" && (
-        <Sheet title={game.round === 0 ? "Setting up" : `Round ${game.round}`}>
+        <Sheet title={game.day === 0 ? "Setting up" : `Day ${game.day}`}>
           <Info game={game} />
         </Sheet>
       )}

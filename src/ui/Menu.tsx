@@ -4,21 +4,60 @@ import type { BotStyle } from "../bots/styles.ts";
 import { BOT_NAMES, newBot } from "../app/newBot.ts";
 import { applyUpdate, update } from "../app/update.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
+import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
+import { money } from "./describe.ts";
 
-const MIN_SEATS = 2;
-const MAX_SEATS = 6;
+const FIRST_BOTS = 3;
 
 type Seat = { key: number; name: string; bot: BotStyle | null };
+
+function firstSeats(): Seat[] {
+  const seats: Seat[] = [{ key: 0, name: "", bot: null }];
+  for (let key = 1; key <= FIRST_BOTS; key++)
+    seats.push({ key, ...newBot(seats.map(({ name }) => name)) });
+  return seats;
+}
+
+function HowToPlay() {
+  const { nightPrice, cannonballPrize, scorePerHighway } = DEFAULT_RULES;
+  return (
+    <details>
+      <summary>How to play</summary>
+      <ul>
+        <li>
+          Every city has a job. Drive there, take it, and haul it to its city
+          for the pay. Everyone can see every job, and the first truck there
+          gets it.
+        </li>
+        <li>
+          Draw your route on the map, one highway at a time. Driving is free,
+          but each night costs {money(nightPrice)}, paid to whoever owns that
+          highway. On your own it is free.
+        </li>
+        <li>
+          After each delivery you can buy one thing: any highway for sale, or an
+          upgrade to drive further each day.
+        </li>
+        <li>
+          Once every highway is sold, anyone can race an empty truck between Los
+          Angeles and New York. The first to make it wins{" "}
+          {money(cannonballPrize)}, and the game ends that day.
+        </li>
+        <li>
+          Your score is your cash plus {money(scorePerHighway)} for each
+          highway.
+        </li>
+      </ul>
+    </details>
+  );
+}
 
 export function Menu() {
   const saved = useGame((s) => s.game);
   const refused = useGame((s) => s.refused);
   const updateReady = useStore(update, (s) => s.ready);
-  const [seats, setSeats] = useState<Seat[]>([
-    { key: 0, name: "", bot: null },
-    { key: 1, name: "", bot: null },
-  ]);
+  const [seats, setSeats] = useState(firstSeats);
   const { newGame, resume } = gameStore.getState();
   const change = (key: number, part: Partial<Seat>) =>
     setSeats(seats.map((s) => (s.key === key ? { ...s, ...part } : s)));
@@ -87,7 +126,7 @@ export function Menu() {
               </select>
               <button
                 aria-label={`Remove seat ${i + 1}`}
-                disabled={seats.length <= MIN_SEATS}
+                disabled={seats.length <= MIN_PLAYERS}
                 onClick={() => setSeats(seats.filter((s) => s !== seat))}
               >
                 ×
@@ -97,7 +136,7 @@ export function Menu() {
         </ol>
         <div className="row">
           <button
-            disabled={seats.length >= MAX_SEATS}
+            disabled={seats.length >= MAX_PLAYERS}
             onClick={() => {
               const key = Math.max(...seats.map((s) => s.key)) + 1;
               setSeats([...seats, { key, ...botFor() }]);
@@ -120,6 +159,7 @@ export function Menu() {
           </button>
         </div>
       </section>
+      <HowToPlay />
     </main>
   );
 }

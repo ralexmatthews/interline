@@ -1,9 +1,7 @@
 import {
   BoxGeometry,
   CylinderGeometry,
-  LatheGeometry,
   MeshStandardMaterial,
-  Vector2,
   type BufferGeometry,
   type Material,
 } from "three";
@@ -50,13 +48,6 @@ export const box = (x: number, y: number, z: number, round = 0.04) =>
 /** Stands along y. */
 export const rod = (top: number, bottom: number, height: number, sides = 24) =>
   new CylinderGeometry(top, bottom, height, sides);
-
-/** Turned on a lathe round the y axis, from [radius, height] points. */
-export const turned = (points: [number, number][], sides = 24) =>
-  new LatheGeometry(
-    points.map(([radius, y]) => new Vector2(radius, y)),
-    sides,
-  );
 
 export function Part(props: { geometry: BufferGeometry; material: Material }) {
   return <mesh {...props} castShadow receiveShadow />;

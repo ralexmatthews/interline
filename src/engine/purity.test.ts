@@ -48,7 +48,7 @@ describe("the engine and data modules", () => {
   });
 
   it("are found", () => {
-    expect(files.length).toBeGreaterThan(10);
+    expect(files.length).toBeGreaterThan(9);
   });
 
   it.each(files.map((url) => [url.pathname.split("/src/")[1]!, url]))(

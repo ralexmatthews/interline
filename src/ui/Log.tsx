@@ -1,6 +1,6 @@
 import { useGame } from "../app/useGame.ts";
 import type { GameState } from "../engine/index.ts";
-import { describeChange, newestFirst } from "./describe.ts";
+import { describeEvent, newestFirst } from "./describe.ts";
 
 const SHOWN = 80;
 
@@ -13,9 +13,9 @@ export function Log({ game }: { game: GameState }) {
       <ul>
         {newestFirst(log)
           .slice(0, SHOWN)
-          .map(({ id, change }) => (
-            <li key={id} className={change.kind}>
-              {describeChange(change, game)}
+          .map(({ id, event }) => (
+            <li key={id} className={event.kind}>
+              {describeEvent(event, game)}
             </li>
           ))}
       </ul>

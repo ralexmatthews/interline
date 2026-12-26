@@ -1,6 +1,5 @@
 import outline from "../../data/us-outline.json";
-
-import type { Point } from "./geometry.ts";
+import type { Point } from "../data/highwayMap.ts";
 
 type Line = [number, number][];
 

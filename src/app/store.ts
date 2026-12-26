@@ -1,41 +1,47 @@
 import { createStore } from "zustand/vanilla";
 import { decide, newMemories, type BotMemory } from "../bots/decide.ts";
+import type { SpotId } from "../data/highwayMap.ts";
 import {
   applyAction,
-  canFill,
-  changesBetween,
   createGame,
   ownerOf,
   type Action,
   type GameState,
   type PlayerSetup,
-  type RouteChoices,
 } from "../engine/index.ts";
+import {
+  cutAfter,
+  stepsToday,
+  withLeg,
+  withoutLastLeg,
+  withSleep,
+  type Plan,
+} from "./plan.ts";
 import { loadGame, writeGame, type LogEntry } from "./save.ts";
-import { plural } from "../ui/describe.ts";
-import { farEnd, nextMove, tripFor, type Selection } from "./trip.ts";
-import { floatsBetween, viewerOf, type Float } from "./view.ts";
+import type { Selection } from "./tokens.ts";
+import { floatsFor, viewerOf, type Float } from "./view.ts";
 
 /** Older entries are dropped, so saves stay small. */
-const LOG_LIMIT = 500;
+const LOG_LIMIT = 400;
 const FLOAT_LIMIT = 6;
 
 /** Opens over the board. */
-export type Sheet = "orders" | "info" | "workshop" | "score";
+export type Sheet = "jobs" | "shop" | "info" | "score";
 
 export type GameStore = {
   screen: "menu" | "game";
   game: GameState | null;
   bots: BotMemory[];
+  /** The route each person has drawn, by seat. */
+  plans: Plan[];
   log: LogEntry[];
   /** The latest money to show rising from the board. */
   floats: (Float & { id: number })[];
   selection: Selection | null;
-  /** The current player's selected train. */
-  train: number;
-  routeChoice: keyof RouteChoices;
-  /** The train is following its route. */
+  /** The truck is following its route. */
   going: boolean;
+  /** Sets how long to wait before the next automatic action. */
+  lastAction: Action["type"] | null;
   sheet: Sheet | null;
   /** Why the last tap did nothing. */
   notice: string | null;
@@ -50,8 +56,12 @@ export type GameStore = {
   act: (action: Action) => boolean;
   select: (selection: Selection | null) => void;
   openSheet: (sheet: Sheet | null) => void;
-  selectTrain: (train: number) => void;
-  chooseRoute: (choice: keyof RouteChoices) => void;
+  addLeg: (path: SpotId[]) => void;
+  undoLeg: () => void;
+  clearPlan: () => void;
+  cutPlan: (index: number) => void;
+  toggleSleep: (index: number) => void;
+  /** Drives the route up to today's stop. */
   startGo: () => void;
   goStep: () => void;
   botStep: () => void;
@@ -64,56 +74,43 @@ export function isBotTurn(game: GameState): boolean {
   );
 }
 
-const NOTHING_SELECTED = {
-  selection: null,
-  train: 0,
-  routeChoice: "fastest",
-  going: false,
-  sheet: null,
-} as const;
+const NOTHING_OPEN = { selection: null, going: false, sheet: null } as const;
 
-type View = Pick<
-  GameStore,
-  "selection" | "train" | "routeChoice" | "going" | "sheet"
->;
+type View = Pick<GameStore, "selection" | "going" | "sheet">;
 
-/** What stays selected after an action. */
+/** What stays open after an action. */
 function viewAfter(
-  { selection, train, routeChoice, going, sheet: opened }: View,
+  { selection, going, sheet }: View,
   before: GameState,
   after: GameState,
+  action: Action,
 ): View {
   if (after.phase.kind === "gameOver")
-    return { ...NOTHING_SELECTED, sheet: "score" };
-  const working =
-    !isBotTurn(after) && after.phase.kind === "turn" && !after.phase.upgraded;
-  const sheet = opened === "workshop" && !working ? null : opened;
-  const view = { selection, train, routeChoice, going, sheet };
-  const settingUp = before.phase.kind !== "turn";
-  const newSeat = before.current !== after.current;
-  if (settingUp || (newSeat && !isBotTurn(after))) {
-    const samePerson = viewerOf(before) === viewerOf(after);
-    return { ...NOTHING_SELECTED, sheet: samePerson ? sheet : null };
+    return { ...NOTHING_OPEN, sheet: "score" };
+  const byPerson = !isBotTurn(before);
+  const delivered =
+    after.phase.kind === "turn" &&
+    before.phase.kind === "turn" &&
+    after.phase.buys > before.phase.buys;
+  if (byPerson && delivered)
+    return { selection: null, going: false, sheet: "shop" };
+  if (byPerson && action.type !== "drive") {
+    // The shop stays open while there is something left to buy with.
+    const buying = after.phase.kind === "turn" && after.phase.buys > 0;
+    const kept = sheet === "shop" && buying ? sheet : null;
+    return { selection: null, going: false, sheet: kept };
   }
-  if (selection?.kind === "track" && ownerOf(after, selection.track) !== null)
-    return { ...view, selection: null };
-  if (selection?.kind === "city") {
-    const position = after.players[after.current]!.trains[train]?.position;
-    if (position?.at === "city" && position.city === selection.city)
-      return { ...view, selection: null, going: false };
-  }
-  return view;
+  // A new person sees nothing the last one opened.
+  if (viewerOf(before) !== viewerOf(after)) return NOTHING_OPEN;
+  if (selection?.kind === "highway" && ownerOf(after, selection.highway))
+    return { selection: null, going, sheet };
+  return { selection, going, sheet };
 }
 
-/** Why a ride should wait where the train has just arrived, if it should. */
-function pauseAt(game: GameState, train: number): string | null {
-  const held = game.players[game.current]!.trains[train]!;
-  if (held.position.at !== "city") return null;
-  const { city } = held.position;
-  const order = game.orders[city]!;
-  if (!canFill(held, order)) return null;
-  const loads = plural(order.loads, "load");
-  return `${city} wants ${loads} of ${order.cargo}. Deliver it, or ride on.`;
+/** The route shrinks as the truck drives it. Any other drive ends it. */
+function planAfter(plan: Plan, action: Action): Plan {
+  if (action.type !== "drive" || plan.length === 0) return plan;
+  return plan[0]!.spot === action.to ? plan.slice(1) : [];
 }
 
 export function createGameStore(options: {
@@ -125,80 +122,84 @@ export function createGameStore(options: {
   const saved = loaded.kind === "ok" ? loaded.save : null;
 
   return createStore<GameStore>((set, get) => {
-    const apply = (
-      game: GameState,
-      action: Action,
-      bots: BotMemory[],
-    ): boolean => {
-      const { state, error } = applyAction(game, action);
+    const save = (): void => {
+      const { game: state, bots, plans, log } = get();
+      if (state)
+        set({ saveFailed: !writeGame(storage, { state, bots, plans, log }) });
+    };
+
+    const apply = (action: Action, bots: BotMemory[]): boolean => {
+      const { game, log, floats, plans } = get();
+      const { state, events, error } = applyAction(game!, action);
       if (error) {
         set({ notice: error.message, going: false });
         return false;
       }
-      const { log, floats } = get();
+      let id = (log.at(-1)?.id ?? -1) + 1;
+      const news = events.map((event) => ({ id: id++, day: game!.day, event }));
       let floatId = (floats.at(-1)?.id ?? -1) + 1;
-      const money = floatsBetween(game, state, action).map((float) => ({
+      const money = floatsFor(state, events).map((float) => ({
         ...float,
         id: floatId++,
       }));
-      let id = (log.at(-1)?.id ?? -1) + 1;
-      const news = changesBetween(game, state).map((change) => ({
-        id: id++,
-        round: game.round,
-        change,
-      }));
-      const next = {
+      const seat = game!.current;
+      set({
         game: state,
         bots,
+        plans: plans.with(seat, planAfter(plans[seat]!, action)),
         log: [...log, ...news].slice(-LOG_LIMIT),
-      };
-      set({
-        ...next,
-        ...viewAfter(get(), game, state),
         floats: [...floats, ...money].slice(-FLOAT_LIMIT),
+        ...viewAfter(get(), game!, state, action),
+        lastAction: action.type,
         notice: null,
-        saveFailed: !writeGame(storage, { ...next, state }),
       });
+      save();
       return true;
     };
 
-    /** Where Go stands now, if there is a route to follow. */
-    const next = () => {
-      const { game, train, selection, routeChoice } = get();
-      const trip = game && tripFor(game, train, selection);
-      return trip && nextMove(game, trip, routeChoice);
+    /** Changes the route of the person playing. */
+    const change = (edit: (plan: Plan) => Plan): void => {
+      const { game, plans } = get();
+      if (!game || game.phase.kind !== "turn" || isBotTurn(game)) return;
+      set({
+        plans: plans.with(game.current, edit(plans[game.current]!)),
+        selection: null,
+        going: false,
+        notice: null,
+      });
+      save();
     };
 
     return {
       screen: saved ? "game" : "menu",
       game: saved?.state ?? null,
       bots: saved?.bots ?? [],
+      plans: saved?.plans ?? [],
       log: saved?.log ?? [],
       floats: [],
-      ...NOTHING_SELECTED,
+      ...NOTHING_OPEN,
       sheet: saved?.state.phase.kind === "gameOver" ? "score" : null,
+      lastAction: null,
       notice: null,
       saveFailed: false,
       refused: loaded.kind === "refused" ? loaded.message : null,
 
       newGame: (players) => {
-        const seed = newSeed();
-        const state = createGame({ seed, players });
-        const bots = newMemories(seed, players.length);
         set({
           screen: "game",
-          game: state,
-          bots,
+          game: createGame({ seed: newSeed(), players }),
+          bots: newMemories(players.length),
+          plans: players.map(() => []),
           log: [],
           floats: [],
-          ...NOTHING_SELECTED,
+          ...NOTHING_OPEN,
+          lastAction: null,
           notice: null,
           refused: null,
-          saveFailed: !writeGame(storage, { state, bots, log: [] }),
         });
+        save();
       },
-      leave: () =>
-        set({ screen: "menu", going: false, floats: [], sheet: null }),
+      leave: () => set({ screen: "menu", floats: [], ...NOTHING_OPEN }),
       resume: () => {
         const { game } = get();
         if (!game) return;
@@ -210,52 +211,42 @@ export function createGameStore(options: {
         const { game, bots } = get();
         if (!game || isBotTurn(game)) return false;
         set({ going: false });
-        return apply(game, action, bots);
+        return apply(action, bots);
       },
-      select: (tapped) => {
-        const { game, train } = get();
-        const ridable =
-          game?.phase.kind === "turn" &&
-          !isBotTurn(game) &&
-          tapped?.kind === "track" &&
-          ownerOf(game, tapped.track) !== null;
-        const selection: Selection | null = ridable
-          ? { kind: "city", city: farEnd(game, train, tapped.track) }
-          : tapped;
-        set({ selection, going: false, notice: null });
-      },
+      select: (selection) => set({ selection, going: false, notice: null }),
       openSheet: (sheet) => set({ sheet }),
-      selectTrain: (train) => set({ train, going: false, notice: null }),
-      chooseRoute: (routeChoice) => set({ routeChoice, going: false }),
+
+      addLeg: (path) => change((plan) => withLeg(plan, path)),
+      undoLeg: () => change(withoutLastLeg),
+      clearPlan: () => change(() => []),
+      cutPlan: (index) => change((plan) => cutAfter(plan, index)),
+      toggleSleep: (index) => change((plan) => withSleep(plan, index)),
 
       startGo: () => {
-        const { game, going } = get();
-        const move = next();
-        if (!game || isBotTurn(game) || going || !move) return;
-        if (move.action) set({ going: true, notice: null });
-        else set({ notice: move.stop });
+        const { game, plans, going } = get();
+        if (!game || isBotTurn(game) || going) return;
+        if (stepsToday(game, plans[game.current]!) === 0) return;
+        set({ going: true, selection: null, sheet: null, notice: null });
       },
       goStep: () => {
-        const { game, bots, going } = get();
+        const { game, plans, bots, going } = get();
         if (!game || !going) return;
-        const move = next();
-        if (!move?.action) {
+        const player = game.players[game.current]!.id;
+        const plan = plans[game.current]!;
+        const steps = stepsToday(game, plan);
+        if (steps === 0) {
           set({ going: false });
           return;
         }
-        if (!apply(game, move.action, bots)) return;
-        const { game: moved, train, selection } = get();
-        // Arriving clears the selection, so there is nothing to pause.
-        const pause = selection && pauseAt(moved!, train);
-        if (pause) set({ going: false, notice: pause });
-        else if (!next()?.action) set({ going: false });
+        apply({ type: "drive", player, to: plan[0]!.spot }, bots);
+        if (steps === 1) set({ going: false });
       },
 
       botStep: () => {
         const { game, bots } = get();
         if (!game || !isBotTurn(game)) return;
         const { action, memory } = decide(game, bots[game.current]!);
-        apply(game, action, bots.with(game.current, memory));
+        apply(action, bots.with(game.current, memory));
       },
       skipBots: () => {
         for (;;) {

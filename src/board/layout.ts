@@ -1,185 +1,89 @@
-import type { Point, Rect } from "./geometry.ts";
+import type { Point } from "../data/highwayMap.ts";
 
 export type Screen = { width: number; height: number };
-/** Something pinned to the board. Points are in map units. */
-export type Pin = { key: string } & (
-  | { kind: "arrow"; to: Point }
-  | { kind: "workshop" }
-  /** A city's cargo or order, or cargo aboard. */
-  | { kind: "cargo" }
-  | { kind: "home" | "build" | "ride" | "train"; at: Point }
-);
-/** In screen pixels. `turn` is where an arrow points. */
-export type Placed = Point & { turn: number };
+export type Rect = { x0: number; y0: number; x1: number; y1: number };
 
-/** Reach from the middle of each kind of token, with its price below it. */
-const DISC: Rect = { x0: -21, x1: 21, y0: -21, y1: 32 };
-const WIDE: Rect = { x0: -56, x1: 56, y0: -21, y1: 32 };
-const SIZES: Record<Pin["kind"], Rect> = {
-  arrow: DISC,
-  workshop: DISC,
-  home: DISC,
-  train: DISC,
-  build: DISC,
-  ride: WIDE,
-  cargo: { x0: -46, x1: 46, y0: -19, y1: 19 },
-};
-const TRAIN: Rect = { x0: -34, x1: 34, y0: -26, y1: 20 };
-const RING = 76;
-const RING_GAP = 0.9;
-/** Neighbors on the ring need this much between their middles. */
-const CHORD = 68;
-const GAP = 8;
-/** Below the city, so its dot stays in view. */
-const DROP = 36;
+export const overlap = (a: Rect, b: Rect): number =>
+  Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
+  Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 
-export const boxAt = ({ kind }: Pin, { x, y }: Point): Rect => {
-  const { x0, x1, y0, y1 } = SIZES[kind];
-  return { x0: x + x0, x1: x + x1, y0: y + y0, y1: y + y1 };
-};
+export const boxAround = (
+  { x, y }: Point,
+  width: number,
+  height: number,
+): Rect => ({
+  x0: x - width / 2,
+  y0: y - height / 2,
+  x1: x + width / 2,
+  y1: y + height / 2,
+});
 
-/** Turns angles just enough to leave `gap` between neighbors. */
-export function spread(angles: number[], gap: number): number[] {
-  const list = angles
-    .map((turn, index) => ({ turn, index }))
-    .toSorted((a, b) => a.turn - b.turn);
-  const wanted = Math.min(gap, (2 * Math.PI) / list.length);
-  for (let round = 0; round < 200 && list.length > 1; round++) {
-    let moved = false;
-    list.forEach((a, i) => {
-      const b = list[(i + 1) % list.length]!;
-      const lap = i === list.length - 1 ? 2 * Math.PI : 0;
-      const short = wanted - (b.turn + lap - a.turn);
-      if (short < 1e-4) return;
-      a.turn -= short / 2;
-      b.turn += short / 2;
-      moved = true;
-    });
-    if (!moved) break;
-  }
-  const turns: number[] = [];
-  for (const { turn, index } of list) turns[index] = turn;
-  return turns;
-}
+const EDGE = 8;
 
-const hits = (a: Rect, b: Rect): boolean =>
-  a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+export type Stack = { key: string; at: Point; width: number; height: number };
 
-/** The free spot nearest to where the pin wants to be, on `screen` if given. */
-function settle(
-  pin: Pin,
-  spot: Point,
-  taken: Rect[],
-  screen: Screen | null,
-): Point {
-  const free = (at: Point) => {
-    const box = boxAt(pin, at);
-    const inside =
-      !screen ||
-      (box.x0 >= 0 &&
-        box.y0 >= 0 &&
-        box.x1 <= screen.width &&
-        box.y1 <= screen.height);
-    return inside && !taken.some((other) => hits(box, other));
-  };
-  for (let reach = 0; reach <= 420; reach += 12)
-    for (let i = 0; i < 16; i++) {
-      // Starts straight up, then alternates sides.
-      const side = i % 2 === 0 ? 1 : -1;
-      const turn = -Math.PI / 2 + (side * Math.ceil(i / 2) * Math.PI) / 8;
-      const at = {
-        x: spot.x + reach * Math.cos(turn),
-        y: spot.y + reach * Math.sin(turn),
-      };
-      if (free(at)) return at;
-    }
-  return spot;
-}
-
-/** Places every token for one frame, none on top of another. */
-export function layoutPins(
-  pins: readonly Pin[],
-  train: Point | null,
-  toScreen: (point: Point) => Point,
+/**
+ * Where to put each stack of buttons: beside its place, clear of the plates,
+ * the edges and each other as far as that can be. Gives top left corners.
+ */
+export function placeStacks(
+  stacks: readonly Stack[],
   screen: Screen,
-  /** What is drawn on top of the board. */
-  plates: readonly Rect[] = [],
-): Map<string, Placed> {
-  const { width, height } = screen;
-  const placed = new Map<string, Placed>();
-  const taken: Rect[] = [...plates];
-  const put = (pin: Pin, { x, y }: Point, turn = 0) => {
-    placed.set(pin.key, { x, y, turn });
-    taken.push(boxAt(pin, { x, y }));
-  };
-  const onScreen = ({ x, y }: Point) =>
-    x >= 0 && x <= width && y >= 0 && y <= height;
-  const middle = train && toScreen(train);
-  const away = (spot: Point) =>
-    middle ? Math.hypot(spot.x - middle.x, spot.y - middle.y) : Infinity;
-
-  const ring: { pin: Pin; turn: number }[] = [];
-  const free: { pin: Pin; spot: Point }[] = [];
-  const cards: Pin[] = [];
-  for (const pin of pins) {
-    if (pin.kind === "cargo") cards.push(pin);
-    else if (pin.kind === "workshop") ring.push({ pin, turn: -Math.PI / 2 });
-    else {
-      const spot = toScreen(pin.kind === "arrow" ? pin.to : pin.at);
-      const turn = middle
-        ? Math.atan2(spot.y - middle.y, spot.x - middle.x)
-        : 0;
-      if (
-        pin.kind === "arrow" ||
-        (pin.kind !== "ride" && away(spot) < RING + 30)
-      )
-        ring.push({ pin, turn });
-      else if (pin.kind === "build" || !onScreen(spot))
-        free.push({ pin, spot });
-      else free.push({ pin, spot: { x: spot.x, y: spot.y + DROP } });
+  plates: readonly Rect[],
+  /** Between a place and its buttons. */
+  gap: number,
+): Map<string, Point> {
+  const placed = new Map<string, Point>();
+  // The places themselves should stay in sight too.
+  const taken: Rect[] = [
+    ...plates,
+    ...stacks.map(({ at }) => boxAround(at, gap, gap)),
+  ];
+  for (const { key, at, width, height } of stacks) {
+    const spots: Point[] = [
+      { x: at.x + gap, y: at.y - height / 2 },
+      { x: at.x - gap - width, y: at.y - height / 2 },
+      { x: at.x - width / 2, y: at.y - gap - height },
+      { x: at.x - width / 2, y: at.y + gap },
+      { x: at.x + gap, y: at.y + gap },
+      { x: at.x + gap, y: at.y - gap - height },
+      { x: at.x - gap - width, y: at.y + gap },
+      { x: at.x - gap - width, y: at.y - gap - height },
+    ];
+    const box = ({ x, y }: Point): Rect => ({
+      x0: x,
+      y0: y,
+      x1: x + width,
+      y1: y + height,
+    });
+    const inside = ({ x, y }: Point): Point => ({
+      x: Math.max(EDGE, Math.min(screen.width - EDGE - width, x)),
+      y: Math.max(EDGE, Math.min(screen.height - EDGE - height, y)),
+    });
+    let best = spots[0]!;
+    let least = Infinity;
+    for (const spot of spots) {
+      const kept = inside(spot);
+      const moved = Math.hypot(kept.x - spot.x, kept.y - spot.y);
+      const cost =
+        moved + taken.reduce((sum, t) => sum + overlap(box(kept), t), 0);
+      if (cost < least) [best, least] = [kept, cost];
     }
-  }
-
-  if (middle) {
-    const turns = spread(
-      ring.map(({ turn }) => turn),
-      RING_GAP,
-    );
-    const gap = Math.min(RING_GAP, (2 * Math.PI) / Math.max(1, ring.length));
-    const reach = Math.max(RING, CHORD / 2 / Math.sin(gap / 2));
-    ring.forEach(({ pin }, i) => {
-      const turn = turns[i]!;
-      const x = middle.x + reach * Math.cos(turn);
-      const y = middle.y + reach * Math.sin(turn);
-      put(pin, { x, y }, turn);
-    });
-    taken.push({
-      x0: middle.x + TRAIN.x0,
-      x1: middle.x + TRAIN.x1,
-      y0: middle.y + TRAIN.y0,
-      y1: middle.y + TRAIN.y1,
-    });
-    const box = SIZES.cargo;
-    const wide = box.x1 - box.x0 + GAP;
-    const tall = box.y1 - box.y0 + GAP;
-    const perRow = Math.max(1, Math.floor((width - GAP) / wide));
-    const top = middle.y + reach + DISC.y1 + GAP - box.y0;
-    cards.forEach((pin, i) => {
-      const row = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, cards.length - row * perRow);
-      const half = (inRow * wide - GAP) / 2;
-      const center = onScreen(middle)
-        ? Math.min(Math.max(middle.x, GAP + half), width - GAP - half)
-        : middle.x;
-      const x = center + ((i % perRow) - (inRow - 1) / 2) * wide;
-      const spot = { x, y: top + row * tall };
-      put(pin, onScreen(middle) ? settle(pin, spot, taken, screen) : spot);
-    });
-  }
-
-  for (const { pin, spot } of free) {
-    const inView = onScreen({ x: spot.x, y: spot.y - DROP });
-    put(pin, settle(pin, spot, taken, inView ? screen : null));
+    placed.set(key, best);
+    taken.push(box(best));
   }
   return placed;
+}
+
+/** Puts boxes on the screen one by one, and refuses any that would overlap. */
+export function crowd(taken: Rect[] = []) {
+  return {
+    /** True if there was room. */
+    add(box: Rect): boolean {
+      if (taken.some((other) => overlap(other, box) > 0)) return false;
+      taken.push(box);
+      return true;
+    },
+    force: (box: Rect): void => void taken.push(box),
+  };
 }

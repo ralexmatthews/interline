@@ -1,112 +1,126 @@
+import { endOf, totalsOf, type Plan } from "../app/plan.ts";
 import type { LogEntry } from "../app/save.ts";
 import { isBotTurn } from "../app/store.ts";
-import type { Selection, Trip } from "../app/trip.ts";
-import type { CityId } from "../data/railMap.ts";
+import type { Selection } from "../app/tokens.ts";
 import {
-  allSettled,
-  boardOf,
-  grantFor,
-  payFor,
-  trackCost,
-  tracksOf,
+  distance,
+  highwayAt,
+  isCity,
+  spotAt,
+  type HighwayId,
+  type SpotId,
+} from "../data/highwayMap.ts";
+import {
+  allSold,
+  highwayPrice,
+  ownerOf,
+  rangeWith,
+  RUN_ENDS,
+  waysBetween,
   type GameState,
-  type RouteChoices,
-  type TripRoute,
+  type Player,
 } from "../engine/index.ts";
-import { describeChange, money, plural, trackName } from "./describe.ts";
+import {
+  describeEvent,
+  inPlace,
+  listOf,
+  money,
+  nameOf,
+  placeName,
+  plural,
+} from "./describe.ts";
 
-function aboutCity(game: GameState, city: CityId): string {
-  const { makes } = boardOf(game).cities.get(city)!;
-  const order = game.orders[city]!;
-  const pay = payFor(game, game.players[game.current]!.id, order);
-  const wanted = `${plural(order.loads, "load")} of ${order.cargo}`;
-  const { orderGrowth } = game.rules;
-  const rise = orderGrowth > 0 ? `, up ${money(orderGrowth)} a round` : "";
-  return `${city} makes ${makes} and wants ${wanted} for ${money(pay)}${rise}.`;
+function aboutJob(game: GameState, city: SpotId): string {
+  const { to, pay } = game.jobs[city]!;
+  return `Job to ${to}, ${plural(distance(city, to), "dot")}, pays ${money(pay)}.`;
 }
 
-function aboutHome(game: GameState, city: CityId): string {
-  const { isCapital, region, makes } = boardOf(game).cities.get(city)!;
-  const where = isCapital ? `the capital of ${region}` : `in ${region}`;
-  return `${city} is ${where} and makes ${makes}.`;
+function aboutHighway(game: GameState, id: HighwayId): string {
+  const { dots, meets } = highwayAt(id);
+  const owner = ownerOf(game, id);
+  const sale =
+    owner === null
+      ? `For sale at ${money(highwayPrice(game.rules, id))}.`
+      : `Owned by ${nameOf(game, owner)}.`;
+  return `${id}: ${plural(dots, "dot")}, meets ${plural(meets.length, "highway")}. ${sale}`;
 }
 
-function aboutTrack(game: GameState, track: number): string {
-  const info = boardOf(game).tracks.get(track)!;
-  const cost = money(trackCost(game.rules, info));
-  const grant = grantFor(game, track);
-  const bonus = grant > 0 ? `, then a ${money(grant)} land grant` : "";
-  const spike =
-    game.spikeBy === null && allSettled(game, track)
-      ? " Building it drives the Golden Spike."
-      : "";
-  return `${trackName(game, track)}: ${plural(info.spaces, "space")} for ${cost}${bonus}.${spike}`;
+function aboutSpot(game: GameState, plan: Plan, spot: SpotId): string {
+  const { at } = game.players[game.current]!;
+  const name = placeName(spot);
+  const title = name[0]!.toUpperCase() + name.slice(1);
+  const roads = `on ${listOf(spotAt(spot).highways)}`;
+  const away = distance(at!, spot);
+  const where =
+    spot === at ? "you are here" : `${plural(away, "dot")} from your truck`;
+  const job = isCity(spot) ? ` ${aboutJob(game, spot)}` : "";
+  const end = endOf(game, plan);
+  const known = spot === end || plan.some((step) => step.spot === spot);
+  const far =
+    known || waysBetween(end, spot).length > 0
+      ? ""
+      : ` No single highway goes there from ${placeName(end)}: pick a place on the way first.`;
+  return `${title}, ${roads}, ${where}.${job}${far}`;
 }
 
-function aboutRoute(route: TripRoute): string {
-  const tolls = Object.values(route.tolls).reduce((sum, t) => sum + t, 0);
-  const facts = [
-    plural(route.spaces, "space"),
-    plural(route.turns, "turn"),
-    ...(tolls > 0 ? [`${money(tolls)} tolls`] : []),
-    ...(route.trackCost > 0 ? [`${money(route.trackCost)} of track`] : []),
-  ].join(", ");
-  const short = route.short > 0 ? ` You are ${money(route.short)} short.` : "";
-  const late = route.tooLate ? " That is after the last round." : "";
-  return `${facts}.${short}${late}`;
+function aboutPlan(game: GameState, plan: Plan): string {
+  const { dots, arrives, nights, free, cost } = totalsOf(game, plan);
+  const end = inPlace(plan.at(-1)!.spot);
+  const when = arrives === game.day ? "today" : `on day ${arrives}`;
+  const beds =
+    nights === 0
+      ? ""
+      : ` ${plural(nights, "night")} on the way: ` +
+        (cost === 0
+          ? "free."
+          : free > 0
+            ? `${free} free, ${money(cost)} for the rest.`
+            : `${money(cost)}.`);
+  return `Your route is ${plural(dots, "dot")} and ends ${end} ${when}.${beds}`;
 }
 
-function aboutTrip(
-  game: GameState,
-  { train, stops, choices }: Trip,
-  choice: keyof RouteChoices,
-): string {
-  const { position } = game.players[game.current]!.trains[train]!;
-  const here = position.at === "city" ? position.city : null;
-  if (here === stops.at(-1)) return aboutCity(game, here);
-  const city = stops.at(-1)!;
-  return `To ${city}: ${aboutRoute(choices[choice])} ${aboutCity(game, city)}`;
+/** What to do next, for someone with nothing planned. */
+function hint(game: GameState, player: Player): string {
+  const { job, runTo, name } = player;
+  if (runTo) return `Cannonball! Get to ${runTo} before anyone else does.`;
+  if (job)
+    return `${name}, take your load to ${job.to}. Tap a place on a road you are on to start a route.`;
+  if (allSold(game) && !game.finishedBy)
+    return `Every highway is sold. Start a cannonball run from ${RUN_ENDS.join(" or ")}, or keep hauling.`;
+  return `${name}, pick a job: tap a city to see what it offers, or open Jobs.`;
 }
 
 /** The one line shown under the board. */
 export function messageFor(
   game: GameState,
-  view: {
-    selection: Selection | null;
-    trip: Trip | null;
-    routeChoice: keyof RouteChoices;
-    log: readonly LogEntry[];
-  },
+  view: { selection: Selection | null; plan: Plan; log: readonly LogEntry[] },
 ): string | null {
-  const { selection, trip, routeChoice, log } = view;
+  const { selection, plan, log } = view;
+  const { phase } = game;
   const player = game.players[game.current]!;
-  if (game.phase.kind === "gameOver") return null;
+  if (phase.kind === "gameOver") return null;
   if (isBotTurn(game)) {
-    const last = log.at(-1)?.change;
-    return last && last.kind !== "turn"
-      ? `${describeChange(last, game).replace(/\.$/, "")}.`
-      : `${player.name} is playing.`;
+    const last = log.at(-1)?.event;
+    return last && last.kind !== "day"
+      ? `${describeEvent(last, game)}.`
+      : `${player.name} is driving.`;
   }
-  switch (game.phase.kind) {
-    case "chooseHome":
-      return selection?.kind === "city"
-        ? aboutHome(game, selection.city)
-        : `${player.name}: tap a capital to make it your home.`;
-    case "starterTrack": {
-      const left = game.rules.starterTracks - tracksOf(game, player.id).length;
-      const { region } = boardOf(game).cities.get(player.home!)!;
-      return `${player.name}: place ${left} more free ${left === 1 ? "track" : "tracks"} in ${region}. Tap the ties.`;
-    }
-    case "turn": {
-      if (selection?.kind === "track") return aboutTrack(game, selection.track);
-      if (trip) return aboutTrip(game, trip, routeChoice);
-      const fresh =
-        !game.phase.upgraded &&
-        player.trains.every((t) => t.movesLeft === t.speed);
-      if (!fresh) return null;
-      const hint =
-        game.round === 1 ? " Tap an arrow to ride, or bare ties to build." : "";
-      return `${player.name}'s turn.${hint}`;
-    }
+  if (selection?.kind === "highway")
+    return aboutHighway(game, selection.highway);
+  if (phase.kind === "chooseStart") {
+    if (!selection) return `${player.name}, tap the city you want to start in.`;
+    const { spot } = selection;
+    return isCity(spot)
+      ? `${spot}, on ${listOf(spotAt(spot).highways)}. ${aboutJob(game, spot)}`
+      : "Trucks start in a city.";
   }
+  if (selection) return aboutSpot(game, plan, selection.spot);
+  if (phase.buys > 0)
+    return `Delivered! You can buy one thing before the day ends.`;
+  if (plan.length > 0) return aboutPlan(game, plan);
+  const range = rangeWith(game.rules, player.upgrades);
+  if (phase.left === 0) return "That is all for today. Time to sleep.";
+  return phase.left === range || player.job === null
+    ? hint(game, player)
+    : null;
 }

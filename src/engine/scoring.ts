@@ -1,30 +1,24 @@
-import { connectedRegions } from "./network.ts";
-import type { GameState, Player, PlayerId } from "./types.ts";
+import { highwaysOf } from "./highways.ts";
+import type { GameState, PlayerId } from "./types.ts";
 
-function points(state: GameState, player: Player, regions: number): number {
-  const { cashPerPoint, pointsPerRegion } = state.rules;
-  return Math.floor(player.cash / cashPerPoint) + regions * pointsPerRegion;
-}
+const playerIn = (state: GameState, id: PlayerId) =>
+  state.players.find((player) => player.id === id)!;
 
-export function scoreOf(state: GameState, player: PlayerId): number {
-  return points(
-    state,
-    state.players.find((p) => p.id === player)!,
-    connectedRegions(state, player).length,
-  );
-}
+/** Cash, plus a flat amount for each highway. */
+export const scoreOf = (state: GameState, player: PlayerId): number =>
+  playerIn(state, player).cash +
+  highwaysOf(state, player).length * state.rules.scorePerHighway;
 
 /** In turn order; more than one only on a full tie. */
 export function winnersOf(state: GameState): PlayerId[] {
   let winners: PlayerId[] = [];
   let best: number[] = [];
-  for (const player of state.players) {
-    const regions = connectedRegions(state, player.id).length;
-    const rank = [points(state, player, regions), regions, player.delivered];
+  for (const { id, delivered } of state.players) {
+    const rank = [scoreOf(state, id), highwaysOf(state, id).length, delivered];
     // The first difference decides.
     const lead = rank.map((n, i) => n - (best[i] ?? -1)).find((d) => d !== 0);
-    if (lead === undefined) winners.push(player.id);
-    else if (lead > 0) [winners, best] = [[player.id], rank];
+    if (lead === undefined) winners.push(id);
+    else if (lead > 0) [winners, best] = [[id], rank];
   }
   return winners;
 }

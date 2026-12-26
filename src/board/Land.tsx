@@ -3,7 +3,6 @@ import {
   BufferGeometry,
   ExtrudeGeometry,
   MeshStandardMaterial,
-  ReplaceStencilOp,
   Shape,
   Vector2,
   Vector3,
@@ -13,15 +12,10 @@ import { LAND, STATE_LINES } from "./outline.ts";
 import { LAYER, toWorld } from "./space.ts";
 
 const THICKNESS = 1.1;
-/** Marks land, so region tints stop at the shore. */
-export const LAND_STENCIL = 1;
 
 const TOP = new MeshStandardMaterial({
   color: LAND_TOP,
   roughness: 0.85,
-  stencilWrite: true,
-  stencilRef: LAND_STENCIL,
-  stencilZPass: ReplaceStencilOp,
 });
 const EDGE = new MeshStandardMaterial({ color: LAND_EDGE, roughness: 0.85 });
 
@@ -57,13 +51,7 @@ export function Land() {
   const { slab, borders } = useMemo(() => makeLand(), []);
   return (
     <>
-      <mesh
-        geometry={slab}
-        material={[TOP, EDGE]}
-        castShadow
-        receiveShadow
-        renderOrder={-2}
-      />
+      <mesh geometry={slab} material={[TOP, EDGE]} castShadow receiveShadow />
       <lineSegments geometry={borders}>
         <lineBasicMaterial color={STATE_LINE} />
       </lineSegments>
