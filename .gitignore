@@ -5,5 +5,3 @@ dist
 *.tsbuildinfo
 .DS_Store
 .remember
-.superpowers
-sim/sim

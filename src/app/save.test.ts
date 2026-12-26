@@ -46,11 +46,11 @@ describe("saving", () => {
 
   it.each<[string, (save: Record<string, unknown>) => void, RegExp]>([
     ["another map", (s) => (s.map = "other"), /map/],
-    ["a newer save format", (s) => (s.saveVersion = 7), /version/],
-    ["an older save format", (s) => (s.saveVersion = 5), /version/],
+    ["a newer save format", (s) => (s.saveVersion = 2), /version/],
+    ["an older save format", (s) => (s.saveVersion = 0), /version/],
     [
       "another game version",
-      (s) => ((s.state as { version: number }).version = 1),
+      (s) => ((s.state as { version: number }).version = 2),
       /version/,
     ],
     ["no state", (s) => delete s.state, /read/],

@@ -36,7 +36,7 @@ export type Phase =
   | { kind: "turn"; left: number; buys: number }
   | { kind: "gameOver"; winners: PlayerId[] };
 export type GameState = {
-  version: 6;
+  version: 1;
   seed: number;
   rng: RngState;
   rules: Rules;

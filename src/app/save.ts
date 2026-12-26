@@ -3,10 +3,9 @@ import { mapFingerprint } from "../data/highwayMap.ts";
 import type { GameEvent, GameState } from "../engine/index.ts";
 import type { Plan } from "./plan.ts";
 
-/** An old name for the game. A new one would lose saved games. */
-export const SAVE_KEY = "rail-game.save";
-const SAVE_VERSION = 6;
-const GAME_VERSION: GameState["version"] = 6;
+export const SAVE_KEY = "interline.save";
+const SAVE_VERSION = 1;
+const GAME_VERSION: GameState["version"] = 1;
 
 export type LogEntry = { id: number; day: number; event: GameEvent };
 export type Save = {

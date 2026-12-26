@@ -49,7 +49,7 @@ Hard requirements, whatever the stack:
 - `src/board/`: the three.js board. It should look like `docs/highway-map.png`, which Alex picked over realistic roads: thin lines, a color per highway, squares for cities. A sold highway turns bold, in its owner's color. `size.ts` keeps all of it the same size on the screen at any zoom. `Labels.tsx` draws names, shields, jobs and nights on a flat canvas over it, so they stay readable at any zoom. `layout.ts` keeps buttons off each other and the corner plates.
 - `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
 - The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
-- When the shape of a saved game changes, raise `GameState.version` or the save version (both 6 now), so old saves are refused. Map changes are noticed by themselves.
+- When the shape of a saved game changes, raise `GameState.version` or the save version (both 1 now), so old saves are refused. Map changes are noticed by themselves.
 
 ## Commands
 

@@ -64,7 +64,7 @@ export function createGame(options: {
   const jobs: Record<CityId, Job> = {};
   for (const city of CITIES) [jobs[city], rng] = drawJob(rules, city, rng);
   return {
-    version: 6,
+    version: 1,
     seed,
     rng,
     rules,

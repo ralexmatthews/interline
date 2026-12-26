@@ -74,8 +74,7 @@ button.primary {
   font-size: 13px;
 }
 
-.warning,
-.bad {
+.warning {
   color: var(--warn);
 }
 
