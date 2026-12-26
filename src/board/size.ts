@@ -4,9 +4,9 @@ import { SCALE } from "./space.ts";
 /** Half the width of each kind of place, and full widths of lines, on a
  * desktop showing the whole country. */
 export const PIXELS = {
-  city: 4.6,
-  junction: 3.1,
-  dot: 2.5,
+  city: 3.8,
+  junction: 2.6,
+  dot: 2.2,
   road: 2.3,
   owned: 5,
   glow: 12,
@@ -31,7 +31,7 @@ const SLANT = Math.cos(TILT);
 export const middleZoom = (up: number, height: number): number =>
   zoomAt(up, height) * SLANT;
 
-/** As close as the camera comes, where names are about 32 pixels tall. */
-const CLOSEST = 3.4;
+/** As close as the camera comes, where names are about 25 pixels tall. */
+const CLOSEST = 5;
 export const nearest = (height: number): number =>
   (height / (2 * CLOSEST * HALF)) * SCALE;

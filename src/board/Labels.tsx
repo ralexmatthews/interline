@@ -167,8 +167,8 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
 const tagWidth = (text: string) => measure(TAG.font, text) + 14;
 
 /** Jobs come into view as they get large enough to read, in pixels. */
-const READABLE = { from: 6.5, to: 9 };
-const JOB_SIZE = 8;
+const READABLE = { from: 6, to: 8 };
+const JOB_SIZE = 9;
 
 function draw(
   brush: CanvasRenderingContext2D,

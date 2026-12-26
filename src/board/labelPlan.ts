@@ -36,7 +36,7 @@ const FONT = `"Avenir Next", "Segoe UI", system-ui, sans-serif`;
 export type Text = { font: string; height: number };
 export const NAME: Text = { font: `600 12px ${FONT}`, height: 15 };
 export const BIG_NAME: Text = { font: `700 14px ${FONT}`, height: 17 };
-export const JOB: Text = { font: `500 8px ${FONT}`, height: 10 };
+export const JOB: Text = { font: `500 9px ${FONT}`, height: 11 };
 export const SHIELD: Text = { font: `700 9px ${FONT}`, height: 13 };
 export const TAG: Text = { font: `700 12px ${FONT}`, height: 21 };
 const SHIELD_PADDING = 7;
@@ -57,7 +57,7 @@ export const SIDES = [
 export type Side = (typeof SIDES)[number];
 
 /** From the middle of a city to its name. */
-const GAP = 8;
+const GAP = 11;
 
 /** Where a name goes, from the middle of its city. Its job goes under it. */
 export function nameBox(side: Side, width: number, height: number): Rect {
@@ -92,9 +92,9 @@ export const moved = (box: Rect, { x, y }: Point): Rect => ({
 
 /** The zoom the map is laid out for, in pixels per map unit. A lower one makes
  * all words larger on the map, and leaves less room between them. */
-export const PRINTED = 1.2;
+export const PRINTED = 2.4;
 /** Half the width of a city's square there. */
-const SQUARE = 5;
+const SQUARE = 6;
 
 const LEAN = Math.cos(TILT);
 /** Where a place is on the flat board, in pixels at `PRINTED`. */
@@ -175,7 +175,7 @@ function chooseSides(measure: Measure): Map<CityId, Side> {
 }
 
 /** Between two shields of one highway. */
-const SHIELDS_APART = 150;
+const SHIELDS_APART = 300;
 
 export type Shield = { key: string; highway: HighwayId; at: Point };
 /** Places along each highway for its shield, those near the middle first. */
