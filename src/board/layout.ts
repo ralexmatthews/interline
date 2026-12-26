@@ -22,6 +22,10 @@ const EDGE = 8;
 
 export type Stack = { key: string; at: Point; width: number; height: number };
 
+/** How much of a stack may be covered before it changes sides, in square
+ * pixels. Keeps buttons from hopping about as the map moves. */
+const STAY = 1200;
+
 /**
  * Where to put each stack of buttons: beside its place, clear of the plates,
  * the edges and each other as far as that can be. Gives top left corners.
@@ -32,6 +36,8 @@ export function placeStacks(
   plates: readonly Rect[],
   /** Between a place and its buttons. */
   gap: number,
+  /** The side each stack had last time, which this updates. */
+  sides: Map<string, number> = new Map(),
 ): Map<string, Point> {
   const placed = new Map<string, Point>();
   // The places themselves should stay in sight too.
@@ -62,25 +68,33 @@ export function placeStacks(
     });
     let best = spots[0]!;
     let least = Infinity;
-    for (const spot of spots) {
+    const last = sides.get(key);
+    spots.forEach((spot, side) => {
       const kept = inside(spot);
       const moved = Math.hypot(kept.x - spot.x, kept.y - spot.y);
       const cost =
-        moved + taken.reduce((sum, t) => sum + overlap(box(kept), t), 0);
-      if (cost < least) [best, least] = [kept, cost];
-    }
+        moved +
+        taken.reduce((sum, t) => sum + overlap(box(kept), t), 0) -
+        (side === last ? STAY : 0);
+      if (cost >= least) return;
+      [best, least] = [kept, cost];
+      sides.set(key, side);
+    });
     placed.set(key, best);
     taken.push(box(best));
   }
   return placed;
 }
 
-/** Puts boxes on the screen one by one, and refuses any that would overlap. */
+/** Boxes that keep clear of each other. */
 export function crowd(taken: Rect[] = []) {
+  const fits = (box: Rect): boolean =>
+    taken.every((other) => overlap(other, box) === 0);
   return {
+    fits,
     /** True if there was room. */
     add(box: Rect): boolean {
-      if (taken.some((other) => overlap(other, box) > 0)) return false;
+      if (!fits(box)) return false;
       taken.push(box);
       return true;
     },

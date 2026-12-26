@@ -1,4 +1,4 @@
-import { FIELD_OF_VIEW } from "./frame.ts";
+import { FIELD_OF_VIEW, TILT } from "./frame.ts";
 import { SCALE } from "./space.ts";
 
 /** Half the width of each kind of place, and full widths of lines, on a
@@ -21,6 +21,17 @@ export const growth = (zoom: number): number =>
 
 const HALF = Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
 
-/** The zoom in the middle of the screen. */
-export const zoomAt = (distance: number, height: number): number =>
-  (height / (2 * distance * HALF)) * SCALE;
+/** The zoom for a camera this high, if it looked straight down. */
+export const zoomAt = (up: number, height: number): number =>
+  (height / (2 * up * HALF)) * SCALE;
+
+const SLANT = Math.cos(TILT);
+
+/** The zoom in the middle of the screen, with the camera's slant. */
+export const middleZoom = (up: number, height: number): number =>
+  zoomAt(up, height) * SLANT;
+
+/** As close as the camera comes, where names are about 32 pixels tall. */
+const CLOSEST = 3.4;
+export const nearest = (height: number): number =>
+  (height / (2 * CLOSEST * HALF)) * SCALE;

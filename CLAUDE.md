@@ -46,8 +46,8 @@ Hard requirements, whatever the stack:
 - `src/bots/`: `decide` picks one action. `styles.ts` has the four kinds of bot.
 - `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
 - The board is the interface: people play by pressing things on the map. `src/app/plan.ts` is the route a person has drawn, `tokens.ts` decides what can be pressed, `view.ts` what a person sees.
-- `src/board/`: the three.js board. It should look like `docs/highway-map.png`, which Alex picked over realistic roads: thin lines, a color per highway, squares for cities. A sold highway turns bold, in its owner's color. `size.ts` keeps all of it the same size on the screen at any zoom. `Labels.tsx` draws names, shields, jobs and nights on a flat canvas over it, so they stay readable at any zoom. `layout.ts` keeps buttons off each other and the corner plates.
-- `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule.
+- `src/board/`: the three.js board. It should look like `docs/highway-map.png`, which Alex picked over realistic roads: thin lines, a color per highway, squares for cities. A sold highway turns bold, in its owner's color. `size.ts` keeps lines and squares about the same size on the screen at any zoom. Names, shields and jobs are printed on the map: `labelPlan.ts` gives each one place and one size for good, and Alex asked that they never move. `Labels.tsx` draws them on a flat canvas over the board, with the nights and other marks of the game. `layout.ts` keeps buttons off each other and the corner plates.
+- `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule. Text boxes need text of 16px or more, or iPhones zoom the page in and leave it so.
 - The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
 - When the shape of a saved game changes, raise `GameState.version` or the save version (both 1 now), so old saves are refused. Map changes are noticed by themselves.
 

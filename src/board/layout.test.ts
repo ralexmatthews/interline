@@ -57,3 +57,16 @@ it("a crowd refuses what would overlap", () => {
   expect(room.add({ x0: 10, y0: 0, x1: 20, y1: 10 })).toBe(true);
   expect(room.add({ x0: 12, y0: 2, x1: 14, y1: 4 })).toBe(false);
 });
+
+it("buttons keep their side until a good part is covered", () => {
+  const wide = { width: 800, height: 600 };
+  const buttons = { key: "a", at: { x: 400, y: 300 }, width: 150, height: 40 };
+  const place = (plate: Rect, sides?: Map<string, number>) =>
+    placeStacks([buttons], wide, [plate], 20, sides).get("a")!.x;
+  const plate = (x0: number): Rect => ({ x0, y0: 250, x1: 800, y1: 350 });
+  const sides = new Map<string, number>();
+  expect(place(plate(600), sides)).toBe(420);
+  expect(place(plate(550), sides)).toBe(420);
+  expect(place(plate(550))).not.toBe(420);
+  expect(place(plate(450), sides)).not.toBe(420);
+});

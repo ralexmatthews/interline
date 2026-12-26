@@ -13,11 +13,11 @@ import {
 } from "./frame.ts";
 import { boundsOf } from "./geometry.ts";
 import { looks } from "./look.ts";
+import { nearest } from "./size.ts";
 import { SCALE, toWorld } from "./space.ts";
 
 /** Bigger is faster. */
 const GLIDE = 6;
-const NEAREST = 16;
 
 const BOARD = boundsOf(SPOTS.values());
 const CORNERS = [
@@ -201,7 +201,7 @@ export function Camera(props: {
       ref={controls}
       makeDefault
       enableRotate={false}
-      minDistance={NEAREST}
+      minDistance={nearest(size.height)}
       zoomToCursor
       onStart={press}
       onEnd={release}

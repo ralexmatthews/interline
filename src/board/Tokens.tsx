@@ -143,6 +143,7 @@ export function Tokens(props: {
   // A notice changes how much room there is.
   useGame((s) => s.notice);
   const layer = useRef<HTMLDivElement>(null);
+  const sides = useRef(new Map<string, number>());
   const stacks = Map.groupBy(going ? [] : tokens, ({ at }) => at);
 
   useOverlay((toScreen, screen) => {
@@ -158,6 +159,7 @@ export function Tokens(props: {
       screen,
       platesOver(layer.current!),
       GAP,
+      sides.current,
     );
     for (const { el, key } of buttons) {
       const { x, y } = placed.get(key)!;

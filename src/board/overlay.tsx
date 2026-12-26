@@ -3,10 +3,12 @@ import { useLayoutEffect, useRef } from "react";
 import { Vector3 } from "three";
 import type { Point } from "../data/highwayMap.ts";
 import type { Screen } from "./layout.ts";
+import { middleZoom } from "./size.ts";
 import { toWorld } from "./space.ts";
 
 export type ToScreen = (point: Point) => Point;
-type Draw = (toScreen: ToScreen, screen: Screen) => void;
+/** `zoom` is in pixels per map unit, and the same wherever the map is. */
+type Draw = (toScreen: ToScreen, screen: Screen, zoom: number) => void;
 
 const drawers = new Set<{ current: Draw }>();
 const HEIGHT = 0.15;
@@ -25,7 +27,8 @@ export function OverlayDriver() {
         y: ((1 - y) / 2) * size.height,
       };
     };
-    for (const { current } of drawers) current(toScreen, size);
+    const zoom = middleZoom(camera.position.y, size.height);
+    for (const { current } of drawers) current(toScreen, size, zoom);
   });
   return null;
 }

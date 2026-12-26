@@ -1,0 +1,294 @@
+import {
+  CITIES,
+  HIGHWAYS,
+  spotAt,
+  SPOTS,
+  STRETCHES,
+  type CityId,
+  type HighwayId,
+  type Point,
+} from "../data/highwayMap.ts";
+import { TILT } from "./frame.ts";
+import { lineBetween } from "./geometry.ts";
+import { boxAround, crowd, overlap, type Rect } from "./layout.ts";
+
+/**
+ * Where the words on the board go. They are part of the map, as if printed on
+ * it: each has one place and one size, and only grows as the map does.
+ */
+
+/** Larger on the map. */
+export const BIG: ReadonlySet<CityId> = new Set(
+  (
+    "New York|Los Angeles|Chicago|Houston|Dallas|Phoenix|Philadelphia|Atlanta|" +
+    "Miami|Denver|Seattle|San Francisco|Boston|Detroit|Minneapolis|" +
+    "Kansas City|St. Louis|New Orleans|Salt Lake City|Washington"
+  ).split("|"),
+);
+const RANKED = CITIES.toSorted(
+  (a, b) =>
+    Number(BIG.has(b)) - Number(BIG.has(a)) ||
+    spotAt(b).highways.length - spotAt(a).highways.length,
+);
+
+const FONT = `"Avenir Next", "Segoe UI", system-ui, sans-serif`;
+/** Sizes are in pixels at `PRINTED`, and scale with the map. */
+export type Text = { font: string; height: number };
+export const NAME: Text = { font: `600 12px ${FONT}`, height: 15 };
+export const BIG_NAME: Text = { font: `700 14px ${FONT}`, height: 17 };
+export const JOB: Text = { font: `500 8px ${FONT}`, height: 10 };
+export const SHIELD: Text = { font: `700 9px ${FONT}`, height: 13 };
+export const TAG: Text = { font: `700 12px ${FONT}`, height: 21 };
+const SHIELD_PADDING = 7;
+
+/** How wide a text is, in pixels. */
+export type Measure = (font: string, text: string) => number;
+
+/** Never straight above: the job, under the name, would cover the city. */
+export const SIDES = [
+  "right",
+  "left",
+  "below",
+  "belowRight",
+  "aboveRight",
+  "belowLeft",
+  "aboveLeft",
+] as const;
+export type Side = (typeof SIDES)[number];
+
+/** From the middle of a city to its name. */
+const GAP = 8;
+
+/** Where a name goes, from the middle of its city. Its job goes under it. */
+export function nameBox(side: Side, width: number, height: number): Rect {
+  const x0 = side.endsWith("ight")
+    ? GAP
+    : side.endsWith("eft")
+      ? -GAP - width
+      : -width / 2;
+  const y0 = side.startsWith("below")
+    ? GAP * (side === "below" ? 1 : 0.7)
+    : side.startsWith("above")
+      ? -GAP * 0.7 - height
+      : -height / 2;
+  return { x0, y0, x1: x0 + width, y1: y0 + height };
+}
+
+export function jobBox(side: Side, name: Rect, width: number): Rect {
+  const x0 = side.endsWith("ight")
+    ? name.x0
+    : side.endsWith("eft")
+      ? name.x1 - width
+      : -width / 2;
+  return { x0, y0: name.y1, x1: x0 + width, y1: name.y1 + JOB.height };
+}
+
+export const moved = (box: Rect, { x, y }: Point): Rect => ({
+  x0: box.x0 + x,
+  y0: box.y0 + y,
+  x1: box.x1 + x,
+  y1: box.y1 + y,
+});
+
+/** The zoom the map is laid out for, in pixels per map unit. A lower one makes
+ * all words larger on the map, and leaves less room between them. */
+export const PRINTED = 1.2;
+/** Half the width of a city's square there. */
+const SQUARE = 5;
+
+const LEAN = Math.cos(TILT);
+/** Where a place is on the flat board, in pixels at `PRINTED`. */
+const onBoard = ({ x, y }: Point): Point => ({
+  x: x * PRINTED,
+  y: y * PRINTED * LEAN,
+});
+const cityAt = (city: CityId): Point => onBoard(spotAt(city));
+
+/** "I-76 West" is "I-76 W" on a shield. */
+export const onShield = (id: HighwayId): string =>
+  id.replace(/(East|West)$/, (side) => side[0]!);
+
+export const styleOf = (city: CityId): Text =>
+  BIG.has(city) ? BIG_NAME : NAME;
+
+/** About as wide as most jobs. */
+const SOME_JOB = "→ Kansas City $24,600";
+
+/** The side of its city each name goes on, clear of roads and other names. */
+function chooseSides(measure: Measure): Map<CityId, Side> {
+  const roads = STRETCHES.flatMap(({ lines }) => lines.flat()).map(onBoard);
+  const dots = [...SPOTS.values()]
+    .filter(({ kind }) => kind !== "dot")
+    .map((spot) => ({
+      id: spot.id,
+      box: boxAround(onBoard(spot), SQUARE * 2, SQUARE * 2),
+    }));
+  const jobWidth = measure(JOB.font, SOME_JOB);
+  /** For each city and side: its name, its job, and what is under them. */
+  const choices = new Map(
+    CITIES.map((city) => {
+      const { font, height } = styleOf(city);
+      const width = measure(font, city);
+      return [
+        city,
+        SIDES.map((side, i) => {
+          const name = nameBox(side, width, height);
+          const boxes = [name, jobBox(side, name, jobWidth)].map((box) =>
+            moved(box, cityAt(city)),
+          );
+          let cost = i * 0.4;
+          boxes.forEach((box, line) => {
+            for (const dot of dots)
+              if (dot.id !== city && overlap(dot.box, box) > 0)
+                cost += line === 0 ? 20 : 6;
+            for (const { x, y } of roads)
+              if (x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1)
+                cost += line === 0 ? 1 : 0.4;
+          });
+          return { side, boxes, cost };
+        }),
+      ];
+    }),
+  );
+  const chosen = new Map<CityId, { side: Side; boxes: Rect[] }>();
+  // Later rounds know where every other name went.
+  for (let round = 0; round < 6; round++)
+    for (const city of RANKED) {
+      let least = Infinity;
+      for (const choice of choices.get(city)!) {
+        let { cost } = choice;
+        for (const [other, { boxes }] of chosen) {
+          if (other === city) continue;
+          // Names matter more than jobs.
+          choice.boxes.forEach((a, i) =>
+            boxes.forEach((b, j) => {
+              if (overlap(a, b) > 0) cost += [200, 25, 10][i + j]!;
+            }),
+          );
+        }
+        if (cost >= least) continue;
+        least = cost;
+        chosen.set(city, choice);
+      }
+    }
+  return new Map([...chosen].map(([city, { side }]) => [city, side]));
+}
+
+/** Between two shields of one highway. */
+const SHIELDS_APART = 150;
+
+export type Shield = { key: string; highway: HighwayId; at: Point };
+/** Places along each highway for its shield, those near the middle first. */
+const ANCHORS: ReadonlyMap<HighwayId, Shield[]> = new Map(
+  [...HIGHWAYS.values()].map(({ id, pieces }) => [
+    id,
+    pieces
+      .flatMap((piece, n) =>
+        // On each spot and halfway to the next.
+        piece.slice(1).flatMap((to, i) => {
+          const line = lineBetween(piece[i]!, to);
+          const half = line[Math.floor(line.length / 2)]!;
+          return [spotAt(piece[i]!), half].map((at, part) => ({
+            key: `${id} ${n}.${i}.${part}`,
+            highway: id,
+            at,
+            off: Math.abs(i + part / 2 - piece.length / 2),
+          }));
+        }),
+      )
+      .toSorted((a, b) => a.off - b.off),
+  ]),
+);
+const LONGEST_FIRST = [...HIGHWAYS.values()]
+  .toSorted((a, b) => b.dots - a.dots)
+  .map(({ id }) => id);
+const EVERY_SHIELD = LONGEST_FIRST.flatMap((id) => ANCHORS.get(id)!);
+
+/** Around the middle of a shield. */
+export const shieldBox = (highway: HighwayId, measure: Measure): Rect =>
+  boxAround(
+    { x: 0, y: 0 },
+    measure(SHIELD.font, onShield(highway)) + SHIELD_PADDING,
+    SHIELD.height,
+  );
+
+export type NameLabel = {
+  city: CityId;
+  side: Side;
+  /** From the middle of the city. */
+  box: Rect;
+};
+/** Everything printed on the map, which never changes. */
+export type Print = {
+  names: readonly NameLabel[];
+  shields: readonly Shield[];
+  /** The jobs that have room under their city's name. */
+  jobs: (jobs: Readonly<Record<CityId, string>>) => Map<CityId, Rect>;
+};
+
+/** Lays out the map, for the fonts of this device. */
+export function printMap(measure: Measure): Print {
+  const sides = chooseSides(measure);
+  const taken: Rect[] = CITIES.map((city) =>
+    boxAround(cityAt(city), SQUARE * 1.6, SQUARE * 1.6),
+  );
+  const names = CITIES.map((city): NameLabel => {
+    const side = sides.get(city)!;
+    const { font, height } = styleOf(city);
+    const box = nameBox(side, measure(font, city), height);
+    taken.push(moved(box, cityAt(city)));
+    return { city, side, box };
+  });
+
+  const jobWidth = measure(JOB.font, SOME_JOB);
+  const usualJobs = names.map(({ city, side, box }) =>
+    moved(jobBox(side, box, jobWidth), cityAt(city)),
+  );
+  const room = crowd(taken);
+  const shields: Shield[] = [];
+  const add = (shield: Shield, overJobs: boolean): boolean => {
+    const point = onBoard(shield.at);
+    const box = moved(shieldBox(shield.highway, measure), point);
+    if (!overJobs && usualJobs.some((job) => overlap(job, box) > 0))
+      return false;
+    if (!room.add(box)) return false;
+    shields.push(shield);
+    return true;
+  };
+  // Every highway needs one, even if a job has to go. The short ones have the
+  // fewest places for it.
+  for (const highway of LONGEST_FIRST.toReversed()) {
+    const places = ANCHORS.get(highway)!;
+    if (places.some((place) => add(place, false))) continue;
+    if (places.some((place) => add(place, true))) continue;
+    // No clear place at all, so the one that covers least.
+    const covers = (place: Shield) => {
+      const box = moved(shieldBox(highway, measure), onBoard(place.at));
+      return taken.reduce((sum, other) => sum + overlap(other, box), 0);
+    };
+    const [best] = places.toSorted((a, b) => covers(a) - covers(b));
+    room.force(moved(shieldBox(highway, measure), onBoard(best!.at)));
+    shields.push(best!);
+  }
+  for (const shield of EVERY_SHIELD) {
+    const { x, y } = onBoard(shield.at);
+    const near = shields.some((other) => {
+      const at = onBoard(other.at);
+      const away = Math.hypot(at.x - x, at.y - y);
+      return other.highway === shield.highway && away < SHIELDS_APART;
+    });
+    if (!near) add(shield, false);
+  }
+
+  const jobs: Print["jobs"] = (texts) => {
+    const free = crowd([...taken]);
+    const boxes = new Map<CityId, Rect>();
+    for (const city of RANKED) {
+      const { side, box: name } = names[CITIES.indexOf(city)]!;
+      const box = jobBox(side, name, measure(JOB.font, texts[city]!));
+      if (free.add(moved(box, cityAt(city)))) boxes.set(city, box);
+    }
+    return boxes;
+  };
+  return { names, shields, jobs };
+}
