@@ -6,7 +6,7 @@ export const FIELD_OF_VIEW = 32;
 /** How far the camera leans back from straight down, in radians. */
 export const TILT = 0.5;
 /** Room for the corner plates and names, in screen pixels. */
-const MARGIN = { x: 60, y: 80 };
+export const MARGIN = { x: 60, y: 80 };
 /** The closest view to start with. Further back on a phone. */
 export const closeUp = ({ width, height }: Screen): number =>
   56 * Math.min(1.45, Math.max(1, height / width));

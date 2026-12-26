@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { crowd, overlap, placeStacks, type Rect } from "./layout.ts";
+import {
+  boxAround,
+  crowd,
+  inSight,
+  overlap,
+  placeStacks,
+  signFor,
+  type Rect,
+} from "./layout.ts";
 
 const screen = { width: 400, height: 700 };
 const stack = (key: string, x: number, y: number) => ({
@@ -69,4 +77,33 @@ it("buttons keep their side until a good part is covered", () => {
   expect(place(plate(550), sides)).toBe(420);
   expect(place(plate(550))).not.toBe(420);
   expect(place(plate(450), sides)).not.toBe(420);
+});
+
+describe("a sign for a place out of sight", () => {
+  const room = { x0: 0, y0: 0, x1: 800, y1: 400 };
+  const plate = { x0: 500, y0: 300, x1: 800, y1: 400 };
+  const size = { width: 100, height: 26 };
+  const sign = (x: number, y: number, taken: Rect[] = []) =>
+    signFor({ x, y }, size, room, [plate, ...taken]);
+
+  it("is needed when a plate covers the place or its tag", () => {
+    const wide = { width: 800, height: 400 };
+    const seen = (x: number, y: number) =>
+      inSight({ x, y }, boxAround({ x, y: y - 26 }, 90, 21), wide, [plate]);
+    expect(seen(400, 200)).toBe(true);
+    expect(seen(600, 350)).toBe(false);
+    expect(seen(460, 350)).toBe(false);
+    expect(seen(900, 200)).toBe(false);
+  });
+
+  it("stays in the room, on the side of the place", () => {
+    expect(sign(-900, 200)).toEqual({ x0: 0, y0: 187, x1: 100, y1: 213 });
+    expect(sign(400, -500).y0).toBeCloseTo(0);
+  });
+
+  it("keeps clear of plates and other signs", () => {
+    const first = sign(1600, 800);
+    expect(overlap(first, plate)).toBe(0);
+    expect(overlap(sign(1600, 800, [first]), first)).toBe(0);
+  });
 });

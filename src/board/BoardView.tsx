@@ -11,6 +11,7 @@ import { Camera } from "./Camera.tsx";
 import { FIELD_OF_VIEW } from "./frame.ts";
 import { pickAt } from "./geometry.ts";
 import { labelAt, Labels } from "./Labels.tsx";
+import { lookAt } from "./look.ts";
 import { Land } from "./Land.tsx";
 import { OverlayDriver } from "./overlay.tsx";
 import { Roads } from "./Roads.tsx";
@@ -64,10 +65,11 @@ function tap(event: ThreeEvent<MouseEvent>) {
   const { clientX, clientY } = event.nativeEvent;
   openSheet(null);
   const label = labelAt({ x: clientX - left, y: clientY - top });
+  if (label?.look) return lookAt(label.look);
   const radius = (TAP_PX * SEEN * event.distance) / height / SCALE;
   const spot = pickAt(toMap(event.point.x, event.point.z), radius);
   const place = spot === null ? null : ({ kind: "spot", spot } as const);
-  select(label ?? place);
+  select(label?.selection ?? place);
 }
 
 export function BoardView({ game }: { game: GameState }) {

@@ -29,22 +29,34 @@ import {
   TAG,
   type Print,
 } from "./labelPlan.ts";
-import { boxAround, type Rect, type Screen } from "./layout.ts";
+import {
+  boxAround,
+  inSight,
+  platesOver,
+  roomOn,
+  signFor,
+  type Rect,
+  type Screen,
+} from "./layout.ts";
 import { useOverlay, type ToScreen } from "./overlay.tsx";
 import { growth, PIXELS } from "./size.ts";
 
-/** Clear of the corner plates, in pixels. */
-const TAG_ROOM = { top: 146, bottom: 160 };
+const SIGN = { font: TAG.font.replace("12px", "13px"), height: 27, arrow: 20 };
 const PRICE_FONT = TAG.font.replace("12px", "11px");
 const NIGHT_FONT = TAG.font.replace("700 12px", "800 13px");
-type Hit = { box: Rect; selection: Selection };
+/** `look` is what to show for a sign, in place of selecting something. */
+type Hit = { box: Rect; selection?: Selection; look?: Point[] };
 let hits: Hit[] = [];
+let busy: Rect[] = [];
+
+/** What buttons on the board should not cover: tags, signs and the truck. */
+export const busyParts = (): readonly Rect[] => busy;
 
 /** What the label at this place on the screen stands for. */
-export const labelAt = ({ x, y }: Point): Selection | null =>
+export const labelAt = ({ x, y }: Point): Omit<Hit, "box"> | null =>
   hits.find(
     ({ box }) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1,
-  )?.selection ?? null;
+  ) ?? null;
 
 const widths = new Map<string, number>();
 
@@ -64,9 +76,10 @@ function pill(
   box: Rect,
   fill: string,
   edge: string,
+  round = 5,
 ) {
   brush.beginPath();
-  brush.roundRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, 5);
+  brush.roundRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, round);
   brush.fillStyle = fill;
   brush.fill();
   brush.lineWidth = 1.5;
@@ -86,14 +99,20 @@ type Scene = {
   selection: Selection | null;
   plan: Plan;
 };
-type Tag = { at: Point; text: string; fill: string; color: string; up: number };
-/** A line as the crow flies. The way there is up to the player. */
-type Flight = { from: Point; to: Point; color: string };
+type Tag = {
+  at: Point;
+  text: string;
+  fill: string;
+  color: string;
+  up: number;
+  /** Shown with an arrow when the place is out of sight. */
+  sign?: { text: string; look: Point[] };
+};
 type Extras = {
-  flights: Flight[];
   tags: Tag[];
   nights: { at: Point; ways: Night[] }[];
   picked: Point | null;
+  truck: Point | null;
   /** What is written under each name, and where. */
   jobs: Map<CityId, { text: string; box: Rect }>;
 };
@@ -107,16 +126,16 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
   const target = player.job?.to ?? player.runTo;
   const last = plan.at(-1);
 
-  const flights: Flight[] = [];
-  const flight = (from: SpotId, to: SpotId, color: string) =>
-    flights.push({ from: spotAt(from), to: spotAt(to), color });
-  if (target && player.at) flight(player.at, target, mine);
-  if (offer) flight(offer.from, offer.to, INK);
-
   const sideOf = (spot: SpotId) =>
     print().names.find(({ city }) => city === spot)?.side;
   const tags: Tag[] = [];
-  const tag = (spot: SpotId, text: string, fill: string, color: string) =>
+  const tag = (
+    spot: SpotId,
+    text: string,
+    fill: string,
+    color: string,
+    from?: SpotId | null,
+  ) =>
     tags.push({
       at: spotAt(spot),
       text,
@@ -124,6 +143,7 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
       color,
       // On the other side from the name.
       up: sideOf(spot)?.startsWith("above") ? -26 : 26,
+      ...(from && { sign: { text: spot, look: [spotAt(from), spotAt(spot)] } }),
     });
   if (target)
     tag(
@@ -131,9 +151,10 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
       player.job ? `Deliver ${money(player.job.pay)}` : "Finish!",
       mine,
       "#fff",
+      player.at,
     );
   if (offer && offer.to !== target)
-    tag(offer.to, `Pays ${money(offer.pay)}`, INK, "#fff");
+    tag(offer.to, `Pays ${money(offer.pay)}`, INK, "#fff", offer.from);
   if (last && last.spot !== target) {
     const dots = plural(plan.length, "dot");
     const day =
@@ -151,10 +172,10 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
     ]),
   );
   return {
-    flights,
     tags,
     nights,
     picked: picked === null ? null : spotAt(picked),
+    truck: player.at ? spotAt(player.at) : null,
     jobs: new Map(
       [...print().jobs(texts)].map(([city, box]) => [
         city,
@@ -176,29 +197,15 @@ function draw(
   screen: Screen,
   zoom: number,
   game: GameState,
-  { flights, tags, nights, picked, jobs }: Extras,
+  { tags, nights, picked, truck, jobs }: Extras,
+  room: Rect,
+  plates: readonly Rect[],
 ) {
   const onScreen = (box: Rect) =>
     box.x1 > 0 && box.y1 > 0 && box.x0 < screen.width && box.y0 < screen.height;
   hits = [];
   brush.textBaseline = "middle";
   brush.lineJoin = "round";
-
-  for (const { from, to, color } of flights) {
-    const [a, b] = [toScreen(from), toScreen(to)];
-    brush.beginPath();
-    brush.moveTo(a.x, a.y);
-    brush.lineTo(b.x, b.y);
-    brush.setLineDash([2, 8]);
-    brush.lineCap = "round";
-    brush.lineWidth = 5;
-    brush.strokeStyle = PAPER;
-    brush.stroke();
-    brush.lineWidth = 3;
-    brush.strokeStyle = color;
-    brush.stroke();
-    brush.setLineDash([]);
-  }
 
   /** Draws around a place at the size the map has there. Boxes and texts are
    * as laid out, and what is under a tap is noted as it shows. */
@@ -271,31 +278,29 @@ function draw(
       write(city, box, styleOf(city).font, INK),
     );
 
-  for (const { at, text, fill, color, up } of tags) {
+  const taken: Rect[] = [];
+  for (const { at, text, fill, color, up, sign } of tags) {
     const point = toScreen(at);
-    const width = tagWidth(text);
-    // Kept on the screen, so it shows the way to a place that is not.
-    const keep = (value: number, low: number, high: number) =>
-      Math.max(low, Math.min(high, value));
-    const roomy = screen.height > TAG_ROOM.top + TAG_ROOM.bottom + 200;
-    const box = boxAround(
-      {
-        x: keep(point.x, width / 2 + 6, screen.width - width / 2 - 6),
-        y: keep(
-          point.y - up,
-          roomy ? TAG_ROOM.top : 80,
-          screen.height - (roomy ? TAG_ROOM.bottom : 80),
-        ),
-      },
-      width,
-      TAG.height,
-    );
+    const half = tagWidth(text) / 2;
+    const x = Math.max(half + 6, Math.min(screen.width - half - 6, point.x));
+    const box = boxAround({ x, y: point.y - up }, half * 2, TAG.height);
+    if (sign && !inSight(point, box, screen, plates)) {
+      const width = measure(SIGN.font, sign.text) + SIGN.arrow + 26;
+      const needs = { width, height: SIGN.height };
+      const there = signFor(point, needs, room, [...plates, ...taken]);
+      taken.push(there);
+      hits.unshift({ box: there, look: sign.look });
+      drawSign(brush, there, point, sign.text, fill, color);
+      continue;
+    }
+    taken.push(box);
     pill(brush, box, fill, PAPER);
     brush.font = TAG.font;
     brush.fillStyle = color;
     brush.textAlign = "center";
-    brush.fillText(text, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2 + 1);
+    brush.fillText(text, x, point.y - up + 1);
   }
+  busy = truck ? [...taken, boxAround(toScreen(truck), 50, 36)] : taken;
   nights.forEach(({ at, ways }, i) => night(brush, toScreen(at), i + 1, ways));
   if (picked) {
     const { x, y } = toScreen(picked);
@@ -305,6 +310,37 @@ function draw(
     brush.strokeStyle = INK;
     brush.stroke();
   }
+}
+
+/** A name with an arrow toward `place`. */
+function drawSign(
+  brush: CanvasRenderingContext2D,
+  box: Rect,
+  place: Point,
+  text: string,
+  fill: string,
+  color: string,
+) {
+  const middle = (box.y0 + box.y1) / 2;
+  pill(brush, box, fill, "#fff", SIGN.height / 2);
+  brush.font = SIGN.font;
+  brush.fillStyle = color;
+  brush.textAlign = "left";
+  brush.fillText(text, box.x0 + SIGN.arrow + 13, middle + 1);
+  brush.save();
+  brush.translate(box.x0 + SIGN.arrow, middle);
+  brush.rotate(Math.atan2(place.y - middle, place.x - (box.x0 + box.x1) / 2));
+  brush.beginPath();
+  brush.moveTo(-6, 0);
+  brush.lineTo(6, 0);
+  brush.moveTo(1, -5);
+  brush.lineTo(6, 0);
+  brush.lineTo(1, 5);
+  brush.lineWidth = 2.4;
+  brush.lineCap = "round";
+  brush.strokeStyle = color;
+  brush.stroke();
+  brush.restore();
 }
 
 /** Numbered, and in the colors of everyone who could be paid. */
@@ -360,7 +396,16 @@ export function Labels({ game, seat, selection, plan }: Scene) {
     const brush = element.getContext("2d")!;
     brush.setTransform(sharp, 0, 0, sharp, 0, 0);
     brush.clearRect(0, 0, screen.width, screen.height);
-    draw(brush, toScreen, screen, zoom, game, extras);
+    draw(
+      brush,
+      toScreen,
+      screen,
+      zoom,
+      game,
+      extras,
+      roomOn(element),
+      platesOver(element),
+    );
   });
   return <canvas ref={canvas} className="labels" aria-hidden="true" />;
 }

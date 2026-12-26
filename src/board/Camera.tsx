@@ -7,6 +7,7 @@ import {
   dayView,
   frame,
   inSight,
+  MARGIN,
   shiftFor,
   TILT,
   type Covered,
@@ -24,6 +25,19 @@ const CORNERS = [
   { x: BOARD.x0, y: BOARD.y0 },
   { x: BOARD.x1, y: BOARD.y1 },
 ];
+
+/** How far the plates at the bottom reach into the view, past the room that
+ * `frame` leaves there anyway. */
+function underPlates(height: number): number {
+  const plates = [...document.querySelectorAll(".bottom .plate")];
+  const top = Math.min(
+    height,
+    ...plates.map((plate) => plate.getBoundingClientRect().top),
+  );
+  return Math.max(0, height - top - MARGIN.y + TAG_ROOM);
+}
+/** For the tag on a place, in pixels. */
+const TAG_ROOM = 40;
 
 type View = { target: Vector3; distance: number };
 
@@ -77,7 +91,10 @@ export function Camera(props: {
 
   const show = useCallback(
     (points: readonly Point[], keepZoom: boolean) => {
-      const { center, distance } = frame(points, size, covered);
+      const { center, distance } = frame(points, size, {
+        right: covered.right,
+        bottom: Math.max(covered.bottom, underPlates(size.height)),
+      });
       const now = camera.position.distanceTo(controls.current!.target);
       glideTo({
         target: new Vector3(...toWorld(center)),

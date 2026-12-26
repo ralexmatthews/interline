@@ -6,7 +6,8 @@ import { ownerOf, type GameState, type Night } from "../engine/index.ts";
 import { playerColor } from "../ui/colors.ts";
 import { listOf, money, nameOf, plural } from "../ui/describe.ts";
 import { Shield } from "../ui/Shield.tsx";
-import { placeStacks, type Rect } from "./layout.ts";
+import { busyParts } from "./Labels.tsx";
+import { placeStacks, platesOver } from "./layout.ts";
 import { lookAt } from "./look.ts";
 import { useOverlay } from "./overlay.tsx";
 
@@ -116,21 +117,6 @@ function itemFor(token: Token, game: GameState): Item {
   }
 }
 
-/** The parts of the board under a plate or message. */
-function platesOver(layer: HTMLElement): Rect[] {
-  const { left, top } = layer.getBoundingClientRect();
-  const plates = layer.closest(".game")!.querySelectorAll(".plate");
-  return [...plates].map((plate) => {
-    const box = plate.getBoundingClientRect();
-    return {
-      x0: box.left - left,
-      x1: box.right - left,
-      y0: box.top - top,
-      y1: box.bottom - top,
-    };
-  });
-}
-
 /** Everything to press on the board, and money rising from it. */
 export function Tokens(props: {
   game: GameState;
@@ -157,7 +143,7 @@ export function Tokens(props: {
     const placed = placeStacks(
       buttons,
       screen,
-      platesOver(layer.current!),
+      [...platesOver(layer.current!), ...busyParts()],
       GAP,
       sides.current,
     );

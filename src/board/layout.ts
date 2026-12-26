@@ -101,3 +101,74 @@ export function crowd(taken: Rect[] = []) {
     force: (box: Rect): void => void taken.push(box),
   };
 }
+
+const holds = (box: Rect, { x, y }: Point): boolean =>
+  x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
+
+/** Whether a place and the tag on it are on the screen, clear of plates. */
+export const inSight = (
+  place: Point,
+  tag: Rect,
+  { width, height }: Screen,
+  plates: readonly Rect[],
+): boolean =>
+  holds({ x0: 10, y0: 10, x1: width - 10, y1: height - 10 }, place) &&
+  plates.every((plate) => !holds(plate, place) && overlap(plate, tag) === 0);
+
+/**
+ * Where to put a sign for a place that is out of sight: near the edge of
+ * `room`, on the way there from the middle, and clear of what is `taken`.
+ */
+export function signFor(
+  place: Point,
+  { width, height }: Screen,
+  room: Rect,
+  taken: readonly Rect[],
+): Rect {
+  const middle = {
+    x: (room.x0 + room.x1) / 2,
+    y: (room.y0 + room.y1) / 2,
+  };
+  const [dx, dy] = [place.x - middle.x, place.y - middle.y];
+  const across = Math.max(0, (room.x1 - room.x0 - width) / 2);
+  const down = Math.max(0, (room.y1 - room.y0 - height) / 2);
+  const far = Math.min(
+    1,
+    dx === 0 ? 1 : across / Math.abs(dx),
+    dy === 0 ? 1 : down / Math.abs(dy),
+  );
+  const at = (part: number) =>
+    boxAround(
+      { x: middle.x + dx * part, y: middle.y + dy * part },
+      width,
+      height,
+    );
+  for (let part = far; part > 0; part -= far / 60)
+    if (taken.every((other) => overlap(other, at(part)) === 0)) return at(part);
+  return at(far);
+}
+
+/** The parts of the board under a plate or message. */
+export function platesOver(layer: HTMLElement): Rect[] {
+  const plates = layer.closest(".game")!.querySelectorAll(".plate");
+  return [...plates].map((plate) => rectOn(layer, plate));
+}
+
+/** What the notch and the corners of a phone leave free. */
+export function roomOn(layer: HTMLElement): Rect {
+  const game = layer.closest(".game")!;
+  const top = rectOn(layer, game.querySelector(".top")!);
+  const bottom = rectOn(layer, game.querySelector(".bottom")!);
+  return { ...top, y1: bottom.y1 };
+}
+
+function rectOn(layer: HTMLElement, element: Element): Rect {
+  const { left, top } = layer.getBoundingClientRect();
+  const box = element.getBoundingClientRect();
+  return {
+    x0: box.left - left,
+    y0: box.top - top,
+    x1: box.right - left,
+    y1: box.bottom - top,
+  };
+}
