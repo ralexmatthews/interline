@@ -2,6 +2,7 @@
 // the local network, so real phones can join.
 import { spawn } from "node:child_process";
 
+const VITE = "node_modules/vite/bin/vite.js";
 const port = process.env.SERVER_PORT ?? "8788";
 const env = { ...process.env, SERVER_PORT: port };
 
@@ -10,7 +11,8 @@ const children = [
     env: { ...env, PORT: port },
     stdio: "inherit",
   }),
-  spawn("pnpm", ["exec", "vite", "--host", ...process.argv.slice(2)], {
+  // Not through pnpm, which would live on when this is stopped.
+  spawn(process.execPath, [VITE, "--host", ...process.argv.slice(2)], {
     env,
     stdio: "inherit",
   }),

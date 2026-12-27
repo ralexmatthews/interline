@@ -918,6 +918,8 @@ button.message {
 /* The game on a big screen. Sizes follow the screen, to be read from the
  * couch. */
 .tv {
+  /* As in BoardView, which keeps the map clear of the tickets. */
+  --tickets: clamp(254px, 27vh, 430px);
   font-size: clamp(14px, 1.9vh, 30px);
 }
 
@@ -943,7 +945,6 @@ button.message {
   gap: 4px;
 }
 
-/* As wide as in BoardView, which keeps the map clear of it. */
 .tv aside {
   position: absolute;
   top: 8px;
@@ -952,7 +953,7 @@ button.message {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  width: 254px;
+  width: var(--tickets);
   /* For the yellow edge. */
   padding: 4px;
   overflow-y: auto;
@@ -997,8 +998,14 @@ button.message {
 
 .ticket .has {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
+  gap: 0 8px;
+}
+
+.ticket small {
+  white-space: nowrap;
 }
 
 .ticket .has b {
@@ -1012,7 +1019,7 @@ button.message {
 
 .tv .top,
 .tv .bottom {
-  right: 270px;
+  right: calc(var(--tickets) + 16px);
 }
 
 .tv .messages {
@@ -1020,13 +1027,13 @@ button.message {
 }
 
 .tv .news {
-  right: 270px;
+  right: calc(var(--tickets) + 16px);
 }
 
 @media (min-width: 761px) {
   /* In the middle of the map, as there is nothing left to follow on it. */
   .tv .sheet {
-    right: calc(50% + 135px);
+    right: calc(50% + var(--tickets) / 2 + 8px);
     width: max-content;
     max-width: 90vh;
     translate: 50% 0;

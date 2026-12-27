@@ -27,8 +27,9 @@ const SEEN = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
  * right of wide ones. */
 const NARROW = 760;
 const SHEET = { share: 0.52, width: 412 };
-/** The players' tickets on a big screen, as wide as in the stylesheet. */
-const TICKETS = 270;
+/** How wide the players' tickets on a big screen are, as in the stylesheet. */
+const tickets = (): number =>
+  16 + Math.min(430, Math.max(254, window.innerHeight * 0.27));
 
 const EVERYTHING: readonly Point[] = [...SPOTS.values()];
 
@@ -104,7 +105,7 @@ export function BoardView({
     game.phase.kind === "turn" && follows ? spotAt(player.at!) : null;
   const covered = useMemo(() => {
     if (everyone && window.innerWidth > NARROW)
-      return { right: TICKETS, bottom: 0 };
+      return { right: tickets(), bottom: 0 };
     if (!sheet) return { right: 0, bottom: 0 };
     return window.innerWidth <= NARROW
       ? { right: 0, bottom: window.innerHeight * SHEET.share }

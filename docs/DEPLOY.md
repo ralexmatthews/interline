@@ -10,6 +10,8 @@ pnpm dev:mp
 
 This starts the server on port 8788, and Vite, which prints its address on your network. Open that address on the big screen and on the phones. Use it on the big screen too, not `localhost`: the QR code points to whatever address the big screen is on.
 
+Vite runs once per project. To have this next to `pnpm dev`, use `pnpm dev:mp --bypass-lock`.
+
 Rooms are lost when the server stops. To keep them:
 
 ```sh

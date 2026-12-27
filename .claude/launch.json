@@ -16,7 +16,13 @@
     {
       "name": "online",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev:mp", "--port", "5183", "--strictPort"],
+      "runtimeArgs": [
+        "dev:mp",
+        "--bypass-lock",
+        "--port",
+        "5183",
+        "--strictPort"
+      ],
       "port": 5183
     }
   ]
