@@ -38,7 +38,7 @@ async function host(manager: RoomManager) {
     send: (msg) => void got.push(msg),
     bye: (reason) => void got.push({ t: "bye", reason }),
   };
-  const auth = { kind: "host", token: hostToken } as const;
+  const auth = { kind: "host", token: hostToken! } as const;
   expect(await manager.attach(code, client, auth)).toBeNull();
   return { code, client, got };
 }

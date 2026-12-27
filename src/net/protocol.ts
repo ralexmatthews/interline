@@ -55,6 +55,9 @@ export type RoomView = {
   seats: SeatView[];
   /** As `redact` leaves it. Null in the lobby. */
   game: GameState | null;
+  /** A big screen hosts this room. Without one everyone is on a phone, and
+   * `leaderOf` says who runs the lobby. */
+  tv: boolean;
   hostConnected: boolean;
   /** For the host and everyone seated, so that any of them can bring back a
    * lost TV. */
@@ -90,7 +93,7 @@ export type ClientMsg =
   | { t: "leaveSeat" }
   | { t: "reclaimSeat"; rejoinCode: string }
   | { t: "reclaimHost"; rejoinCode: string }
-  /** For the host, in the lobby. */
+  /** For whoever runs the lobby. */
   | { t: "addBot" }
   /** `rev` is the room it was picked in, as seats move up. */
   | { t: "removeSeat"; seat: number; rev: number }
@@ -144,8 +147,10 @@ export type ServerMsg =
   | { t: "pong"; n: number }
   | { t: "bye"; reason: ByeReason };
 
-// The HTTP API.
-export type CreateRoomResponse = { code: string; hostToken: string };
+// The HTTP API. A room gets a big screen unless it is asked for without one.
+export const NEW_ROOM_PATH = { tv: "/api/rooms", phones: "/api/rooms?tv=no" };
+/** `hostToken` is null without a big screen. */
+export type CreateRoomResponse = { code: string; hostToken: string | null };
 export type RoomInfoResponse = {
   code: string;
   status: RoomStatus;

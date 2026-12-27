@@ -51,12 +51,17 @@ export function Together() {
   const online = useSyncExternalStore(watchOnline, () => navigator.onLine);
   const [making, setMaking] = useState(false);
   const { host, open, forgetLast } = net.getState();
+  const make = async (as: "tv" | "phones") => {
+    setMaking(true);
+    await host(as);
+    setMaking(false);
+  };
   return (
     <section>
       <h2>Play together</h2>
       <p className="quiet">
-        One screen shows the map, like a TV or a laptop. Everyone plays on their
-        own phone.
+        Everyone plays on their own phone. A TV or a laptop can show the map for
+        all to see.
       </p>
       {!online && <p className="warning">This needs a connection.</p>}
       {last && (
@@ -73,11 +78,14 @@ export function Together() {
         <button
           className="wide"
           disabled={making || !online}
-          onClick={async () => {
-            setMaking(true);
-            await host();
-            setMaking(false);
-          }}
+          onClick={() => make("phones")}
+        >
+          Phones only
+        </button>
+        <button
+          className="wide"
+          disabled={making || !online}
+          onClick={() => make("tv")}
         >
           Host on this screen
         </button>

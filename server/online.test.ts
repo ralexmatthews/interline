@@ -4,6 +4,7 @@ import { createNet } from "../src/app/netStore.ts";
 import { memoryStorage } from "../src/app/testStorage.ts";
 import { waysBetween } from "../src/engine/index.ts";
 import type { SocketLike } from "../src/net/client.ts";
+import { leaderOf } from "../src/net/leader.ts";
 import { WS_PATH } from "../src/net/protocol.ts";
 import { startServer, type RunningServer } from "./index.ts";
 import { createMemoryRoomStore } from "./store/memory.ts";
@@ -71,7 +72,7 @@ const until = (test: () => unknown) =>
 async function party() {
   await serve();
   const tv = device();
-  await tv.net().host();
+  await tv.net().host("tv");
   await until(() => tv.net().role).toBe("host");
   const { code } = tv.net().room!;
   expect(tv.path()).toBe(`/tv/${code}`);
@@ -116,6 +117,32 @@ describe("the app, online", () => {
     expect(tv.play()).toMatchObject({ seat: null, plans: [[], []] });
     expect(tv.play().log).toEqual(ann.play().log);
     expect(tv.play().floats).toHaveLength(1);
+  });
+
+  it("starts a room for phones only on one of them", async () => {
+    await serve();
+    const ann = device();
+    await ann.net().host("phones");
+    await until(() => ann.net().role).toBe("view");
+    const { code, tv } = ann.net().room!;
+    expect(tv).toBe(false);
+    expect(ann.path()).toBe(`/r/${code}`);
+    ann.net().send({ t: "join", name: "Ann" });
+    await until(() => ann.net().role).toBe("seat");
+    const bo = device(`/r/${code}`);
+    await until(() => bo.net().role).toBe("view");
+    bo.net().send({ t: "join", name: "Bo" });
+    await until(() => bo.net().role).toBe("seat");
+
+    // Bo can go on alone while Ann's phone is gone.
+    expect(leaderOf(bo.net().room!.seats)).toBe(0);
+    ann.net().leave();
+    await until(() => leaderOf(bo.net().room!.seats)).toBe(1);
+    bo.net().send({ t: "start" });
+    await until(() => bo.play().game?.phase.kind).toBe("chooseStart");
+    ann.net().open(ann.net().last!);
+    await until(() => ann.play().game?.phase.kind).toBe("chooseStart");
+    expect(ann.play().seat).toBe(0);
   });
 
   it("goes on where it was after a lost signal and a reload", async () => {
@@ -180,7 +207,7 @@ describe("the app, online", () => {
     phone.net().send({ t: "start" });
     expect(phone.net().error).toContain("Not connected");
     await server.shutdown();
-    await phone.net().host();
+    await phone.net().host("phones");
     expect(phone.net().error).toContain("cannot be reached");
     expect(phone.net().route).toEqual({ kind: "local" });
   });

@@ -5,13 +5,14 @@ import {
   type RoomSocketOptions,
   type SocketState,
 } from "../net/client.ts";
-import type {
-  Auth,
-  ClientMsg,
-  CreateRoomResponse,
-  Role,
-  RoomView,
-  ServerMsg,
+import {
+  NEW_ROOM_PATH,
+  type Auth,
+  type ClientMsg,
+  type CreateRoomResponse,
+  type Role,
+  type RoomView,
+  type ServerMsg,
 } from "../net/protocol.ts";
 import {
   navigate,
@@ -38,13 +39,14 @@ export type NetStore = {
   awaySince: Record<number, number>;
   /** Why something just asked for did not happen. */
   error: string | null;
-  /** By seat, once the host has asked to see them. */
+  /** By seat, once this device has asked to see them. */
   codes: (string | null)[] | null;
   /** The last room this device was in. */
   last: OnlineRoute | null;
 
-  /** Makes a room, with this device as its big screen. */
-  host: () => Promise<void>;
+  /** Makes a room, with this device as its big screen, or without one and with
+   * this device as the first phone. */
+  host: (as: "tv" | "phones") => Promise<void>;
   open: (route: NetRoute) => void;
   leave: () => void;
   /** Connects again after the connection was closed for a reason. */
@@ -104,10 +106,10 @@ export function createNet(options: NetOptions): {
     ...OUTSIDE,
     last: sessions.last(),
 
-    host: async () => {
+    host: async (as) => {
       set({ error: null });
       try {
-        const response = await fetch("/api/rooms", { method: "POST" });
+        const response = await fetch(NEW_ROOM_PATH[as], { method: "POST" });
         if (response.status === 429)
           return set({
             error: "Too many new rooms were made. Try again in ten minutes.",
@@ -115,6 +117,7 @@ export function createNet(options: NetOptions): {
         if (!response.ok) throw new Error(response.statusText);
         const { code, hostToken } =
           (await response.json()) as CreateRoomResponse;
+        if (hostToken === null) return get().open({ kind: "seat", code });
         sessions.setToken(code, "host", hostToken);
         get().open({ kind: "tv", code });
       } catch {

@@ -4,7 +4,7 @@ import { BoardView } from "../board/BoardView.tsx";
 import { distance } from "../data/highwayMap.ts";
 import { highwaysOf, type GameState, type Player } from "../engine/index.ts";
 import type { RoomView, SeatView } from "../net/protocol.ts";
-import { addressOf, ReclaimForm } from "./Codes.tsx";
+import { addressOf, ReclaimForm, SeatCodes } from "./Codes.tsx";
 import { playerColor } from "./colors.ts";
 import { ShowScore } from "./Corners.tsx";
 import { money, plural } from "./describe.ts";
@@ -16,8 +16,6 @@ import { Sheet } from "./Sheet.tsx";
 /** For the host: what it takes to get anyone back in. */
 function RoomPanel({ room }: { room: RoomView }) {
   const isHost = useNet((s) => s.role === "host");
-  const codes = useNet((s) => s.codes);
-  const { send, leave } = net.getState();
   return (
     <div className="plate room-panel">
       <p>
@@ -28,30 +26,17 @@ function RoomPanel({ room }: { room: RoomView }) {
           <p>
             Host code <b>{room.hostRejoinCode}</b>
           </p>
-          {codes ? (
-            <ul>
-              {room.seats.map(
-                ({ name }, seat) =>
-                  codes[seat] && (
-                    <li key={seat}>
-                      {name}'s seat code <b>{codes[seat]}</b>
-                    </li>
-                  ),
-              )}
-            </ul>
-          ) : (
-            <button onClick={() => send({ t: "revealCodes" })}>
-              Show everyone's seat code
-            </button>
-          )}
+          <SeatCodes room={room} />
         </>
       ) : (
-        <>
-          <p className="quiet">Is this the host's screen?</p>
-          <ReclaimForm place="host" />
-        </>
+        room.tv && (
+          <>
+            <p className="quiet">Is this the host's screen?</p>
+            <ReclaimForm place="host" />
+          </>
+        )
       )}
-      <button onClick={leave}>Back to the menu</button>
+      <button onClick={net.getState().leave}>Back to the menu</button>
     </div>
   );
 }

@@ -31,8 +31,8 @@ export function testCtx(edit: Partial<RoomCtx> = {}): RoomCtx {
 }
 
 /** A room that things can be done to one after another. */
-export function testRoom(ctx = testCtx()) {
-  let { room } = createRoom("ABCD", ctx);
+export function testRoom(ctx = testCtx(), tv = true) {
+  let { room } = createRoom("ABCD", ctx, tv);
   const run = (
     caller: Caller,
     cmd: RoomCmd,

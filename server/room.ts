@@ -15,6 +15,7 @@ import type { BotStyle } from "../src/bots/styles.ts";
 import { mapFingerprint, type SpotId } from "../src/data/highwayMap.ts";
 import { MAX_PLAYERS, MIN_PLAYERS } from "../src/engine/index.ts";
 import { normalizeDigits } from "../src/net/codes.ts";
+import { leaderOf } from "../src/net/leader.ts";
 import {
   HOST_CODE_DIGITS,
   SEAT_CODE_DIGITS,
@@ -82,16 +83,17 @@ export type RoomResult =
 export function createRoom(
   code: string,
   ctx: RoomCtx,
-): { room: RoomData; hostToken: string } {
-  const hostToken = ctx.newToken();
+  tv = true,
+): { room: RoomData; hostToken: string | null } {
+  const hostToken = tv ? ctx.newToken() : null;
   const room: RoomData = {
     v: ROOM_DATA_VERSION,
     code,
     createdAt: ctx.now,
     updatedAt: ctx.now,
     rev: 1,
-    hostTokenHash: ctx.hash(hostToken),
-    hostRejoinCode: ctx.newRejoinCode(HOST_CODE_DIGITS),
+    hostTokenHash: hostToken && ctx.hash(hostToken),
+    hostRejoinCode: tv ? ctx.newRejoinCode(HOST_CODE_DIGITS) : null,
     seats: [],
     table: null,
     map: null,
@@ -107,6 +109,10 @@ export function statusOf({ v, table, map }: RoomData): RoomStatus {
     return "incompatible";
   return table.game.phase.kind === "gameOver" ? "over" : "playing";
 }
+
+/** Whether a big screen hosts the room. */
+export const hasTv = ({ hostTokenHash }: RoomData): boolean =>
+  hostTokenHash !== null;
 
 /** Whether a bot is playing for the person in this seat. */
 export const hasStandIn = ({ seats, table }: RoomData, seat: number): boolean =>
@@ -178,6 +184,17 @@ export function reduceRoom(
   const inLobby = status === "lobby";
   const isHost = caller.kind === "host";
   const mine = caller.kind === "seat" ? caller.seat : null;
+  const leads = (): boolean =>
+    isHost ||
+    (!hasTv(room) &&
+      mine !== null &&
+      mine ===
+        leaderOf(
+          seats.map(({ bot }, seat) => ({
+            kind: bot === null ? "human" : "bot",
+            connected: ctx.awayFor(seat) === null,
+          })),
+        ));
 
   const unchanged = (reply?: Reply): RoomResult => ({ ok: true, room, reply });
   const change = (
@@ -230,7 +247,7 @@ export function reduceRoom(
       return change({ seats: seats.toSpliced(mine, 1) });
 
     case "addBot": {
-      if (!isHost) return HOST_ONLY;
+      if (!leads()) return HOST_ONLY;
       if (!inLobby) return STARTED;
       if (seats.length >= MAX_PLAYERS) return FULL;
       const names = seats.map(({ name }) => name);
@@ -244,7 +261,7 @@ export function reduceRoom(
     }
 
     case "removeSeat":
-      if (!isHost) return HOST_ONLY;
+      if (!leads()) return HOST_ONLY;
       if (!inLobby) return STARTED;
       if (cmd.rev !== room.rev)
         return fail("bad_message", "The seats just changed. Try again.");
@@ -252,7 +269,7 @@ export function reduceRoom(
       return change({ seats: seats.toSpliced(cmd.seat, 1) });
 
     case "start": {
-      if (!isHost) return HOST_ONLY;
+      if (!leads()) return HOST_ONLY;
       if (!inLobby) return STARTED;
       if (seats.length < MIN_PLAYERS)
         return fail("too_few_players", `It takes ${MIN_PLAYERS} to play`);

@@ -1,6 +1,7 @@
 import { WebSocket } from "ws";
 import { decide, newMemories } from "../../src/bots/decide.ts";
 import {
+  NEW_ROOM_PATH,
   PROTOCOL_VERSION,
   WS_PATH,
   type Auth,
@@ -15,12 +16,24 @@ type Message<T extends ServerMsg["t"]> = Extract<ServerMsg, { t: T }>;
 
 const TIMEOUT_MS = 5_000;
 
-export async function makeRoom({
-  port,
-}: RunningServer): Promise<CreateRoomResponse> {
-  const url = `http://localhost:${port}/api/rooms`;
+async function newRoom(
+  { port }: RunningServer,
+  as: keyof typeof NEW_ROOM_PATH,
+): Promise<CreateRoomResponse> {
+  const url = `http://localhost:${port}${NEW_ROOM_PATH[as]}`;
   return (await fetch(url, { method: "POST" })).json() as never;
 }
+
+/** With a big screen, which `hostToken` is for. */
+export async function makeRoom(
+  server: RunningServer,
+): Promise<{ code: string; hostToken: string }> {
+  const { code, hostToken } = await newRoom(server, "tv");
+  return { code, hostToken: hostToken! };
+}
+
+export const makePhoneRoom = (server: RunningServer) =>
+  newRoom(server, "phones");
 
 /** A device, over a real socket. */
 export class TestClient {

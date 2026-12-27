@@ -58,10 +58,12 @@ Hard requirements, whatever the stack:
 
 One big screen hosts a room and shows the map. Everyone else joins with a four-letter code and plays on their own phone. `/tv/CODE` is the big screen and `/r/CODE` a seat.
 
+A room can also be made for phones only. It has no host: `leaderOf` in `src/net/leader.ts` says who runs the lobby (the first person in who is connected), for the server and the app alike. Everyone who plays can show the seat codes. `/tv/CODE` only watches there.
+
 - **The server has the game.** The app sends what a person does, and shows what the server says. It never plays a step or a bot itself while online, and never writes the save of the game on the device.
 - `src/net/protocol.ts` is every message, for both sides. `schema.ts` checks them on the server, and does not compile if the two differ. When an old app could not understand a new server, raise `PROTOCOL_VERSION`.
 - `src/net/redact.ts` hides the seed and the kinds of bots, as anyone could work out the next jobs from them. Routes are only sent to the seat that drew them.
-- `server/room.ts` is pure, like the engine: what a room is, and what every command does to it. `rooms.ts` has the connections, timing and saving. When the shape of a room changes, raise `ROOM_DATA_VERSION`.
+- `server/room.ts` is pure, like the engine: what a room is, and what every command does to it. `rooms.ts` has the connections, timing and saving. When the shape of a room changes, raise `ROOM_DATA_VERSION`, unless rooms from before still fit it.
 - `src/app/netStore.ts` is the room and the connection, `onlineGame.ts` the game in it. `useGame.ts` hands the screens whichever game is on, so most of them do not know if it is online. `useViewer` is the seat of the person looking; never work it out from the game.
 - Seat codes (4 digits) and the host code (6) bring anyone back on another device. If someone is gone on their turn, others can let a bot play for them until they are back.
 - Replicas must stay at 1, as a room lives in one process.

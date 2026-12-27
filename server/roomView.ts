@@ -1,6 +1,6 @@
 import type { RoomView } from "../src/net/protocol.ts";
 import { redact } from "../src/net/redact.ts";
-import { hasStandIn, statusOf } from "./room.ts";
+import { hasStandIn, hasTv, statusOf } from "./room.ts";
 import type { RoomData } from "./roomTypes.ts";
 
 export type Viewer =
@@ -39,6 +39,7 @@ export function roomViewFor(
     game:
       playable &&
       redact(playable.game, seat !== null && standsIn[seat] ? null : seat),
+    tv: hasTv(room),
     hostConnected,
     hostRejoinCode: viewer.kind === "view" ? null : hostRejoinCode,
     you:

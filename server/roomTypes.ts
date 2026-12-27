@@ -2,7 +2,7 @@ import type { Table } from "../src/app/table.ts";
 import type { BotStyle } from "../src/bots/styles.ts";
 
 /** Raise it when `RoomData` or `Table` changes shape, so that rooms from before
- * are refused. */
+ * are refused. No need if those still fit, as when something can now be null. */
 export const ROOM_DATA_VERSION = 1;
 
 export type SeatData = {
@@ -25,8 +25,9 @@ export type RoomData = {
   updatedAt: number;
   /** Goes up with every change. An older one is never stored over a newer. */
   rev: number;
-  hostTokenHash: string;
-  hostRejoinCode: string;
+  /** Both are null in a room without a big screen. */
+  hostTokenHash: string | null;
+  hostRejoinCode: string | null;
   /** In turn order. */
   seats: SeatData[];
   /** Null until the game starts. A person whose player has a bot style has a

@@ -59,6 +59,7 @@ export const lobby = (edit: Partial<RoomView> = {}): RoomView => ({
   status: "lobby",
   seats: [],
   game: null,
+  tv: true,
   hostConnected: true,
   hostRejoinCode: null,
   you: null,

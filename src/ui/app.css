@@ -213,6 +213,29 @@ input.code {
   border-radius: 10px;
 }
 
+/* On a phone, for a room without a big screen. */
+.ask {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.ask > div {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.ask .qr {
+  width: 100%;
+  min-width: 0;
+}
+
+.ask .room-code {
+  font-size: 2.4em;
+}
+
 .room-code {
   font-size: 4em;
   font-weight: 800;

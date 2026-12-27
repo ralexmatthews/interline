@@ -8,7 +8,13 @@ import { WRONG_CODES } from "./config.ts";
 import { startServer, type RunningServer, type StartOptions } from "./index.ts";
 import { realClock, type Clock } from "./scheduler.ts";
 import { createMemoryRoomStore } from "./store/memory.ts";
-import { makeRoom, playSeat, takeSeat, TestClient } from "./testing/client.ts";
+import {
+  makePhoneRoom,
+  makeRoom,
+  playSeat,
+  takeSeat,
+  TestClient,
+} from "./testing/client.ts";
 import { way } from "./testing/rooms.ts";
 
 const running: RunningServer[] = [];
@@ -101,6 +107,36 @@ describe("a whole game", () => {
     }
   }, 60_000);
 
+  it("needs nothing but phones", async () => {
+    const store = createMemoryRoomStore();
+    const first = await serve({ store });
+    const { code, hostToken } = await makePhoneRoom(first);
+    expect(hostToken).toBeNull();
+    const ann = await takeSeat(first, code, "Ann");
+    const bo = await takeSeat(first, code, "Bo");
+    bo.client.send({ t: "start" });
+    expect((await bo.client.next("reject")).code).toBe("forbidden");
+    ann.client.send({ t: "start" });
+    await bo.client.roomWhere(({ status }) => status === "playing");
+    await first.shutdown();
+
+    const second = await serve({ store });
+    const phones = await Promise.all(
+      [ann, bo].map(({ token }) =>
+        TestClient.join(second, code, { kind: "seat", token }),
+      ),
+    );
+    phones.forEach((phone, i) => playSeat(phone, `phone-${i}`));
+    for (const phone of phones) {
+      await expect
+        .poll(() => phone.room!.status, { timeout: 50_000 })
+        .toBe("over");
+      expect(phone.room).toMatchObject({ tv: false, hostConnected: false });
+      expect(phone.got.filter(({ t }) => t === "reject")).toEqual([]);
+    }
+    expectSound(second.manager.peek(code)!.table!.game);
+  }, 60_000);
+
   it("goes on after a restart, from what was saved", async () => {
     const store = createMemoryRoomStore();
     const first = await serve({ store });
@@ -182,6 +218,20 @@ describe("the connection", () => {
     const { rejoinCode } = ann.client.room!.you!;
     other.send({ t: "reclaimSeat", rejoinCode });
     expect((await other.next("reject")).code).toBe("rate_limited");
+  });
+
+  it("shows seat codes to everyone who plays if there is no host", async () => {
+    const server = await serve();
+    const { code } = await makePhoneRoom(server);
+    const ann = await takeSeat(server, code, "Ann");
+    const bo = await takeSeat(server, code, "Bo");
+    bo.client.send({ t: "revealCodes" });
+    expect((await bo.client.next("codes")).codes).toEqual(
+      [ann, bo].map(({ client }) => client.room!.you!.rejoinCode),
+    );
+    const guest = await TestClient.join(server, code);
+    guest.send({ t: "revealCodes" });
+    expect((await guest.next("reject")).code).toBe("forbidden");
   });
 
   it("shows seat codes to the host alone", async () => {

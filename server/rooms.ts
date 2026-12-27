@@ -21,6 +21,7 @@ import {
 } from "./config.ts";
 import {
   createRoom,
+  hasTv,
   reduceRoom,
   statusOf,
   type RoomCmd,
@@ -183,7 +184,7 @@ export class RoomManager {
     return live;
   }
 
-  async create(): Promise<CreateRoomResponse> {
+  async create(tv = true): Promise<CreateRoomResponse> {
     const now = this.clock.now();
     this.made = this.made.filter((at) => at > now - NEW_ROOMS_MS);
     if (this.made.length >= NEW_ROOMS) throw new TooManyRoomsError();
@@ -195,7 +196,7 @@ export class RoomManager {
       this.reserved.add(code);
       try {
         if (await this.store.load(code)) continue;
-        const { room, hostToken } = createRoom(code, this.ctx(null));
+        const { room, hostToken } = createRoom(code, this.ctx(null), tv);
         await this.store.save(room);
         if (this.shuttingDown) throw new ShuttingDownError();
         this.open(room);
@@ -381,11 +382,12 @@ export class RoomManager {
       }
   }
 
-  /** For the host's screen. */
+  /** For the host's screen. Without one, for everyone who plays. */
   revealCodes(client: RoomClient): void {
     const session = this.sessions.get(client);
     const room = session?.live.room;
-    if (room && viewerOf(room, session.hash).kind === "host")
+    const may = room && (hasTv(room) ? "host" : "seat");
+    if (room && viewerOf(room, session.hash).kind === may)
       client.send({
         t: "codes",
         codes: room.seats.map(({ rejoinCode }) => rejoinCode),
@@ -394,7 +396,7 @@ export class RoomManager {
       client.send({
         t: "reject",
         code: "forbidden",
-        message: "Only the host can see seat codes",
+        message: "You cannot see the seat codes",
       });
   }
 

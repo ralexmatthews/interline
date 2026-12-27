@@ -25,7 +25,7 @@ export function createApp({
 
   app.post("/api/rooms", async (c) => {
     try {
-      return c.json(await manager.create());
+      return c.json(await manager.create(c.req.query("tv") !== "no"));
     } catch (error) {
       if (error instanceof ShuttingDownError)
         return c.json({ error: "The server is restarting" }, 503);

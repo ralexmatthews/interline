@@ -1,22 +1,23 @@
 import { useState } from "react";
 import { lastName, net, useNet } from "../app/useGame.ts";
 import { MAX_PLAYERS, MIN_PLAYERS } from "../engine/index.ts";
+import { leaderOf } from "../net/leader.ts";
 import {
   MAX_NAME_LENGTH,
   seatPlayerId,
   type RoomView,
 } from "../net/protocol.ts";
-import { addressOf, ReclaimForm } from "./Codes.tsx";
+import { addressOf, linkTo, ReclaimForm, SendLink } from "./Codes.tsx";
 import { playerColor } from "./colors.ts";
 import { Qr } from "./Qr.tsx";
 
 /** In turn order. */
 function Seats(props: {
   room: RoomView;
-  /** For the host. */
-  remove?: (seat: number) => void;
+  /** With buttons to remove people. */
+  leads?: boolean;
 }) {
-  const { room, remove } = props;
+  const { room, leads } = props;
   if (room.seats.length === 0)
     return <p className="quiet">Nobody is here yet.</p>;
   return (
@@ -31,8 +32,13 @@ function Seats(props: {
           {kind === "bot" && <small>Bot</small>}
           {!connected && <small>Away</small>}
           {seat === room.you?.seat && <small>You</small>}
-          {remove && (
-            <button aria-label={`Remove ${name}`} onClick={() => remove(seat)}>
+          {leads && seat !== room.you?.seat && (
+            <button
+              aria-label={`Remove ${name}`}
+              onClick={() =>
+                net.getState().send({ t: "removeSeat", seat, rev: room.rev })
+              }
+            >
               ×
             </button>
           )}
@@ -46,16 +52,19 @@ const Leave = () => (
   <button onClick={net.getState().leave}>Back to the menu</button>
 );
 
-const waiting = ({ hostConnected }: RoomView): string =>
-  hostConnected
+function waiting({ tv, hostConnected, seats }: RoomView): string | null {
+  if (!tv) {
+    const leader = seats[leaderOf(seats)];
+    return leader ? `The game starts when ${leader.name} is ready.` : null;
+  }
+  return hostConnected
     ? "The game starts when the host is ready."
     : "The host's screen is not connected.";
+}
 
-/** The big screen before the game: how to join, and who has. */
-export function BigLobby({ room }: { room: RoomView }) {
-  const isHost = useNet((s) => s.role === "host");
+/** For whoever runs the lobby. */
+function Setup({ room: { seats } }: { room: RoomView }) {
   const { send } = net.getState();
-  const { seats, code } = room;
   const missing =
     seats.length < MIN_PLAYERS
       ? `It takes ${MIN_PLAYERS} to play.`
@@ -63,14 +72,41 @@ export function BigLobby({ room }: { room: RoomView }) {
         ? "At least one person has to join."
         : null;
   return (
+    <>
+      <div className="row">
+        <button
+          disabled={seats.length >= MAX_PLAYERS}
+          onClick={() => send({ t: "addBot" })}
+        >
+          Add a bot
+        </button>
+        <button
+          className="primary wide"
+          disabled={missing !== null}
+          onClick={() => send({ t: "start" })}
+        >
+          Start
+        </button>
+      </div>
+      {missing && <p className="quiet">{missing}</p>}
+    </>
+  );
+}
+
+const JoinCode = ({ room }: { room: RoomView }) => (
+  <Qr text={linkTo(room)} label={`Code to join room ${room.code}`} />
+);
+
+/** The big screen before the game: how to join, and who has. */
+export function BigLobby({ room }: { room: RoomView }) {
+  const isHost = useNet((s) => s.role === "host");
+  const { seats, code, tv } = room;
+  return (
     <main className="menu big">
       <h1>Interline</h1>
       <div className="halves">
         <section className="invite">
-          <Qr
-            text={`${location.protocol}//${addressOf(room)}`}
-            label={`Code to join room ${code}`}
-          />
+          <JoinCode room={room} />
           <p>
             Scan this with your phone, or go to <b>{addressOf(room)}</b>
           </p>
@@ -80,32 +116,10 @@ export function BigLobby({ room }: { room: RoomView }) {
           <h2>
             Players <small>{`${seats.length} of ${MAX_PLAYERS}`}</small>
           </h2>
-          <Seats
-            room={room}
-            remove={
-              isHost
-                ? (seat) => send({ t: "removeSeat", seat, rev: room.rev })
-                : undefined
-            }
-          />
+          <Seats room={room} leads={isHost} />
           {isHost ? (
             <>
-              <div className="row">
-                <button
-                  disabled={seats.length >= MAX_PLAYERS}
-                  onClick={() => send({ t: "addBot" })}
-                >
-                  Add a bot
-                </button>
-                <button
-                  className="primary wide"
-                  disabled={missing !== null}
-                  onClick={() => send({ t: "start" })}
-                >
-                  Start
-                </button>
-              </div>
-              {missing && <p className="quiet">{missing}</p>}
+              <Setup room={room} />
               <p className="quiet">
                 Host code <b>{room.hostRejoinCode}</b>. Write it down, or see it
                 on any player's phone, to go on if this screen closes.
@@ -114,8 +128,12 @@ export function BigLobby({ room }: { room: RoomView }) {
           ) : (
             <>
               <p>{waiting(room)}</p>
-              <p className="quiet">Is this the host's screen?</p>
-              <ReclaimForm place="host" />
+              {tv && (
+                <>
+                  <p className="quiet">Is this the host's screen?</p>
+                  <ReclaimForm place="host" />
+                </>
+              )}
             </>
           )}
           <Leave />
@@ -160,8 +178,9 @@ function NameForm(props: {
 /** A phone before the game, with a seat or on its way to one. */
 export function SeatLobby({ room }: { room: RoomView }) {
   const { send } = net.getState();
-  const { you, seats, code } = room;
+  const { you, seats, code, tv } = room;
   const mine = you && seats[you.seat];
+  const leads = !tv && you !== null && you.seat === leaderOf(seats);
   const full = seats.length >= MAX_PLAYERS;
   return (
     <main className="menu">
@@ -190,9 +209,28 @@ export function SeatLobby({ room }: { room: RoomView }) {
       )}
       <section>
         <h2>Players</h2>
-        <Seats room={room} />
-        <p className="quiet">{waiting(room)}</p>
+        <Seats room={room} leads={leads} />
+        {leads ? (
+          <Setup room={room} />
+        ) : (
+          <p className="quiet">{waiting(room)}</p>
+        )}
       </section>
+      {!tv && mine && !full && (
+        <section>
+          <h2>Ask others to join</h2>
+          <div className="ask">
+            <JoinCode room={room} />
+            <div>
+              <p className="room-code">{code}</p>
+              <p className="quiet">
+                Scan this, or enter the code at {location.host}
+              </p>
+              <SendLink room={room} />
+            </div>
+          </div>
+        </section>
+      )}
       <div className="row">
         {mine && (
           <button onClick={() => send({ t: "leaveSeat" })}>
@@ -212,8 +250,10 @@ export function TakeSeat({ room }: { room: RoomView }) {
       <h1>Room {room.code}</h1>
       <section>
         <p>
-          This game has started. If one of these is your seat, enter its code.
-          The host can show it: tap the room's name on the big screen.
+          This game has started. If one of these is your seat, enter its code.{" "}
+          {room.tv
+            ? "The host can show it: tap the room's name on the big screen."
+            : "Anyone who plays can show it: tap the players at the top of the map."}
         </p>
         <Seats room={room} />
         <ReclaimForm place="seat" />

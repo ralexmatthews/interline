@@ -90,6 +90,63 @@ describe("the lobby", () => {
   });
 });
 
+describe("a room without a big screen", () => {
+  const phones = () => {
+    const table = testRoom(testCtx(), false);
+    for (const name of ["Ann", "Bo", "Cy"])
+      table.run(VIEW, { t: "join", name });
+    return table;
+  };
+  /** With these seats gone. */
+  const without = (...gone: number[]) =>
+    testCtx({ awayFor: (i) => (gone.includes(i) ? 100 : null) });
+  const setup = (rev: number) =>
+    [
+      { t: "addBot" },
+      { t: "removeSeat", seat: 2, rev },
+      { t: "start" },
+    ] as const;
+
+  it("is run by the first person in, and by nobody else", () => {
+    const table = phones();
+    for (const cmd of setup(table.room.rev)) {
+      expect(table.refusal(seat(1), cmd)).toBe("forbidden");
+      expect(table.refusal(VIEW, cmd)).toBe("forbidden");
+      expect(table.refusal(seat(0), cmd)).toBeNull();
+    }
+    table.run(seat(0), { t: "leaveSeat" });
+    // Everyone has moved up, so this is Bo.
+    table.run(seat(0), { t: "addBot" });
+    table.run(seat(0), { t: "start" });
+    expect(statusOf(table.room)).toBe("playing");
+  });
+
+  it("is run by the next one while the first is gone", () => {
+    const table = phones();
+    for (const cmd of setup(table.room.rev)) {
+      expect(table.refusal(seat(1), cmd, without(0))).toBeNull();
+      expect(table.refusal(seat(2), cmd, without(0))).toBe("forbidden");
+      expect(table.refusal(seat(2), cmd, without(0, 1))).toBeNull();
+    }
+  });
+
+  it("has no host to become", () => {
+    const table = phones();
+    expect(table.room).toMatchObject({
+      hostTokenHash: null,
+      hostRejoinCode: null,
+    });
+    for (const rejoinCode of ["", "null", "000000"])
+      expect(table.refusal(seat(0), { t: "reclaimHost", rejoinCode })).toBe(
+        "bad_code",
+      );
+    const presence = { seats: [true, true, true], hostConnected: false };
+    expect(
+      roomViewFor(table.room, { kind: "seat", seat: 0 }, presence),
+    ).toMatchObject({ tv: false, hostRejoinCode: null });
+  });
+});
+
 describe("playing", () => {
   const drive = (player: string, to: string, id = "x") =>
     ({ t: "action", id, action: { type: "drive", player, to } }) as const;
@@ -281,7 +338,7 @@ describe("coming back on another device", () => {
     const { hostRejoinCode, hostTokenHash } = table.room;
     const { reply } = table.run(seat(0), {
       t: "reclaimHost",
-      rejoinCode: hostRejoinCode,
+      rejoinCode: hostRejoinCode!,
     });
     expect(reply).toMatchObject({ role: "host", revokes: hostTokenHash });
     expect(table.refusal(VIEW, { t: "reclaimHost", rejoinCode: "" })).toBe(
