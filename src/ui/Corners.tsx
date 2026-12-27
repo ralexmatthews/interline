@@ -1,4 +1,5 @@
-import { isBotTurn, type Sheet } from "../app/store.ts";
+import type { Sheet } from "../app/shown.ts";
+import { isBotTurn } from "../app/table.ts";
 import { gameStore, usePlan } from "../app/useGame.ts";
 import { viewerOf } from "../app/view.ts";
 import { distance } from "../data/highwayMap.ts";

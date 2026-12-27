@@ -1,16 +1,10 @@
 import { useEffect } from "react";
 import { useStore } from "zustand";
-import { createGameStore, isBotTurn, type GameStore } from "./store.ts";
 import { readName, writeName } from "./name.ts";
 import type { Plan } from "./plan.ts";
+import { createGameStore, tableOf, type GameStore } from "./store.ts";
+import { pauseBefore } from "./table.ts";
 import { viewerOf } from "./view.ts";
-
-/** How long each move stays on screen before the next, in ms. */
-const GO_PAUSE = 120;
-/** Before auto drive sets off, so there is time to stop it. */
-const AUTO_PAUSE = 900;
-const BOT_DRIVE_PAUSE = 70;
-const BOT_PAUSE = 480;
 
 const refuse = () => {
   throw new Error("This browser blocks storage");
@@ -53,26 +47,16 @@ export function useGame<T>(selector: (store: GameStore) => T): T {
 /** Plays out bot turns and drives, one step at a time. */
 export function useAutoplay(): void {
   const game = useGame((s) => s.game);
-  const going = useGame((s) => s.going);
-  const last = useGame((s) => s.lastAction);
   const playing = useGame((s) => s.screen === "game");
+  const pause = useGame((s) => {
+    const table = tableOf(s);
+    return table && pauseBefore(table);
+  });
   useEffect(() => {
-    if (!game || !playing) return;
-    const bot = isBotTurn(game);
-    if (!going && !bot) return;
-    const { goStep, botStep } = gameStore.getState();
-    const timer = setTimeout(
-      going ? goStep : botStep,
-      going
-        ? last === "endDay"
-          ? AUTO_PAUSE
-          : GO_PAUSE
-        : last === "drive"
-          ? BOT_DRIVE_PAUSE
-          : BOT_PAUSE,
-    );
+    if (!game || !playing || pause === null) return;
+    const timer = setTimeout(gameStore.getState().step, pause);
     return () => clearTimeout(timer);
-  }, [game, going, last, playing]);
+  }, [game, playing, pause]);
 }
 
 const NO_PLAN: Plan = [];

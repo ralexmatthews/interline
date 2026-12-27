@@ -1,6 +1,6 @@
 import { endOf, totalsOf, type Plan } from "../app/plan.ts";
 import type { LogEntry } from "../app/save.ts";
-import { isBotTurn } from "../app/store.ts";
+import { isBotTurn } from "../app/table.ts";
 import { buysHere, type Selection } from "../app/tokens.ts";
 import {
   distance,

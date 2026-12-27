@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { isBotTurn } from "../app/store.ts";
+import { isBotTurn } from "../app/table.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import { forSale, viewerOf, type SaleOrder } from "../app/view.ts";
 import { linesOf } from "../board/geometry.ts";

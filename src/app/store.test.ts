@@ -3,7 +3,8 @@ import { spotAt } from "../data/highwayMap.ts";
 import { waysBetween, type PlayerSetup } from "../engine/index.ts";
 import { soldOut } from "../engine/testUtils.ts";
 import { SAVE_KEY } from "./save.ts";
-import { createGameStore, isBotTurn } from "./store.ts";
+import { createGameStore } from "./store.ts";
+import { isBotTurn } from "./table.ts";
 import { memoryStorage } from "./testStorage.ts";
 
 const person = (name: string): PlayerSetup => ({ name, bot: null });
@@ -139,7 +140,7 @@ describe("driving a route", () => {
     get().startGo();
     let steps = 0;
     while (get().going && steps < 50) {
-      get().goStep();
+      get().step();
       steps++;
     }
     expect(steps).toBe(8);
@@ -153,16 +154,16 @@ describe("driving a route", () => {
     const { get } = onRoad();
     get().addLeg(toKansasCity);
     get().startGo();
-    get().goStep();
+    get().step();
     get().select(null);
-    get().goStep();
+    get().step();
     expect(get().game!.players[0]!.at).toBe(toKansasCity[0]);
   });
 
   it("stops on delivery, for the next job", () => {
     const { get } = nearlyThere();
     get().startGo();
-    get().goStep();
+    get().step();
     expect(get()).toMatchObject({ going: false, sheet: null });
     expect(get().floats.at(-1)!.text).toBe("+$90,000");
     get().act({ type: "buyHighway", player: "p0", highway: "I-70" });
@@ -177,7 +178,7 @@ describe("driving a route", () => {
       const index = get().plans[0]!.length - 1;
       get().toggleBuy(index, "I-70");
       get().startGo();
-      for (let i = 0; i < 9 && get().going; i++) get().goStep();
+      for (let i = 0; i < 9 && get().going; i++) get().step();
       expect(get().game!.owners).toEqual({ "I-70": "p0" });
       expect(get()).toMatchObject({ going: false, game: { current: 0 } });
     }
@@ -201,7 +202,7 @@ describe("driving a route", () => {
     const poor = { ...game.players[0]!, cash: 5 };
     set({ game: { ...game, players: game.players.with(0, poor) } });
     get().startGo();
-    for (let i = 0; i < 9 && get().going; i++) get().goStep();
+    for (let i = 0; i < 9 && get().going; i++) get().step();
     expect(get().notice).toMatch(/You need/);
     expect(get().game!.owners).toEqual({});
   });
@@ -231,7 +232,7 @@ describe("driving a route", () => {
 describe("auto drive", () => {
   const path = waysBetween("Denver", "St. Louis")[0]!.path;
   const drive = ({ get }: ReturnType<typeof start>) => {
-    for (let i = 0; i < 50 && get().going; i++) get().goStep();
+    for (let i = 0; i < 50 && get().going; i++) get().step();
     expect(get().going).toBe(false);
   };
   const withBots = () => {
@@ -284,7 +285,7 @@ describe("auto drive", () => {
     get().startGo();
     drive(table);
     get().skipBots();
-    get().goStep();
+    get().step();
     get().select(null);
     expect(truck(table)).toBe(path[8]);
     expect(get()).toMatchObject({ going: false, auto: [true, false] });
@@ -366,7 +367,7 @@ describe("bots", () => {
     const { get } = table;
     expect(isBotTurn(get().game!)).toBe(true);
     const before = get().game;
-    get().botStep();
+    get().step();
     expect(get().game).not.toBe(before);
     get().skipBots();
     expect(get().game).toMatchObject({ current: 0, day: 2 });

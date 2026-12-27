@@ -5,6 +5,7 @@ import { inTurn } from "../engine/testUtils.ts";
 import {
   cutAfter,
   endOf,
+  isRoute,
   plannedNights,
   stepsToday,
   totalsOf,
@@ -22,6 +23,18 @@ const toStLouis = path("Kansas City", "St. Louis");
 const plan = withLeg(withLeg([], toKansasCity), toStLouis);
 const spots = (route: Plan) => route.map(({ spot }) => spot);
 const game = inTurn(["Denver", "Miami"]);
+
+describe("a route sent by a phone", () => {
+  it("goes from dot to dot, and buys only what is there", () => {
+    expect(isRoute("Denver", plan)).toBe(true);
+    expect(isRoute("Denver", [])).toBe(true);
+    expect(isRoute("Denver", withBuy(plan, 3, "I-70"))).toBe(true);
+    expect(isRoute("Denver", withBuy(plan, 3, "I-95"))).toBe(false);
+    expect(isRoute("Miami", plan)).toBe(false);
+    expect(isRoute("Denver", plan.toSpliced(4, 1))).toBe(false);
+    expect(isRoute("Denver", [{ spot: "nowhere" }])).toBe(false);
+  });
+});
 
 describe("planning to buy", () => {
   it("makes a night of it, which is free from then on", () => {

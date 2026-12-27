@@ -1,6 +1,6 @@
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { useMemo } from "react";
-import { isBotTurn } from "../app/store.ts";
+import { isBotTurn } from "../app/table.ts";
 import { tokensFor } from "../app/tokens.ts";
 import { gameStore, useGame, usePlan } from "../app/useGame.ts";
 import { viewerOf } from "../app/view.ts";

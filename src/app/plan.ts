@@ -1,4 +1,4 @@
-import type { HighwayId, SpotId } from "../data/highwayMap.ts";
+import { spotAt, type HighwayId, type SpotId } from "../data/highwayMap.ts";
 import {
   mayBuy,
   nightsAt,
@@ -15,6 +15,18 @@ import {
  * `buy` is a highway to buy there, which also makes it a night.
  */
 export type Plan = (Step & { leg?: boolean; buy?: HighwayId })[];
+
+/** Whether a truck at `from` could drive this. Routes sent by a phone can hold
+ * anything. */
+export function isRoute(from: SpotId, plan: Plan): boolean {
+  let at = from;
+  for (const { spot, buy } of plan) {
+    if (!spotAt(at).next.includes(spot)) return false;
+    if (buy !== undefined && !spotAt(spot).highways.includes(buy)) return false;
+    at = spot;
+  }
+  return true;
+}
 
 /** Where the next leg would start. */
 export const endOf = (game: GameState, plan: Plan): SpotId =>

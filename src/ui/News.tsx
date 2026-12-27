@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import type { News as Item } from "../app/store.ts";
+import type { News as Item } from "../app/shown.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import type { GameState } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
