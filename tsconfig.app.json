@@ -23,5 +23,13 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/app", "src/board", "src/ui", "src/main.tsx"]
+  "include": [
+    "src/app",
+    "src/board",
+    "src/net",
+    "src/ui",
+    "src/main.tsx",
+    "src/env.d.ts"
+  ],
+  "exclude": ["src/net/schema.ts"]
 }

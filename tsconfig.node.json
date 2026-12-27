@@ -21,5 +21,14 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src/engine", "src/bots", "src/data", "data", "vite.config.ts"]
+  "include": [
+    "src/engine",
+    "src/bots",
+    "src/data",
+    "src/net/schema.ts",
+    "server",
+    "scripts",
+    "data",
+    "vite.config.ts"
+  ]
 }
