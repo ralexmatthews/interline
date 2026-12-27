@@ -27,7 +27,7 @@ describe.skipIf(!database)("rooms in Postgres", () => {
 
   const make = async () => {
     const store = await createPgRoomStore(url, { attempts: 1 });
-    await admin`TRUNCATE ${admin(schema)}.rooms`;
+    await admin`TRUNCATE ${admin(schema)}.interline_rooms`;
     return store;
   };
   testRoomStore(make);
