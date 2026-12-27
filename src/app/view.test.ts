@@ -23,8 +23,9 @@ describe("jobs", () => {
   });
 
   it("can go by pay, also before anyone is on the road", () => {
-    const pays = openJobs(newGame(), "pay").map(({ job }) => job.pay);
+    const pays = openJobs(game, "pay").map(({ job }) => job.pay);
     expect(pays).toEqual(pays.toSorted((a, b) => b - a));
+    expect(openJobs(newGame(), "pay")).toEqual([]);
   });
 });
 

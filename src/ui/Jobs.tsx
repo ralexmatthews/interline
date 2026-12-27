@@ -34,21 +34,19 @@ export function Jobs({ game }: { game: GameState }) {
           <b>{money(job.pay)}</b>
         </button>
       )}
-      {at !== null && (
-        <div className="tabs" role="group" aria-label="Order">
-          {(["near", "pay"] as const).map((each) => (
-            <button
-              key={each}
-              aria-pressed={order === each}
-              onClick={() => setOrder(each)}
-            >
-              {each === "near" ? "Nearest first" : "Best paid first"}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="tabs" role="group" aria-label="Order">
+        {(["near", "pay"] as const).map((each) => (
+          <button
+            key={each}
+            aria-pressed={order === each}
+            onClick={() => setOrder(each)}
+          >
+            {each === "near" ? "Nearest first" : "Best paid first"}
+          </button>
+        ))}
+      </div>
       <div className="list">
-        {openJobs(game, at === null ? "pay" : order).map((open) => (
+        {openJobs(game, order).map((open) => (
           <button
             key={open.city}
             className="line"

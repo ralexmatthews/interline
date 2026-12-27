@@ -13,7 +13,9 @@ describe("the message", () => {
   it("asks for a city to start in, then tells about it", () => {
     expect(messageFor(newGame(), nothing)).toMatch(/P0, tap the city/);
     const about = { ...nothing, selection: spot("Denver") };
-    expect(messageFor(newGame(), about)).toMatch(/^Denver, on .*Job to/);
+    expect(messageFor(newGame(), about)).toMatch(
+      /^Denver, on I-25, I-70 and I-76 West\.$/,
+    );
     const dot = { ...nothing, selection: spot("Limon") };
     expect(messageFor(newGame(), dot)).toBe("Trucks start in a city.");
   });

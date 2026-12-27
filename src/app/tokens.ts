@@ -19,7 +19,7 @@ import {
   type Job,
   type Night,
 } from "../engine/index.ts";
-import { endOf, type Plan } from "./plan.ts";
+import { endOf, mayBuyBy, type Plan } from "./plan.ts";
 
 export type Selection =
   { kind: "spot"; spot: SpotId } | { kind: "highway"; highway: HighwayId };
@@ -121,7 +121,8 @@ function atSpot(game: GameState, plan: Plan, at: SpotId): Token[] {
     const planned = plan[index]!.sleep === true;
     const { buy } = plan[index]!;
     if (!buy) tokens.push({ kind: "sleep", at, index, planned, nights });
-    const offers = buy ? [buy] : unsoldAt(game, at).slice(0, MAX_BUYS);
+    const open = mayBuyBy(game, plan, index) ? unsoldAt(game, at) : [];
+    const offers = buy ? [buy] : open.slice(0, MAX_BUYS);
     for (const highway of offers) {
       const price = highwayPrice(game.rules, highway);
       const here = { at, index, highway, price, planned: buy === highway };
@@ -153,10 +154,11 @@ export function tokensFor(
     }
     case "turn": {
       const tokens: Token[] = [];
+      const buying = !game.phase.bought && mayBuyBy(game, plan);
       if (selection?.kind === "spot") {
         if (selection.spot === player.at) {
           tokens.push(...atTruck(game));
-          if (!game.phase.bought)
+          if (buying)
             for (const highway of unsoldAt(game, player.at).slice(0, MAX_BUYS))
               tokens.push(buyToken(game, highway));
         }
@@ -164,7 +166,7 @@ export function tokensFor(
       }
       if (
         selection?.kind === "highway" &&
-        !game.phase.bought &&
+        buying &&
         unsoldAt(game, player.at!).includes(selection.highway)
       )
         tokens.push(buyToken(game, selection.highway));

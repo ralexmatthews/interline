@@ -24,6 +24,13 @@ export function drawJob(
   return [{ from, to, pay: Math.round(exact / ROUND_TO) * ROUND_TO }, next];
 }
 
+/** Every city gets a job. Only once all players have picked a city, so that
+ * nobody can pick one for its job. */
+export function dealJobs(draft: GameState): void {
+  for (const city of CITIES)
+    [draft.jobs[city], draft.rng] = drawJob(draft.rules, city, draft.rng);
+}
+
 export function createGame(options: {
   seed: number;
   players: PlayerSetup[];
@@ -60,20 +67,17 @@ export function createGame(options: {
       upgrades: 0,
     },
   }));
-  let rng = seed >>> 0;
-  const jobs: Record<CityId, Job> = {};
-  for (const city of CITIES) [jobs[city], rng] = drawJob(rules, city, rng);
   return {
     version: 2,
     seed,
-    rng,
+    rng: seed >>> 0,
     rules,
     players,
     current: 0,
     day: 0,
     phase: { kind: "chooseStart" },
     owners: {},
-    jobs,
+    jobs: {},
     finishedBy: null,
   };
 }

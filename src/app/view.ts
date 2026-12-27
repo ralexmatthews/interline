@@ -40,7 +40,7 @@ export type OpenJob = {
 };
 export type JobOrder = "near" | "pay";
 
-/** Every city's job. */
+/** Every city's job, once they are dealt. */
 export function openJobs(
   game: GameState,
   order: JobOrder,
@@ -48,8 +48,9 @@ export function openJobs(
 ): OpenJob[] {
   const { at } = game.players[seat]!;
   const away = at === null ? null : distancesFrom(at);
-  return CITIES.map((city) => {
-    const job = game.jobs[city]!;
+  return CITIES.flatMap((city) => {
+    const job = game.jobs[city];
+    if (!job) return [];
     return {
       city,
       job,

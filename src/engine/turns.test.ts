@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { distance } from "../data/highwayMap.ts";
-import {
-  createGame,
-  DEFAULT_RULES,
-  highwayPrice,
-  usualPay,
-  waysBetween,
-} from "./index.ts";
+import { CITIES, distance } from "../data/highwayMap.ts";
+import { DEFAULT_RULES, highwayPrice, usualPay, waysBetween } from "./index.ts";
 import { driveOn, inTurn, must, newGame, refusal, step } from "./testUtils.ts";
 
 const MIAMI_KEY_WEST = waysBetween("Miami", "Key West")[0]!.path;
@@ -14,13 +8,7 @@ const toKeyWest = { from: "Miami", to: "Key West", pay: 3000 };
 
 describe("setting up", () => {
   it("gives every city a job to another city, for about what it is worth", () => {
-    const { jobs, rules } = createGame({
-      seed: 3,
-      players: [
-        { name: "Ann", bot: null },
-        { name: "Bo", bot: null },
-      ],
-    });
+    const { jobs, rules } = inTurn(["Denver", "Miami"]);
     for (const [city, { from, to, pay }] of Object.entries(jobs)) {
       expect(from).toBe(city);
       expect(to).not.toBe(city);
@@ -31,6 +19,15 @@ describe("setting up", () => {
     expect(
       new Set(Object.values(jobs).map((job) => job.to)).size,
     ).toBeGreaterThan(40);
+  });
+
+  it("deals the jobs only once everyone has picked a city", () => {
+    const pick = (player: string) =>
+      ({ type: "chooseStart", player, city: "Denver" }) as const;
+    const one = must(newGame(2), pick("p0"));
+    expect(one.jobs).toEqual({});
+    const jobs = Object.keys(must(one, pick("p1")).jobs);
+    expect(jobs).toHaveLength(CITIES.length);
   });
 
   it.each([1, 7])("does not work with %i players", (players) => {

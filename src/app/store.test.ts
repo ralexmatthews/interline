@@ -21,6 +21,7 @@ function start(players = [person("Ann"), person("Bo")]) {
   };
 }
 
+/** Player 0 has a delivery behind them, so they can buy. */
 function onRoad(players?: PlayerSetup[]) {
   const table = start(players);
   const { act } = table.get();
@@ -28,6 +29,9 @@ function onRoad(players?: PlayerSetup[]) {
   if (!isBotTurn(table.get().game!))
     act({ type: "chooseStart", player: "p1", city: "Miami" });
   table.get().skipBots();
+  const { game } = table.get();
+  const ready = { ...game!.players[0]!, delivered: 1 };
+  table.set({ game: { ...game!, players: game!.players.with(0, ready) } });
   return table;
 }
 
@@ -39,7 +43,7 @@ const sleepHere = ({ get }: ReturnType<typeof start>) => {
   return act({ type: "endDay", player: id, highway: highway! });
 };
 
-/** Puts player 0's job one dot from its city, with a route there. */
+/** Puts player 0's first job one dot from its city, with a route there. */
 function nearlyThere() {
   const table = onRoad();
   const { game } = table.get();
@@ -49,7 +53,7 @@ function nearlyThere() {
     game: {
       ...game!,
       players: game!.players.map((p, i) =>
-        i === 0 ? { ...p, at: before, job } : p,
+        i === 0 ? { ...p, at: before, job, delivered: 0 } : p,
       ),
     },
   });

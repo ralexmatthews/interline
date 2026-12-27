@@ -83,6 +83,22 @@ describe("on the road", () => {
     expect(buysHere(game)).toHaveLength(4);
   });
 
+  it("sells nothing before the first delivery, but plans for after it", () => {
+    const { spot: end } = plan.at(-1)!;
+    const job = { from: "Miami", to: end, pay: 1 };
+    const early = inTurn(["Denver", "Miami"], {
+      rules: { jobsBeforeBuying: 1 },
+      players: [{ job }],
+    });
+    const here = kinds(tokensFor(early, spot("Denver"), []));
+    expect(here).not.toContain("buy");
+    const highway: Selection = { kind: "highway", highway: "I-70" };
+    expect(tokensFor(early, highway, [])).toEqual([]);
+    const onWay = kinds(tokensFor(early, spot(plan[3]!.spot), plan));
+    expect(onWay).toEqual(["sleep", "cut"]);
+    expect(kinds(tokensFor(early, spot(end), plan))).toContain("planBuy");
+  });
+
   it("plans to buy at a place on the route, or takes it back", () => {
     const at = plan[3]!.spot;
     const [, offer] = tokensFor(game, spot(at), plan);

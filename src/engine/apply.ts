@@ -2,7 +2,7 @@ import { checkAction } from "./check.ts";
 import { allSold, ownerOf, RUN_ENDS } from "./highways.ts";
 import { highwayPrice, rangeWith, upgradePrice } from "./rules.ts";
 import { winnersOf } from "./scoring.ts";
-import { drawJob } from "./setup.ts";
+import { dealJobs, drawJob } from "./setup.ts";
 import type {
   Action,
   ApplyResult,
@@ -49,6 +49,7 @@ const chooseStart: Apply<"chooseStart"> = (draft, { city }, player) => {
     draft.current++;
     return [started];
   }
+  dealJobs(draft);
   draft.day = 1;
   return [started, ...startTurn(draft, 0)];
 };

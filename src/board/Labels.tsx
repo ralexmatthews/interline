@@ -2,7 +2,6 @@ import { useMemo, useRef } from "react";
 import { totalsOf, plannedNights, type Plan } from "../app/plan.ts";
 import type { Selection } from "../app/tokens.ts";
 import {
-  isCity,
   spotAt,
   type CityId,
   type Point,
@@ -123,7 +122,7 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
   const player = game.players[seat]!;
   const mine = playerColor(player.id);
   const picked = selection?.kind === "spot" ? selection.spot : null;
-  const offer = picked !== null && isCity(picked) ? game.jobs[picked]! : null;
+  const offer = picked === null ? null : (game.jobs[picked] ?? null);
   const target = player.job?.to ?? player.runTo;
   const last = plan.at(-1);
 

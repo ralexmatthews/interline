@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   highwaysOf,
   legalActions,
+  mayBuy,
   scoreOf,
   waysBetween,
   winnersOf,
+  type Rules,
 } from "./index.ts";
 import { driveOn, inTurn, must, refusal, soldOut, step } from "./testUtils.ts";
 
@@ -42,6 +44,21 @@ describe("buying", () => {
       ({ type }) => type === "buyHighway",
     );
     expect(near).toEqual([buy("US-2"), buy("US-83")]);
+  });
+
+  it("starts after the first delivery, for upgrades too", () => {
+    const start = (delivered: number) =>
+      inTurn(minot, {
+        rules: { jobsBeforeBuying: 1 },
+        players: [{ ...rich, delivered }],
+      });
+    for (const action of [buy("US-83"), upgrade("radar")]) {
+      expect(refusal(start(0), action)).toBe("not-allowed");
+      expect(refusal(start(1), action)).toBeUndefined();
+    }
+    // A game saved before this rule goes on without it.
+    const { jobsBeforeBuying: _, ...older } = start(0).rules;
+    expect(mayBuy(older as Rules, 0)).toBe(true);
   });
 
   it("ends the day's driving, but not the day", () => {

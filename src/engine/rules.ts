@@ -14,6 +14,8 @@ export type Rules = {
   /** A highway costs this much, plus more for each other one it meets. */
   highwayBase: number;
   highwayPerMeet: number;
+  /** Deliveries a player makes before they can buy anything. */
+  jobsBeforeBuying: number;
   /** For each of the first dots of a job. */
   payPerDot: number;
   /** Added to that after every `payStepDots` dots. */
@@ -35,6 +37,7 @@ export const DEFAULT_RULES: Rules = {
   nightPrice: 5000,
   highwayBase: 3000,
   highwayPerMeet: 700,
+  jobsBeforeBuying: 1,
   payPerDot: 1000,
   payStep: 100,
   payStepDots: 10,
@@ -54,6 +57,11 @@ export const upgradePrice = (rules: Rules, upgrade: Upgrade): number =>
 
 export const upgradeRange = (rules: Rules, upgrade: Upgrade): number =>
   upgrade === "sleeper" ? rules.sleeperRange : rules.radarRange;
+
+/** Whether that many deliveries is enough to buy things. A game saved before
+ * this rule has no number for it, and goes on without. */
+export const mayBuy = (rules: Rules, delivered: number): boolean =>
+  !(delivered < rules.jobsBeforeBuying);
 
 /** Dots a day. */
 export const rangeWith = (rules: Rules, upgrades: readonly Upgrade[]): number =>

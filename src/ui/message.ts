@@ -14,6 +14,7 @@ import {
   allSold,
   checkAction,
   highwayPrice,
+  mayBuy,
   ownerOf,
   rangeWith,
   RUN_ENDS,
@@ -37,13 +38,18 @@ function aboutJob(game: GameState, city: SpotId): string {
 }
 
 function aboutHighway(game: GameState, id: HighwayId): string {
-  const { at } = game.players[game.current]!;
+  const { at, delivered } = game.players[game.current]!;
   const here = at !== null && spotAt(at).highways.includes(id);
+  const how = !mayBuy(game.rules, delivered)
+    ? ", once you have delivered your first job."
+    : here
+      ? ", and you are on it."
+      : ": stop on it to buy it.";
   const { dots, meets } = highwayAt(id);
   const owner = ownerOf(game, id);
   const sale =
     owner === null
-      ? `For sale at ${money(highwayPrice(game.rules, id))}${here ? ", and you are on it." : ": stop on it to buy it."}`
+      ? `For sale at ${money(highwayPrice(game.rules, id))}${how}`
       : `Owned by ${nameOf(game, owner)}.`;
   return `${id}: ${plural(dots, "dot")}, meets ${plural(meets.length, "highway")}. ${sale}`;
 }
@@ -119,10 +125,11 @@ export function messageFor(
   if (selection?.kind === "highway")
     return aboutHighway(game, selection.highway);
   if (phase.kind === "chooseStart") {
-    if (!selection) return `${player.name}, tap the city you want to start in.`;
+    if (!selection)
+      return `${player.name}, tap the city you want to start in. Jobs come out once everyone has picked.`;
     const { spot } = selection;
     return isCity(spot)
-      ? `${spot}, on ${listOf(spotAt(spot).highways)}. ${aboutJob(game, spot)}`
+      ? `${spot}, on ${listOf(spotAt(spot).highways)}.`
       : "Trucks start in a city.";
   }
   if (selection) return aboutSpot(game, plan, selection.spot);

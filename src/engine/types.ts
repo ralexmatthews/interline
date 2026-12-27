@@ -48,6 +48,7 @@ export type GameState = {
   phase: Phase;
   /** Unowned highways are absent. */
   owners: Record<HighwayId, PlayerId>;
+  /** One for every city. Empty until all players have picked a city. */
   jobs: Record<CityId, Job>;
   /** The first to finish a cannonball run. */
   finishedBy: PlayerId | null;

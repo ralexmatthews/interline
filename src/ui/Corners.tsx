@@ -52,16 +52,18 @@ export function Lists({ game }: { game: GameState }) {
   const goal = job?.to ?? runTo;
   return (
     <div className="plate lists">
-      <button onClick={() => toggle("jobs")}>
-        {goal && at ? (
-          <>
-            <span className="goal">→ {goal}</span>
-            <small>{distance(at, goal)} dots</small>
-          </>
-        ) : (
-          "Jobs"
-        )}
-      </button>
+      {game.phase.kind !== "chooseStart" && (
+        <button onClick={() => toggle("jobs")}>
+          {goal && at ? (
+            <>
+              <span className="goal">→ {goal}</span>
+              <small>{distance(at, goal)} dots</small>
+            </>
+          ) : (
+            "Jobs"
+          )}
+        </button>
+      )}
       <button onClick={() => toggle("shop")}>Shop</button>
     </div>
   );

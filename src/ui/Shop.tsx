@@ -6,6 +6,7 @@ import { linesOf } from "../board/geometry.ts";
 import { lookAt } from "../board/look.ts";
 import { highwayAt, type HighwayId } from "../data/highwayMap.ts";
 import {
+  mayBuy,
   UPGRADES,
   upgradePrice,
   upgradeRange,
@@ -35,8 +36,12 @@ export function Shop({ game }: { game: GameState }) {
   const [order, setOrder] = useState<SaleOrder>("near");
   const selection = useGame((s) => s.selection);
   const player = game.players[viewerOf(game)]!;
+  const early = !mayBuy(game.rules, player.delivered);
   const buying =
-    game.phase.kind === "turn" && !isBotTurn(game) && !game.phase.bought;
+    game.phase.kind === "turn" &&
+    !isBotTurn(game) &&
+    !game.phase.bought &&
+    !early;
   const picked = selection?.kind === "highway" ? selection.highway : null;
   const open = forSale(game, order).map((sale) => ({
     ...sale,
@@ -46,6 +51,7 @@ export function Shop({ game }: { game: GameState }) {
   return (
     <>
       <p className="quiet">
+        {early && "You can buy once you have delivered your first job. "}
         Stop on a highway to buy it, or in a city for an upgrade: one thing a
         night. You have {money(player.cash)}.
       </p>

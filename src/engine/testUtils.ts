@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import { CITIES, HIGHWAYS, isCity, spotAt } from "../data/highwayMap.ts";
 import { applyAction } from "./apply.ts";
 import { highwayPrice, rangeWith, upgradePrice, type Rules } from "./rules.ts";
-import { createGame } from "./setup.ts";
+import { createGame, dealJobs } from "./setup.ts";
 import type { Action, GameEvent, GameState, Player } from "./types.ts";
 
 /** Fixed prices, so that tuning the real ones breaks no test. */
@@ -16,6 +16,7 @@ export const TEST_RULES: Partial<Rules> = {
   nightPrice: 3000,
   highwayBase: 8000,
   highwayPerMeet: 1000,
+  jobsBeforeBuying: 0,
   cannonballPrize: 75_000,
   scorePerHighway: 20_000,
 };
@@ -45,6 +46,7 @@ export function inTurn(
   } = {},
 ): GameState {
   const state = newGame(at.length, 1, change.rules);
+  dealJobs(state);
   return {
     ...state,
     day: 1,
@@ -130,7 +132,9 @@ export function expectSound(state: GameState): void {
     expect(ids).toContain(owner);
     expect(HIGHWAYS.has(highway)).toBe(true);
   }
-  expect(Object.keys(jobs)).toStrictEqual([...CITIES]);
+  expect(Object.keys(jobs)).toStrictEqual(
+    phase.kind === "chooseStart" ? [] : [...CITIES],
+  );
   for (const [city, { from, to, pay }] of Object.entries(jobs)) {
     expect(from).toBe(city);
     expect(to).not.toBe(city);

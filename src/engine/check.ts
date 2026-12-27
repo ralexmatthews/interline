@@ -1,6 +1,6 @@
 import { HIGHWAYS, isCity, spotAt } from "../data/highwayMap.ts";
 import { allSold, nightsAt, ownerOf, RUN_ENDS } from "./highways.ts";
-import { highwayPrice, upgradePrice, UPGRADES } from "./rules.ts";
+import { highwayPrice, mayBuy, upgradePrice, UPGRADES } from "./rules.ts";
 import type {
   Action,
   ErrorCode,
@@ -44,14 +44,22 @@ const pickUp: Check<"pickUp"> = (_state, player) => {
   return null;
 };
 
-const BOUGHT = "You can buy one thing a night.";
+/** Why this player can buy nothing at all right now. */
+function noBuying(state: GameState, player: Player): GameError | null {
+  if ((state.phase as Turn).bought)
+    return fail("not-allowed", "You can buy one thing a night.");
+  if (!mayBuy(state.rules, player.delivered))
+    return fail("not-allowed", "Deliver your first job before you buy.");
+  return null;
+}
 
 const buyHighway: Check<"buyHighway"> = (state, player, { highway }) => {
   if (!HIGHWAYS.has(highway))
     return fail("invalid-target", "There is no such highway.");
   if (ownerOf(state, highway) !== null)
     return fail("invalid-target", "That highway is already sold.");
-  if ((state.phase as Turn).bought) return fail("not-allowed", BOUGHT);
+  const never = noBuying(state, player);
+  if (never) return never;
   if (!spotAt(player.at!).highways.includes(highway))
     return fail("not-allowed", `Stop on ${highway} to buy it.`);
   const price = highwayPrice(state.rules, highway);
@@ -65,7 +73,8 @@ const buyUpgrade: Check<"buyUpgrade"> = (state, player, { upgrade }) => {
     return fail("invalid-target", "There is no such upgrade.");
   if (player.upgrades.includes(upgrade))
     return fail("not-allowed", "Your truck already has that.");
-  if ((state.phase as Turn).bought) return fail("not-allowed", BOUGHT);
+  const never = noBuying(state, player);
+  if (never) return never;
   if (!isCity(player.at!))
     return fail("not-allowed", "Stop in a city to buy this.");
   const price = upgradePrice(state.rules, upgrade);

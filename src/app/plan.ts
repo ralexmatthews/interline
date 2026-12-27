@@ -1,5 +1,6 @@
 import type { HighwayId, SpotId } from "../data/highwayMap.ts";
 import {
+  mayBuy,
   nightsAt,
   nightsOn,
   rangeWith,
@@ -53,6 +54,15 @@ export const withBuy = (plan: Plan, index: number, buy: HighwayId): Plan =>
       ? { ...step, sleep: undefined, buy: undefined }
       : { ...step, sleep: true, buy };
   });
+
+/** Whether they will have delivered enough to buy by this step, or by now
+ * without one. */
+export function mayBuyBy(game: GameState, plan: Plan, index = -1): boolean {
+  const { delivered, job } = game.players[game.current]!;
+  const arrives = plan.findIndex(({ spot }) => spot === job?.to);
+  const more = arrives >= 0 && arrives <= index ? 1 : 0;
+  return mayBuy(game.rules, delivered + more);
+}
 
 /** Once a highway is sold, there is no need to stop for it. */
 export const withoutBuy = (plan: Plan, sold: HighwayId): Plan =>

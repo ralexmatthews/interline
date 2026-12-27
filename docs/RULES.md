@@ -15,9 +15,9 @@ All numbers are first guesses from bot games. Expect them to change once people 
 
 ## Setup
 
-1. Every city gets a job.
-2. Each player gets $50,000 and a day cab.
-3. In turn order, each player picks a city to start in. Players may share one.
+1. Each player gets $50,000 and a day cab.
+2. In turn order, each player picks a city to start in. Players may share one.
+3. Every city gets a job. Nobody sees any job before everyone has picked, so a good first job is luck, not a reason to pick a city.
 
 ## Your turn is one day
 
@@ -53,7 +53,7 @@ All numbers are first guesses from bot games. Expect them to change once people 
 
 ## Buying
 
-You may buy **one** thing a night, with or without a delivery. Buying means stopping: you cannot drive on that day, though in a city you can still take its job.
+Once you have delivered your first job, you may buy **one** thing a night, with or without a delivery that day. This keeps players from starting in a city just to buy its highway on day 1. Buying means stopping: you cannot drive on that day, though in a city you can still take its job.
 
 **Highways.** One that nobody owns and that your truck is on. Where highways meet, you pick one. You own all of it, and sleep free on it that same night. A highway has one owner, and it cannot be sold or traded.
 
@@ -92,7 +92,7 @@ With both, a truck goes 15 dots a day.
 
 ## What players can see
 
-- Everything is public: cash, highways, trucks and jobs. You need to know who is ahead to judge when to run.
+- Everything is public once the jobs are dealt: cash, highways, trucks and jobs. You need to know who is ahead to judge when to run.
 - **The game never picks a route for you.** It shows distances, who owns what, and where each night would fall on the route you draw. Finding the clever route is the game.
 
 ## All tunable numbers
@@ -105,6 +105,7 @@ With both, a truck goes 15 dots a day.
 | Radar detector: cost / range | 80000 / +3 |
 | Night | 5000 |
 | Highway price: base / per highway it meets | 3000 / 700 |
+| Deliveries before you can buy | 1 |
 | Job pay per dot: first step / added each step / dots in a step | 1000 / 100 / 10 |
 | Job pay varies by | 20% |
 | Cannonball prize | 75000 |
@@ -114,26 +115,26 @@ With both, a truck goes 15 dots a day.
 
 From 500 games with 4 of the game's own bots (`pnpm sim players=4 games=500 seed=11`). Trust this for broken math, not for fun.
 
-- Every game ended by itself. The middle one took 53 days, and 80% took 48 to 63. The last highway sold on about day 47.
-- The winner usually finished with about $422,000 (the middle 80%: $338,000 to $599,000), and last place with about $286,000.
-- A player made about 11 deliveries, paid $44,000 to the bank for nights and $28,000 to rivals.
-- **Highways are a bit under a third of the winner's score,** as Alex wants: 15.1 of them, worth $121,000. All 57 cost $495,800 and score $456,000, so a highway has to earn its keep in nights.
+- Every game ended by itself. The middle one took 55 days, and 80% took 50 to 65. The last highway sold on about day 49.
+- The winner usually finished with about $423,000 (the middle 80%: $339,000 to $572,000), and last place with about $287,000.
+- A player made about 11 deliveries, paid $65,000 to the bank for nights and $29,000 to rivals.
+- **Highways are a bit under a third of the winner's score,** as Alex wants: 15.3 of them, worth $122,000. All 57 cost $495,800 and score $456,000, so a highway has to earn its keep in nights.
 
 | Bot | Wins (25% is fair) |
 |---|---|
-| Truck upgrades first, then useful highways | 33% |
-| Useful highways, first upgrade after 4 | 32% |
-| Useful and cheap highways in turn, first upgrade after 3 | 26% |
+| Useful highways, first upgrade after 4 | 34% |
+| Useful and cheap highways in turn, first upgrade after 3 | 30% |
+| Truck upgrades first, then useful highways | 26% |
 | Cheap highways, first upgrade after 5 | 10% |
 
 | Players | Days | Winner |
 |---|---|---|
-| 2 | 79 | $731,000 |
-| 3 | 62 | $524,000 |
-| 4 | 53 | $422,000 |
-| 6 | 42 | $312,000 |
+| 2 | 82 | $767,000 |
+| 3 | 64 | $522,000 |
+| 4 | 55 | $423,000 |
+| 6 | 44 | $312,000 |
 
-**Other ways to play,** each tried in 144 games against the bots before the rule went in:
+**Other ways to play,** each tried in 144 games against the bots, before the first delivery was needed to buy and while the first jobs could still be seen:
 
 | Way to play | Wins (25% is fair) |
 |---|---|
@@ -153,8 +154,8 @@ From 500 games with 4 of the game's own bots (`pnpm sim players=4 games=500 seed
 **To watch**
 
 - **Cheap highways alone win too little.**
-- **2-player games are long,** at 79 days.
-- **With 6 players, useful highways first wins too much:** 47%, where 25% is fair.
+- **2-player games are long,** at 82 days.
+- **With 6 players, useful highways first wins too much:** 49%, where 25% is fair.
 - **The late game may go quiet,** once a player owns enough good roads to sleep free most nights. If it gets dull, swap nights for gas: every dot costs the same, paid to whoever owns the road.
 
 ## Not decided yet
@@ -177,6 +178,7 @@ Claude filled these in so the rules are complete. Change any of them.
 
 ## Rejected, with reasons
 
+- Buying from day 1, and seeing the jobs before picking a city: players could start in a city just to buy its best highway
 - One purchase after each delivery: a long job then earned the same one purchase as a short one, so hauling long loads and buying the big roads lost. Highways were also about 60% of the final score.
 - $5,000 per highway at the end, with nothing else changed: a bot that never bought a road won 97% of games
 - Scoring cash only: roads cost more than they earned, so a player who never bought one won every test game

@@ -36,9 +36,10 @@ function HowToPlay() {
           highway. On your own it is free.
         </li>
         <li>
-          Each night you can buy one thing: a highway you stopped on, or in a
-          city, an upgrade to drive further each day. It ends your driving for
-          the day, and you sleep free on a highway you just bought.
+          Once you have delivered your first job, you can buy one thing each
+          night: a highway you stopped on, or in a city, an upgrade to drive
+          further each day. It ends your driving for the day, and you sleep free
+          on a highway you just bought.
         </li>
         <li>
           Once every highway is sold, anyone can race an empty truck between Los

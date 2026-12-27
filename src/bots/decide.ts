@@ -16,6 +16,8 @@ import {
   allSold,
   highwayPrice,
   highwaysOf,
+  mayBuy,
+  nextInt,
   nightsAt,
   ownerOf,
   rangeWith,
@@ -128,6 +130,7 @@ function bestBuyAt(
   player: Player,
   at: SpotId,
 ): Purchase | null {
+  if (!mayBuy(state.rules, player.delivered)) return null;
   const { id } = player;
   const upgrade = upgradeDue(state, player);
   if (upgrade) {
@@ -151,6 +154,7 @@ function bestBuyAt(
 function worthOfStops(state: GameState, player: Player): Map<number, number> {
   const stops = new Map<number, number>();
   if (state.phase.kind !== "turn" || state.phase.bought) return stops;
+  if (!mayBuy(state.rules, player.delivered)) return stops;
   const add = (spot: SpotId, worth: number) => {
     const n = numberOf(spot);
     if (worth > (stops.get(n) ?? 0)) stops.set(n, worth);
@@ -200,6 +204,15 @@ function sleep(state: GameState, player: Player): Action {
   return { type: "endDay", player: player.id, highway: night!.highway };
 }
 
+/** Cities near most others, for a start. No jobs are out yet when picking. */
+const HOMES: CityId[] = CITIES.map((city) => ({
+  city,
+  far: CITIES.reduce((sum, other) => sum + distance(city, other), 0),
+}))
+  .sort((a, b) => a.far - b.far)
+  .slice(0, CITIES.length / 2)
+  .map(({ city }) => city);
+
 /** One action for the current player. The same input gives the same answer. */
 export function decide(
   state: GameState,
@@ -208,15 +221,11 @@ export function decide(
   const player = state.players[state.current]!;
   const { id, at, job, runTo } = player;
   if (state.phase.kind === "chooseStart") {
-    const worth = (city: CityId) => {
-      const { to, pay } = state.jobs[city]!;
-      return pay / (distance(city, to) + STOP_DOTS);
-    };
     // Rivals are somewhere else, so they do not race for the same jobs.
     const taken = new Set(state.players.map((p) => p.at));
-    const city = CITIES.filter((c) => !taken.has(c)).reduce((a, b) =>
-      worth(b) > worth(a) ? b : a,
-    );
+    const free = HOMES.filter((city) => !taken.has(city));
+    const [index] = nextInt(state.rng + state.current, free.length);
+    const city = free[index]!;
     return { action: { type: "chooseStart", player: id, city }, memory: FRESH };
   }
   if (state.phase.kind !== "turn") throw new Error("The game is over.");
