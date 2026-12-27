@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { spotAt } from "../data/highwayMap.ts";
 import { waysBetween, type PlayerSetup } from "../engine/index.ts";
+import { soldOut } from "../engine/testUtils.ts";
 import { SAVE_KEY } from "./save.ts";
 import { createGameStore, isBotTurn } from "./store.ts";
 import { memoryStorage } from "./testStorage.ts";
@@ -85,6 +86,49 @@ describe("a game", () => {
     expect(get().screen).toBe("menu");
     get().resume();
     expect(get().screen).toBe("game");
+  });
+});
+
+describe("big news", () => {
+  const LAST = "I-70";
+  /** One highway is left, and player 0 stands on it. */
+  function almostSoldOut(players?: PlayerSetup[]) {
+    const table = onRoad(players);
+    const owners = soldOut();
+    delete owners[LAST];
+    table.set({ game: { ...table.get().game!, owners } });
+    return table;
+  }
+
+  it("is there to see until it closes, while the game goes on", () => {
+    const table = almostSoldOut([person("Ann"), bot("Mabel")]);
+    const { get } = table;
+    get().act({ type: "buyHighway", player: "p0", highway: LAST });
+    expect(get().news).toEqual([{ kind: "soldOut" }]);
+    sleepHere(table);
+    get().skipBots();
+    expect(get().game!.current).toBe(0);
+    expect(get().news[0]).toEqual({ kind: "soldOut" });
+    while (get().news.length > 0) get().nextNews();
+  });
+
+  it("tells of a run, even one that was skipped past", () => {
+    const { get, set } = almostSoldOut([person("Ann"), bot("Mabel")]);
+    const game = get().game!;
+    const rich = { ...game.players[1]!, at: "New York", cash: 900_000 };
+    set({
+      game: {
+        ...game,
+        owners: { ...game.owners, [LAST]: "p1" },
+        players: game.players.with(1, rich),
+      },
+    });
+    sleepHere({ get } as ReturnType<typeof start>);
+    get().skipBots();
+    expect(get().news).toEqual([
+      { kind: "runStarted", player: "p1", to: "Los Angeles" },
+    ]);
+    expect(get().game!.current).toBe(0);
   });
 });
 

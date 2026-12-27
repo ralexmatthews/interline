@@ -520,6 +520,49 @@ button.message {
   background: var(--accent);
 }
 
+/* Big news, floating over the board for a few seconds. */
+.news {
+  position: absolute;
+  z-index: 5;
+  top: 30%;
+  left: calc(16px + env(safe-area-inset-left));
+  right: calc(16px + env(safe-area-inset-right));
+  display: grid;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+  animation: news var(--shown) both;
+}
+
+/* Edged like the names on the map, to stand out from the roads. */
+.news > * {
+  -webkit-text-stroke: 8px var(--paper);
+  paint-order: stroke fill;
+  text-wrap: balance;
+}
+
+.news strong {
+  font-size: clamp(36px, 9vmin, 64px);
+  line-height: 1.05;
+}
+
+.news span {
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+@keyframes news {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  5%,
+  90% {
+    opacity: 1;
+  }
+}
+
 .sheet {
   z-index: 2;
   right: calc(12px + env(safe-area-inset-right));

@@ -8,6 +8,7 @@ import { Info } from "./Info.tsx";
 import { Jobs } from "./Jobs.tsx";
 import { Menu } from "./Menu.tsx";
 import { Message } from "./Message.tsx";
+import { News } from "./News.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Shop } from "./Shop.tsx";
 
@@ -66,6 +67,7 @@ export function App() {
           <FinalScore game={game} winners={game.phase.winners} />
         </Sheet>
       )}
+      <News game={game} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
   nightsAt,
   ownerOf,
   type Action,
+  type GameEvent,
   type GameState,
   type Night,
   type PlayerSetup,
@@ -34,6 +35,12 @@ const FLOAT_LIMIT = 6;
 /** Opens over the board. */
 export type Sheet = "jobs" | "shop" | "info" | "score";
 
+const BIG_NEWS = ["soldOut", "runStarted", "runFinished"] as const;
+/** What leads to the end of the game. */
+export type News = Extract<GameEvent, { kind: (typeof BIG_NEWS)[number] }>;
+const isNews = (event: GameEvent): event is News =>
+  (BIG_NEWS as readonly string[]).includes(event.kind);
+
 export type GameStore = {
   screen: "menu" | "game";
   game: GameState | null;
@@ -45,6 +52,8 @@ export type GameStore = {
   log: LogEntry[];
   /** The latest money to show rising from the board. */
   floats: (Float & { id: number })[];
+  /** Shown in large words over the board, one at a time. */
+  news: News[];
   selection: Selection | null;
   /** The truck is following its route. */
   going: boolean;
@@ -64,6 +73,7 @@ export type GameStore = {
   act: (action: Action) => boolean;
   select: (selection: Selection | null) => void;
   openSheet: (sheet: Sheet | null) => void;
+  nextNews: () => void;
   addLeg: (path: SpotId[]) => void;
   undoLeg: () => void;
   clearPlan: () => void;
@@ -163,14 +173,18 @@ export function createGameStore(options: {
     };
 
     const apply = (action: Action, bots: BotMemory[]): boolean => {
-      const { game, log, floats, plans, auto } = get();
+      const { game, log, floats, news, plans, auto } = get();
       const { state, events, error } = applyAction(game!, action);
       if (error) {
         set({ notice: error.message, going: false });
         return false;
       }
       let id = (log.at(-1)?.id ?? -1) + 1;
-      const news = events.map((event) => ({ id: id++, day: game!.day, event }));
+      const entries = events.map((event) => ({
+        id: id++,
+        day: game!.day,
+        event,
+      }));
       let floatId = (floats.at(-1)?.id ?? -1) + 1;
       const money = floatsFor(state, events).map((float) => ({
         ...float,
@@ -191,8 +205,13 @@ export function createGameStore(options: {
             ? withoutBuy(now, action.highway)
             : now;
         }),
-        log: [...log, ...news].slice(-LOG_LIMIT),
+        log: [...log, ...entries].slice(-LOG_LIMIT),
         floats: [...floats, ...money].slice(-FLOAT_LIMIT),
+        // The final score says it all.
+        news:
+          state.phase.kind === "gameOver"
+            ? []
+            : [...news, ...events.filter(isNews)],
         ...view,
         going,
         lastAction: action.type,
@@ -223,6 +242,7 @@ export function createGameStore(options: {
       auto: (saved?.plans ?? []).map((_, seat) => saved?.auto?.[seat] === true),
       log: saved?.log ?? [],
       floats: [],
+      news: [],
       ...NOTHING_OPEN,
       sheet: saved?.state.phase.kind === "gameOver" ? "score" : null,
       lastAction: null,
@@ -239,6 +259,7 @@ export function createGameStore(options: {
           auto: players.map(() => false),
           log: [],
           floats: [],
+          news: [],
           ...NOTHING_OPEN,
           lastAction: null,
           notice: null,
@@ -262,6 +283,7 @@ export function createGameStore(options: {
       },
       select: (selection) => set({ selection, going: false, notice: null }),
       openSheet: (sheet) => set({ sheet }),
+      nextNews: () => set({ news: get().news.slice(1) }),
 
       addLeg: (path) => change((plan) => withLeg(plan, path)),
       undoLeg: () => change(withoutLastLeg),

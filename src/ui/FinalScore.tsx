@@ -41,7 +41,10 @@ export function FinalScore(props: { game: GameState; winners: PlayerId[] }) {
                   style={{ background: playerColor(player.id) }}
                 />
                 {player.name}
-                <small>{plural(player.delivered, "job")}</small>
+                <small>
+                  {plural(player.delivered, "job")}
+                  {player.ledger.prize > 0 && ", won the run"}
+                </small>
               </th>
               <td>{money(player.cash)}</td>
               <td>
