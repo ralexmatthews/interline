@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useStore } from "zustand";
 import { createGameStore, isBotTurn, type GameStore } from "./store.ts";
+import { readName, writeName } from "./name.ts";
 import type { Plan } from "./plan.ts";
 import { viewerOf } from "./view.ts";
 
@@ -32,10 +33,18 @@ function browserStorage(): Storage {
   }
 }
 
+const storage = browserStorage();
+
 export const gameStore = createGameStore({
-  storage: browserStorage(),
+  storage,
   newSeed: () => crypto.getRandomValues(new Uint32Array(1))[0]!,
 });
+
+/** The name last played under on this device. */
+export const lastName = {
+  get: () => readName(storage),
+  set: (name: string) => writeName(storage, name),
+};
 
 export function useGame<T>(selector: (store: GameStore) => T): T {
   return useStore(gameStore, selector);

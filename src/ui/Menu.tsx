@@ -3,7 +3,7 @@ import { useStore } from "zustand";
 import type { BotStyle } from "../bots/styles.ts";
 import { BOT_NAMES, newBot } from "../app/newBot.ts";
 import { applyUpdate, update } from "../app/update.ts";
-import { gameStore, useGame } from "../app/useGame.ts";
+import { gameStore, lastName, useGame } from "../app/useGame.ts";
 import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
 import { money } from "./describe.ts";
@@ -13,7 +13,7 @@ const FIRST_BOTS = 3;
 type Seat = { key: number; name: string; bot: BotStyle | null };
 
 function firstSeats(): Seat[] {
-  const seats: Seat[] = [{ key: 0, name: "", bot: null }];
+  const seats: Seat[] = [{ key: 0, name: lastName.get(), bot: null }];
   for (let key = 1; key <= FIRST_BOTS; key++)
     seats.push({ key, ...newBot(seats.map(({ name }) => name)) });
   return seats;
@@ -148,14 +148,16 @@ export function Menu() {
           </button>
           <button
             className="primary"
-            onClick={() =>
+            onClick={() => {
+              const person = seats.find((seat) => seat.bot === null);
+              if (person) lastName.set(person.name.trim());
               newGame(
                 seats.map((seat, i) => ({
                   name: seat.name.trim() || defaultName(i),
                   bot: seat.bot,
                 })),
-              )
-            }
+              );
+            }}
           >
             Start
           </button>

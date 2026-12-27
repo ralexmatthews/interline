@@ -9,7 +9,7 @@ import {
   type Point,
 } from "../data/highwayMap.ts";
 import { TILT } from "./frame.ts";
-import { lineBetween } from "./geometry.ts";
+import { lineBetween, partWay } from "./geometry.ts";
 import { boxAround, crowd, overlap, reach, type Rect } from "./layout.ts";
 
 /**
@@ -230,6 +230,11 @@ function chooseSides(measure: Measure): Map<CityId, Side> {
   return new Map([...chosen].map(([city, { side }]) => [city, side]));
 }
 
+/** Where roads meet, with room for a finger. No shield goes there. */
+const CROSSINGS: readonly Rect[] = [...SPOTS.values()]
+  .filter(({ kind }) => kind === "junction")
+  .map((spot) => boxAround(onBoard(spot), 16, 16));
+
 /** Between two shields of one highway. */
 const SHIELDS_APART = 300;
 
@@ -240,15 +245,14 @@ const ANCHORS: ReadonlyMap<HighwayId, Shield[]> = new Map(
     id,
     pieces
       .flatMap((piece, n) =>
-        // On each spot and halfway to the next.
+        // On each spot, and on the way to the next.
         piece.slice(1).flatMap((to, i) => {
           const line = lineBetween(piece[i]!, to);
-          const half = line[Math.floor(line.length / 2)]!;
-          return [spotAt(piece[i]!), half].map((at, part) => ({
-            key: `${id} ${n}.${i}.${part}`,
+          return [0.5, 0, 0.25, 0.75].map((share) => ({
+            key: `${id} ${n}.${i}.${share}`,
             highway: id,
-            at,
-            off: Math.abs(i + part / 2 - piece.length / 2),
+            at: partWay(line, share),
+            off: Math.abs(i + share - piece.length / 2),
           }));
         }),
       )
@@ -305,6 +309,7 @@ export function printMap(measure: Measure): Print {
   const add = (shield: Shield, overJobs: boolean): boolean => {
     const point = onBoard(shield.at);
     const box = moved(shieldBox(shield.highway, measure), point);
+    if (CROSSINGS.some((other) => overlap(other, box) > 0)) return false;
     if (!overJobs && usualJobs.some((job) => overlap(job, box) > 0))
       return false;
     if (!room.add(box)) return false;
@@ -320,7 +325,10 @@ export function printMap(measure: Measure): Print {
     // No clear place at all, so the one that covers least.
     const covers = (place: Shield) => {
       const box = moved(shieldBox(highway, measure), onBoard(place.at));
-      return taken.reduce((sum, other) => sum + overlap(other, box), 0);
+      return [...taken, ...CROSSINGS].reduce(
+        (sum, other) => sum + overlap(other, box),
+        0,
+      );
     };
     const [best] = places.toSorted((a, b) => covers(a) - covers(b));
     room.force(moved(shieldBox(highway, measure), onBoard(best!.at)));
@@ -340,8 +348,11 @@ export function printMap(measure: Measure): Print {
     const free = crowd([...taken]);
     const boxes = new Map<CityId, Rect>();
     for (const city of RANKED) {
+      const text = texts[city];
+      // Before the jobs are dealt, there are none.
+      if (text === undefined) continue;
       const { side, box: name } = names[CITIES.indexOf(city)]!;
-      const box = jobBox(side, name, measure(JOB.font, texts[city]!));
+      const box = jobBox(side, name, measure(JOB.font, text));
       if (free.add(moved(box, cityAt(city)))) boxes.set(city, box);
     }
     return boxes;

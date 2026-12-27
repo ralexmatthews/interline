@@ -58,6 +58,24 @@ export const lineAlong = (spots: readonly SpotId[]): Point[] =>
 export const linesOf = (highway: HighwayId): Point[][] =>
   highwayAt(highway).pieces.map(lineAlong);
 
+/** The point that far along a line, from 0 to 1. */
+export function partWay(line: readonly Point[], share: number): Point {
+  const lengths = line
+    .slice(1)
+    .map((to, i) => Math.hypot(to.x - line[i]!.x, to.y - line[i]!.y));
+  let left = share * lengths.reduce((sum, length) => sum + length, 0);
+  for (const [i, length] of lengths.entries()) {
+    if (left > length) {
+      left -= length;
+      continue;
+    }
+    const [from, to] = [line[i]!, line[i + 1]!];
+    const t = length === 0 ? 0 : left / length;
+    return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
+  }
+  return line.at(-1)!;
+}
+
 /** `line` moved sideways, for roads that run side by side. */
 export function beside(line: readonly Point[], by: number): Point[] {
   if (by === 0) return [...line];

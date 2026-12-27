@@ -1,18 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { CITIES, HIGHWAYS, spotAt } from "../data/highwayMap.ts";
-import { moved, PRINTED, printMap } from "./labelPlan.ts";
+import {
+  CITIES,
+  HIGHWAYS,
+  spotAt,
+  SPOTS,
+  type Point,
+} from "../data/highwayMap.ts";
+import { moved, PRINTED, printMap, shieldBox } from "./labelPlan.ts";
 import { TILT } from "./frame.ts";
-import { overlap, reach } from "./layout.ts";
+import { overlap, reach, type Rect } from "./layout.ts";
 
 // About as wide as the real font.
 const wide = (letter: number) => (font: string, text: string) =>
   text.length * Number(/(\d+)px/.exec(font)![1]) * letter;
 const measure = wide(0.54);
 const print = printMap(measure);
-const place = (city: string) => {
-  const { x, y } = spotAt(city);
-  return { x: x * PRINTED, y: y * PRINTED * Math.cos(TILT) };
-};
+const onBoard = ({ x, y }: Point) => ({
+  x: x * PRINTED,
+  y: y * PRINTED * Math.cos(TILT),
+});
+const place = (city: string) => onBoard(spotAt(city));
+const overlapsPoint = (box: Rect, at: Point) => reach(at, box) === 0;
 
 describe("the printed map", () => {
   it("names every city, and no two names touch", () => {
@@ -41,6 +49,25 @@ describe("the printed map", () => {
   it("has a shield for every highway", () => {
     const shown = new Set(print.shields.map(({ highway }) => highway));
     expect(shown.size).toBe(HIGHWAYS.size);
+  });
+
+  it.each([0.5, 0.54, 0.58])(
+    "has no shield where roads meet, at width %f",
+    (letter) => {
+      const covered = printMap(wide(letter)).shields.flatMap((shield) => {
+        const box = shieldBox(shield.highway, wide(letter));
+        const at = onBoard(shield.at);
+        return [...SPOTS.values()]
+          .filter(({ kind }) => kind !== "dot")
+          .filter((spot) => overlapsPoint(moved(box, at), onBoard(spot)))
+          .map(({ id }) => `${shield.highway} at ${id}`);
+      });
+      expect(covered).toEqual([]);
+    },
+  );
+
+  it("prints no jobs before they are dealt", () => {
+    expect(print.jobs({}).size).toBe(0);
   });
 
   it("has room for most jobs, clear of each other", () => {

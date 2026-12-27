@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HIGHWAYS, highwayAt, spotAt } from "../data/highwayMap.ts";
-import { beside, lineAlong, linesOf, pickAt } from "./geometry.ts";
+import { beside, lineAlong, linesOf, partWay, pickAt } from "./geometry.ts";
 
 describe("picking a place", () => {
   it("finds the place under a tap, and nothing out at sea", () => {
@@ -48,4 +48,15 @@ describe("road lines", () => {
     expect(beside(line, 3)).toEqual(line.map(({ x }) => ({ x, y: 3 })));
     expect(beside(line, 0)).toEqual(line);
   });
+});
+
+it("finds a point part of the way along a line, by its length", () => {
+  const line = [
+    { x: 0, y: 0 },
+    { x: 1, y: 0 },
+    { x: 1, y: 9 },
+  ];
+  expect(partWay(line, 0)).toEqual({ x: 0, y: 0 });
+  expect(partWay(line, 0.5)).toEqual({ x: 1, y: 4 });
+  expect(partWay(line, 1)).toEqual({ x: 1, y: 9 });
 });
