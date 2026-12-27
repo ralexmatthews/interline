@@ -75,6 +75,14 @@ export function stepsToday(game: GameState, plan: Plan): number {
   return first ? first.index + 1 : plan.length;
 }
 
+/** Where auto drive spends the night: free, or else paying the bank. Null when
+ * only rivals can be paid and there is more than one, as that is a choice for
+ * the player. */
+export function autoNight(nights: readonly Night[]): Night | null {
+  const bank = nights.find(({ to }) => to === null);
+  return bank ?? (nights.length === 1 ? nights[0]! : null);
+}
+
 export type PlanTotals = {
   dots: number;
   /** The day it ends. */

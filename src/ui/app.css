@@ -411,6 +411,7 @@ div.turn button {
 
 div.turn .row button {
   flex: 1;
+  padding: 6px 9px;
 }
 
 .turn .shop {
@@ -425,6 +426,53 @@ div.turn .row button {
   justify-content: space-between;
   gap: 4px 10px;
   font-size: 13px;
+}
+
+/* Auto drive, as a switch. */
+.auto {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding-left: 2px;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auto input {
+  appearance: none;
+  flex: none;
+  width: 42px;
+  height: 25px;
+  min-height: 0;
+  margin: 0;
+  padding: 3px;
+  border: 0;
+  border-radius: 13px;
+  background: #b9bfbd;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.auto input::before {
+  content: "";
+  display: block;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff;
+  transition: translate 0.15s;
+}
+
+.auto input:checked {
+  background: var(--ink);
+}
+
+.auto input:checked::before {
+  translate: 17px;
 }
 
 .pips {
@@ -743,7 +791,8 @@ button.message {
     padding: 8px;
   }
 
-  .turn .today {
+  .turn .today,
+  .turn .row {
     flex-basis: 100%;
   }
 

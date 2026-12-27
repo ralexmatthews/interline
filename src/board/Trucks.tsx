@@ -10,33 +10,47 @@ import { LAYER, toWorld } from "./space.ts";
 /** Bigger is faster. */
 const SLIDE = 14;
 const ON_ROAD = 0.13;
-const SIZE = 0.74;
-/** Seen from further than this, trucks grow so they never get too small. */
-const FULL_SIZE_FROM = 52;
+/** Trucks are drawn to one size on the map, like the names. */
+const SIZE = 0.48;
+/** Rings shrink less than the map does, so trucks can always be found. They
+ * have their full size from `RING_FROM` above the board. */
+const RING = 0.74;
+const RING_FROM = 52;
+const SMALLEST_RING = 0.62;
+/** Inner and outer radius, and how many sides. */
+const BOLD: [number, number, number] = [1.15, 1.5, 56];
+const THIN: [number, number, number] = [0.98, 1.16, 48];
 /** How far apart trucks on one spot stand, in map units. */
-const APART = 9;
+const APART = 6;
 const BEATS = 3;
 const BEAT_SECONDS = 0.7;
 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Marks the truck to play. Beats a few times, then rests. */
-function Ring() {
+/** Around every truck, in its owner's color. The one to play has a bold yellow
+ * ring that beats a few times, then rests. */
+function Ring({ color, active }: { color: string; active: boolean }) {
   const ring = useRef<Mesh>(null);
   const beaten = useRef(0);
   const invalidate = useThree((s) => s.invalidate);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
+    const size = Math.max(
+      SMALLEST_RING,
+      RING * (camera.position.y / RING_FROM) ** 0.8,
+    );
+    ring.current!.scale.setScalar(size);
     const total = BEATS * BEAT_SECONDS;
-    if (beaten.current >= total || calm()) return;
+    if (!active) beaten.current = 0;
+    if (!active || beaten.current >= total || calm()) return;
     beaten.current = Math.min(total, beaten.current + Math.min(delta, 0.05));
     const swell = Math.sin((beaten.current / BEAT_SECONDS) * Math.PI) ** 2;
-    ring.current!.scale.setScalar(1 + 0.22 * swell);
+    ring.current!.scale.setScalar(size * (1 + 0.22 * swell));
     invalidate();
   });
   return (
     <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={LAYER.truckRing}>
-      <ringGeometry args={[1.15, 1.5, 56]} />
-      <meshBasicMaterial color={ACCENT} toneMapped={false} />
+      <ringGeometry args={active ? BOLD : THIN} />
+      <meshBasicMaterial color={active ? ACCENT : color} toneMapped={false} />
     </mesh>
   );
 }
@@ -66,12 +80,9 @@ function Truck(props: {
     placed.current = true;
     invalidate();
   }, [x, y, invalidate]);
-  useFrame(({ camera }, delta) => {
-    const { position, scale } = group.current!;
+  useFrame((_, delta) => {
+    const { position } = group.current!;
     const { rotation } = body.current!;
-    scale.setScalar(
-      SIZE * Math.max(1, camera.position.y / FULL_SIZE_FROM) ** 0.8,
-    );
     const full = 2 * Math.PI;
     const off = MathUtils.euclideanModulo(
       facing.current - rotation.y + Math.PI,
@@ -87,8 +98,8 @@ function Truck(props: {
   });
   return (
     <group ref={group}>
-      {active && <Ring />}
-      <group ref={body} position-y={ON_ROAD}>
+      <Ring color={color} active={active} />
+      <group ref={body} position-y={ON_ROAD} scale={SIZE}>
         {/* Loaded, the middle of the whole rig is on the spot. */}
         <group position-x={loaded ? 0.75 : 0}>
           <Semi color={color} loaded={loaded} />

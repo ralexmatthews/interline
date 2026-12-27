@@ -16,6 +16,8 @@ export type Save = {
   bots: BotMemory[];
   /** The route each seat has drawn. */
   plans: Plan[];
+  /** Who has auto drive on, by seat. Missing in older saves. */
+  auto?: boolean[];
   log: LogEntry[];
 };
 export type LoadResult =
@@ -83,7 +85,7 @@ export function loadGame(storage: Storage): LoadResult {
 /** False when the browser will not store it. */
 export function writeGame(
   storage: Storage,
-  { state, bots, plans, log }: Omit<Save, "saveVersion" | "map">,
+  { state, bots, plans, auto, log }: Omit<Save, "saveVersion" | "map">,
 ): boolean {
   const save: Save = {
     saveVersion: SAVE_VERSION,
@@ -91,6 +93,7 @@ export function writeGame(
     state,
     bots,
     plans,
+    auto,
     log,
   };
   try {

@@ -6,6 +6,8 @@ import { viewerOf } from "./view.ts";
 
 /** How long each move stays on screen before the next, in ms. */
 const GO_PAUSE = 120;
+/** Before auto drive sets off, so there is time to stop it. */
+const AUTO_PAUSE = 900;
 const BOT_DRIVE_PAUSE = 70;
 const BOT_PAUSE = 480;
 
@@ -43,7 +45,7 @@ export function useGame<T>(selector: (store: GameStore) => T): T {
 export function useAutoplay(): void {
   const game = useGame((s) => s.game);
   const going = useGame((s) => s.going);
-  const drove = useGame((s) => s.lastAction === "drive");
+  const last = useGame((s) => s.lastAction);
   const playing = useGame((s) => s.screen === "game");
   useEffect(() => {
     if (!game || !playing) return;
@@ -52,10 +54,16 @@ export function useAutoplay(): void {
     const { goStep, botStep } = gameStore.getState();
     const timer = setTimeout(
       going ? goStep : botStep,
-      going ? GO_PAUSE : drove ? BOT_DRIVE_PAUSE : BOT_PAUSE,
+      going
+        ? last === "endDay"
+          ? AUTO_PAUSE
+          : GO_PAUSE
+        : last === "drive"
+          ? BOT_DRIVE_PAUSE
+          : BOT_PAUSE,
     );
     return () => clearTimeout(timer);
-  }, [game, going, drove, playing]);
+  }, [game, going, last, playing]);
 }
 
 const NO_PLAN: Plan = [];

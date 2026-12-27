@@ -5,7 +5,7 @@ import { distance } from "../data/highwayMap.ts";
 import { highwaysOf, type GameState, type Player } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
 import { money } from "./describe.ts";
-import { EndTurn } from "./EndTurn.tsx";
+import { AutoDrive, EndTurn } from "./EndTurn.tsx";
 import { usePause } from "./usePause.ts";
 
 const toggle = (sheet: Sheet) => {
@@ -80,11 +80,16 @@ function ShowScore() {
   );
 }
 
-function SkipAhead({ player }: { player: Player }) {
+function SkipAhead(props: {
+  player: Player;
+  /** Whose route auto drive could follow, if any. */
+  planner: number | null;
+}) {
+  const { player, planner } = props;
   const ready = usePause();
-  return (
+  const skip = (className?: string) => (
     <button
-      className="plate turn"
+      className={className}
       disabled={!ready}
       onClick={() => gameStore.getState().skipBots()}
     >
@@ -94,6 +99,13 @@ function SkipAhead({ player }: { player: Player }) {
       </span>
     </button>
   );
+  if (planner === null) return skip("plate turn");
+  return (
+    <div className="plate turn">
+      <AutoDrive seat={planner} />
+      {skip()}
+    </div>
+  );
 }
 
 /** Bottom right: driving, and ending the day. */
@@ -101,7 +113,10 @@ export function TurnPlate({ game }: { game: GameState }) {
   const plan = usePlan();
   const player = game.players[game.current]!;
   if (game.phase.kind === "gameOver") return <ShowScore />;
-  if (isBotTurn(game)) return <SkipAhead player={player} />;
+  if (isBotTurn(game)) {
+    const planner = plan.length > 0 ? viewerOf(game) : null;
+    return <SkipAhead player={player} planner={planner} />;
+  }
   if (game.phase.kind !== "turn") return null;
   return (
     <EndTurn key={`${game.day} ${game.current}`} game={game} plan={plan} />

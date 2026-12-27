@@ -4,12 +4,15 @@ import type { SpotId } from "../data/highwayMap.ts";
 import {
   applyAction,
   createGame,
+  nightsAt,
   ownerOf,
   type Action,
   type GameState,
+  type Night,
   type PlayerSetup,
 } from "../engine/index.ts";
 import {
+  autoNight,
   cutAfter,
   stepsToday,
   withLeg,
@@ -34,6 +37,8 @@ export type GameStore = {
   bots: BotMemory[];
   /** The route each person has drawn, by seat. */
   plans: Plan[];
+  /** Whose turns drive their route and end the day by themselves, by seat. */
+  auto: boolean[];
   log: LogEntry[];
   /** The latest money to show rising from the board. */
   floats: (Float & { id: number })[];
@@ -61,6 +66,7 @@ export type GameStore = {
   clearPlan: () => void;
   cutPlan: (index: number) => void;
   toggleSleep: (index: number) => void;
+  setAuto: (seat: number, on: boolean) => void;
   /** Drives the route up to today's stop. */
   startGo: () => void;
   goStep: () => void;
@@ -94,7 +100,8 @@ function viewAfter(
     after.phase.buys > before.phase.buys;
   if (byPerson && delivered)
     return { selection: null, going: false, sheet: "shop" };
-  if (byPerson && action.type !== "drive") {
+  // While going, it is auto drive that ends the day. What is open stays open.
+  if (byPerson && action.type !== "drive" && !going) {
     // The shop stays open while there is something left to buy with.
     const buying = after.phase.kind === "turn" && after.phase.buys > 0;
     const kept = sheet === "shop" && buying ? sheet : null;
@@ -113,6 +120,34 @@ function planAfter(plan: Plan, action: Action): Plan {
   return plan[0]!.spot === action.to ? plan.slice(1) : [];
 }
 
+/** The night auto drive takes where the truck is. Null when it is off, the
+ * route is done, or the player has something to decide first. */
+function nightToTake({ game, auto, plans }: GameStore): Night | null {
+  const { current, phase, players } = game!;
+  if (!auto[current] || plans[current]!.length === 0) return null;
+  if (phase.kind !== "turn" || phase.buys > 0) return null;
+  const { id, at } = players[current]!;
+  return autoNight(nightsAt(game!, id, at!));
+}
+
+/** Whether a turn has just begun that auto drive should play. */
+function autoStarts(
+  before: GameState,
+  after: GameState,
+  auto: readonly boolean[],
+  plans: readonly Plan[],
+): boolean {
+  const { current, day, phase } = after;
+  const begun = current !== before.current || day !== before.day;
+  return (
+    begun &&
+    phase.kind === "turn" &&
+    !isBotTurn(after) &&
+    auto[current]! &&
+    plans[current]!.length > 0
+  );
+}
+
 export function createGameStore(options: {
   storage: Storage;
   newSeed: () => number;
@@ -123,13 +158,15 @@ export function createGameStore(options: {
 
   return createStore<GameStore>((set, get) => {
     const save = (): void => {
-      const { game: state, bots, plans, log } = get();
+      const { game: state, bots, plans, auto, log } = get();
       if (state)
-        set({ saveFailed: !writeGame(storage, { state, bots, plans, log }) });
+        set({
+          saveFailed: !writeGame(storage, { state, bots, plans, auto, log }),
+        });
     };
 
     const apply = (action: Action, bots: BotMemory[]): boolean => {
-      const { game, log, floats, plans } = get();
+      const { game, log, floats, plans, auto } = get();
       const { state, events, error } = applyAction(game!, action);
       if (error) {
         set({ notice: error.message, going: false });
@@ -143,13 +180,19 @@ export function createGameStore(options: {
         id: floatId++,
       }));
       const seat = game!.current;
+      const view = viewAfter(get(), game!, state, action);
+      const going =
+        action.type === "endDay"
+          ? autoStarts(game!, state, auto, plans)
+          : view.going;
       set({
         game: state,
         bots,
         plans: plans.with(seat, planAfter(plans[seat]!, action)),
         log: [...log, ...news].slice(-LOG_LIMIT),
         floats: [...floats, ...money].slice(-FLOAT_LIMIT),
-        ...viewAfter(get(), game!, state, action),
+        ...view,
+        going,
         lastAction: action.type,
         notice: null,
       });
@@ -175,6 +218,7 @@ export function createGameStore(options: {
       game: saved?.state ?? null,
       bots: saved?.bots ?? [],
       plans: saved?.plans ?? [],
+      auto: (saved?.plans ?? []).map((_, seat) => saved?.auto?.[seat] === true),
       log: saved?.log ?? [],
       floats: [],
       ...NOTHING_OPEN,
@@ -190,6 +234,7 @@ export function createGameStore(options: {
           game: createGame({ seed: newSeed(), players }),
           bots: newMemories(players.length),
           plans: players.map(() => []),
+          auto: players.map(() => false),
           log: [],
           floats: [],
           ...NOTHING_OPEN,
@@ -222,11 +267,22 @@ export function createGameStore(options: {
       cutPlan: (index) => change((plan) => cutAfter(plan, index)),
       toggleSleep: (index) => change((plan) => withSleep(plan, index)),
 
+      setAuto: (seat, on) => {
+        set({ auto: get().auto.with(seat, on) });
+        save();
+      },
+
       startGo: () => {
         const { game, plans, going } = get();
         if (!game || isBotTurn(game) || going) return;
         if (stepsToday(game, plans[game.current]!) === 0) return;
-        set({ going: true, selection: null, sheet: null, notice: null });
+        set({
+          going: true,
+          selection: null,
+          sheet: null,
+          notice: null,
+          lastAction: null,
+        });
       },
       goStep: () => {
         const { game, plans, bots, going } = get();
@@ -239,7 +295,13 @@ export function createGameStore(options: {
           return;
         }
         apply({ type: "drive", player, to: plan[0]!.spot }, bots);
-        if (steps === 1) set({ going: false });
+        if (steps > 1) return;
+        if (!get().going) return;
+        // Today's driving is done. Auto drive sleeps if there is more to go.
+        const night = nightToTake(get());
+        if (night)
+          apply({ type: "endDay", player, highway: night.highway }, bots);
+        else set({ going: false });
       },
 
       botStep: () => {

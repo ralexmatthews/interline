@@ -144,6 +144,120 @@ describe("driving a route", () => {
   });
 });
 
+describe("auto drive", () => {
+  const path = waysBetween("Denver", "St. Louis")[0]!.path;
+  const drive = ({ get }: ReturnType<typeof start>) => {
+    for (let i = 0; i < 50 && get().going; i++) get().goStep();
+    expect(get().going).toBe(false);
+  };
+  const withBots = () => {
+    const table = onRoad([person("Ann"), bot("Mabel")]);
+    table.get().addLeg(path);
+    table.get().setAuto(0, true);
+    return table;
+  };
+  const truck = ({ get }: ReturnType<typeof start>) =>
+    get().game!.players[0]!.at;
+
+  it("waits for Drive when switched on, then ends the day by itself", () => {
+    const table = withBots();
+    expect(table.get().going).toBe(false);
+    table.get().startGo();
+    drive(table);
+    expect(table.get().game).toMatchObject({ current: 1, day: 1 });
+    expect(truck(table)).toBe(path[7]);
+  });
+
+  it("plays each turn until the route is done, then hands over", () => {
+    const table = withBots();
+    const { get } = table;
+    get().startGo();
+    drive(table);
+    get().skipBots();
+    expect(get()).toMatchObject({ going: true, game: { current: 0, day: 2 } });
+    drive(table);
+    get().skipBots();
+    drive(table);
+    expect(truck(table)).toBe("St. Louis");
+    expect(get().game).toMatchObject({ current: 0, day: 3 });
+    // The next route waits too.
+    get().addLeg(waysBetween("St. Louis", "Indianapolis")[0]!.path);
+    expect(get().going).toBe(false);
+  });
+
+  it("sleeps early where that was planned", () => {
+    const table = withBots();
+    table.get().toggleSleep(3);
+    table.get().startGo();
+    drive(table);
+    expect(truck(table)).toBe(path[3]);
+    expect(table.get().game!.current).toBe(1);
+  });
+
+  it("can be stopped for the day, or switched off while others play", () => {
+    const table = withBots();
+    const { get } = table;
+    get().startGo();
+    drive(table);
+    get().skipBots();
+    get().goStep();
+    get().select(null);
+    expect(truck(table)).toBe(path[8]);
+    expect(get()).toMatchObject({ going: false, auto: [true, false] });
+    sleepHere(table);
+    get().setAuto(0, false);
+    get().skipBots();
+    expect(get()).toMatchObject({ going: false, game: { current: 0 } });
+  });
+
+  it("stops when there is something to buy", () => {
+    const table = nearlyThere();
+    const { get } = table;
+    const to = get().plans[0]!.at(-1)!.spot;
+    get().addLeg([spotAt(to).next[0]!, to]);
+    get().setAuto(0, true);
+    get().startGo();
+    drive(table);
+    expect(get()).toMatchObject({ sheet: "shop", game: { current: 0 } });
+    get().startGo();
+    drive(table);
+    expect(get().game!.current).toBe(0);
+  });
+
+  it("leaves it to the player which rival to pay", () => {
+    const table = withBots();
+    const { get, set } = table;
+    table.get().toggleSleep(path.indexOf("Kansas City"));
+    const owners = Object.fromEntries(
+      spotAt("Kansas City").highways.map((id, i) => [id, `p${1 + (i % 2)}`]),
+    );
+    const game = get().game!;
+    const at = path[path.indexOf("Kansas City") - 1]!;
+    set({
+      game: {
+        ...game,
+        owners,
+        players: game.players.with(0, { ...game.players[0]!, at }),
+      },
+      plans: [get().plans[0]!.slice(path.indexOf("Kansas City")), []],
+    });
+    get().startGo();
+    drive(table);
+    expect(truck(table)).toBe("Kansas City");
+    expect(get().game!.current).toBe(0);
+  });
+
+  it("is saved, and is off in saves from before it existed", () => {
+    const table = withBots();
+    expect(table.reopen().auto).toEqual([true, false]);
+    const save = JSON.parse(table.storage.getItem(SAVE_KEY)!);
+    delete save.auto;
+    table.storage.setItem(SAVE_KEY, JSON.stringify(save));
+    expect(table.reopen()).toMatchObject({ auto: [false, false] });
+    expect(table.reopen().game).not.toBeNull();
+  });
+});
+
 describe("bots", () => {
   it("play one step at a time, or all at once", () => {
     const table = onRoad([person("Ann"), bot("Mabel"), bot("Gus")]);

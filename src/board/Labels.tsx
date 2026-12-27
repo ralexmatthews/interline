@@ -106,8 +106,9 @@ type Tag = {
   color: string;
   up: number;
   /** Shown with an arrow when the place is out of sight. */
-  sign?: { text: string; look: Point[] };
+  sign?: Sign;
 };
+type Sign = { text: string; look: Point[] };
 type Extras = {
   tags: Tag[];
   nights: { at: Point; ways: Night[] }[];
@@ -279,18 +280,14 @@ function draw(
     );
 
   const taken: Rect[] = [];
+  const signs: (Sign & { point: Point; fill: string; color: string })[] = [];
   for (const { at, text, fill, color, up, sign } of tags) {
     const point = toScreen(at);
     const half = tagWidth(text) / 2;
     const x = Math.max(half + 6, Math.min(screen.width - half - 6, point.x));
     const box = boxAround({ x, y: point.y - up }, half * 2, TAG.height);
     if (sign && !inSight(point, box, screen, plates)) {
-      const width = measure(SIGN.font, sign.text) + SIGN.arrow + 26;
-      const needs = { width, height: SIGN.height };
-      const there = signFor(point, needs, room, [...plates, ...taken]);
-      taken.push(there);
-      hits.unshift({ box: there, look: sign.look });
-      drawSign(brush, there, point, sign.text, fill, color);
+      signs.push({ point, fill, color, ...sign });
       continue;
     }
     taken.push(box);
@@ -300,7 +297,22 @@ function draw(
     brush.textAlign = "center";
     brush.fillText(text, x, point.y - up + 1);
   }
-  busy = truck ? [...taken, boxAround(toScreen(truck), 50, 36)] : taken;
+  if (truck) taken.push(boxAround(toScreen(truck), 50, 36));
+  // Signs can go anywhere, so they keep off all the rest.
+  const marks = nights.map(({ at }) => {
+    const { x, y } = toScreen(at);
+    return boxAround({ x, y: y + 9 }, 52, 44);
+  });
+  for (const { point, text, look, fill, color } of signs) {
+    const width = measure(SIGN.font, text) + SIGN.arrow + 26;
+    const needs = { width, height: SIGN.height };
+    const off = [...plates, ...taken, ...marks];
+    const box = signFor(point, needs, room, off);
+    taken.push(box);
+    hits.unshift({ box, look });
+    drawSign(brush, box, point, text, fill, color);
+  }
+  busy = taken;
   nights.forEach(({ at, ways }, i) => night(brush, toScreen(at), i + 1, ways));
   if (picked) {
     const { x, y } = toScreen(picked);
