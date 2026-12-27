@@ -106,7 +106,12 @@ describe("a whole game", () => {
     const first = await serve({ store });
     const { code, ann, bo } = await onRoad(first);
     const plan = way("Denver", "Kansas City");
-    ann.client.send({ t: "route", id: "a", plan, auto: true });
+    ann.client.send({
+      t: "route",
+      id: "a",
+      plan: { from: "Denver", steps: plan },
+      auto: true,
+    });
     await ann.client.next("ack");
     const before = ann.client.room!;
     await first.shutdown();
@@ -251,6 +256,18 @@ describe("the connection", () => {
     expect(lively.ws.readyState).toBe(lively.ws.OPEN);
     quiet.ws.resume();
     await quiet.closed;
+  });
+});
+
+describe("stopping", () => {
+  it("does not wait for a device that lost its signal", async () => {
+    const server = await serve({ forceCloseMs: 100 });
+    const { ann } = await started(server);
+    // It no longer reads anything, so it never answers the close.
+    ann.client.ws.pause();
+    const before = performance.now();
+    await server.shutdown();
+    expect(performance.now() - before).toBeLessThan(2_000);
   });
 });
 

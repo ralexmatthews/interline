@@ -10,6 +10,21 @@ const plan = withLeg([], waysBetween("Denver", "Kansas City")[0]!.path);
 const game = inTurn(["Denver", "Miami"]);
 
 describe("the message", () => {
+  it("tells about places while others still pick, before there are jobs", () => {
+    const start = newGame();
+    const players = start.players.map((player, seat) =>
+      seat === 0
+        ? { ...player, at: "Denver" }
+        : { ...player, bot: "elsewhere" as const },
+    );
+    const picking = { ...start, players, current: 1 };
+    const look = { ...nothing, seat: 0 };
+    expect(messageFor(picking, look)).toBe("P1 is picking a city to start in.");
+    const about = { ...look, selection: spot("Chicago") };
+    expect(messageFor(picking, about)).toMatch(/^Chicago, .* from your truck/);
+    expect(messageFor(picking, about)).not.toMatch(/Job/);
+  });
+
   it("asks for a city to start in, then tells about it", () => {
     expect(messageFor(newGame(), nothing)).toMatch(/P0, tap the city/);
     const about = { ...nothing, selection: spot("Denver") };

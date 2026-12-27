@@ -125,14 +125,17 @@ const STARTED = fail("not_lobby", "The game has already started");
 const NOT_PLAYING = fail("not_playing", "There is no game going on");
 const FULL = fail("room_full", "The table is full");
 
-/** The route left to a truck at `at`. It may have driven some of it since the
- * route was sent. Null for one it cannot drive. */
-function routeFrom(at: SpotId | null, plan: Plan): Plan | null {
-  if (at === null) return plan.length === 0 ? plan : null;
-  if (isRoute(at, plan)) return plan;
-  const here = plan.findIndex(({ spot }) => spot === at);
-  if (here < 0) return null;
-  const left = plan.slice(here + 1);
+/** What is left of a route for a truck at `at`, without what it has driven
+ * since the route was drawn. Null for one it cannot drive. */
+function routeLeft(
+  at: SpotId | null,
+  { from, steps }: NonNullable<Extract<SeatMsg, { t: "route" }>["plan"]>,
+): Plan | null {
+  if (at === null) return null;
+  const driven =
+    at === from ? 0 : steps.findIndex(({ spot }) => spot === at) + 1;
+  if (at !== from && driven === 0) return null;
+  const left = steps.slice(driven);
   return isRoute(at, left) ? left : null;
 }
 
@@ -147,7 +150,7 @@ function seatMove(table: Table, seat: number, msg: SeatMsg): Table | string {
   }
   let after = table;
   if (msg.plan) {
-    const plan = routeFrom(game.players[seat]!.at, msg.plan);
+    const plan = routeLeft(game.players[seat]!.at, msg.plan);
     if (!plan) return "Your truck cannot drive that route from here";
     after = { ...after, plans: after.plans.with(seat, plan) };
   }
@@ -243,6 +246,8 @@ export function reduceRoom(
     case "removeSeat":
       if (!isHost) return HOST_ONLY;
       if (!inLobby) return STARTED;
+      if (cmd.rev !== room.rev)
+        return fail("bad_message", "The seats just changed. Try again.");
       if (!seats[cmd.seat]) return fail("bad_message", "There is no such seat");
       return change({ seats: seats.toSpliced(cmd.seat, 1) });
 

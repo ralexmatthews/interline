@@ -13,6 +13,8 @@ import {
 import {
   DEFAULT_ROOM_TTL_MS,
   IDLE_EVICT_MS,
+  NEW_ROOMS,
+  NEW_ROOMS_MS,
   SWEEP_INTERVAL_MS,
   WRONG_CODES,
   WRONG_CODES_MS,
@@ -85,6 +87,8 @@ const RESTARTING: Refusal = {
   message: "The server is restarting",
 };
 
+/** Thrown for a new room when there were too many. */
+export class TooManyRoomsError extends Error {}
 /** Thrown for a new room while the server shuts down. */
 export class ShuttingDownError extends Error {}
 
@@ -113,6 +117,8 @@ export class RoomManager {
   private readonly loading = new Map<string, Promise<LiveRoom | null>>();
   /** Codes of rooms being made. */
   private readonly reserved = new Set<string>();
+  /** When rooms were made lately. */
+  private made: number[] = [];
   private readonly sessions = new Map<RoomClient, Session>();
   private sweepTimer: unknown;
   private closing: Promise<void> | null = null;
@@ -178,6 +184,10 @@ export class RoomManager {
   }
 
   async create(): Promise<CreateRoomResponse> {
+    const now = this.clock.now();
+    this.made = this.made.filter((at) => at > now - NEW_ROOMS_MS);
+    if (this.made.length >= NEW_ROOMS) throw new TooManyRoomsError();
+    this.made.push(now);
     for (let attempt = 0; attempt < CREATE_ATTEMPTS; attempt++) {
       if (this.shuttingDown) throw new ShuttingDownError();
       const code = randomRoomCode(this.random.float);
@@ -322,7 +332,7 @@ export class RoomManager {
       if (live.wrongCodes.length >= WRONG_CODES)
         return refuse({
           code: "rate_limited",
-          message: "Too many wrong codes. Wait a minute.",
+          message: "Too many wrong codes. Wait ten minutes.",
         });
     }
     const caller = viewerOf(live.room, hash);

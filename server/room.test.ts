@@ -46,14 +46,17 @@ describe("the lobby", () => {
     });
     table.run(seat(0), { t: "leaveSeat" });
     expect(names(table)[0]).toBe("Beau");
-    table.run(HOST, { t: "removeSeat", seat: 0 });
+    const remove = { t: "removeSeat", seat: 0, rev: table.room.rev } as const;
+    table.run(HOST, remove);
     expect(table.room.seats).toHaveLength(1);
-    expect(table.refusal(HOST, { t: "removeSeat", seat: 5 })).toBe(
-      "bad_message",
-    );
+    // A double tap does not take the next one too.
+    expect(table.refusal(HOST, remove)).toBe("bad_message");
+    expect(
+      table.refusal(HOST, { t: "removeSeat", seat: 5, rev: table.room.rev }),
+    ).toBe("bad_message");
     for (const cmd of [
       { t: "addBot" },
-      { t: "removeSeat", seat: 0 },
+      { t: "removeSeat", seat: 0, rev: table.room.rev },
       { t: "start" },
     ] as const) {
       expect(table.refusal(VIEW, cmd)).toBe("forbidden");
@@ -115,23 +118,52 @@ describe("playing", () => {
   it("drives a route by itself, dot by dot", () => {
     const table = onRoad();
     const plan = way("Denver", "Kansas City");
-    table.run(seat(0), { t: "route", id: "a", plan });
+    table.run(seat(0), {
+      t: "route",
+      id: "a",
+      plan: { from: "Denver", steps: plan },
+    });
     expect(table.room.table!.going).toBe(false);
     expect(table.refusal(SYSTEM, { t: "step" })).toBe("illegal");
     table.run(seat(0), { t: "route", id: "b", going: true });
     table.run(SYSTEM, { t: "step" });
     expect(table.room.table!.plans[0]).toEqual(plan.slice(1));
     // This was drawn before the truck moved.
-    table.run(seat(0), { t: "route", id: "c", plan });
+    table.run(seat(0), {
+      t: "route",
+      id: "c",
+      plan: { from: "Denver", steps: plan },
+    });
     expect(table.room.table).toMatchObject({ going: false });
     expect(table.room.table!.plans[0]).toEqual(plan.slice(1));
     expect(table.refusal(SYSTEM, { t: "step" })).toBe("illegal");
   });
 
+  it("never turns a truck back to where a late route was drawn", () => {
+    const table = onRoad();
+    const plan = way("Denver", "Kansas City");
+    const drawn = { from: "Denver", steps: plan };
+    table.run(seat(0), { t: "route", id: "a", plan: drawn, going: true });
+    // From two dots on, the first dot is next to the truck again.
+    for (let i = 0; i < 2; i++) table.run(SYSTEM, { t: "step" });
+    table.run(seat(0), { t: "route", id: "b", plan: drawn });
+    expect(table.room.table!.plans[0]).toEqual(plan.slice(2));
+
+    const other = { from: "Denver", steps: way("Denver", "Cheyenne") };
+    expect(table.refusal(seat(0), { t: "route", id: "c", plan: other })).toBe(
+      "illegal",
+    );
+  });
+
   it("takes a route that is changed and driven in one go", () => {
     const table = onRoad();
     const plan = way("Denver", "Kansas City");
-    table.run(seat(0), { t: "route", id: "a", plan, going: true });
+    table.run(seat(0), {
+      t: "route",
+      id: "a",
+      plan: { from: "Denver", steps: plan },
+      going: true,
+    });
     expect(table.room.table!.going).toBe(true);
     table.run(seat(0), { t: "route", id: "b", going: false });
     expect(table.room.table!.going).toBe(false);
@@ -142,11 +174,20 @@ describe("playing", () => {
   it("refuses roads that are not there, and never drives for others", () => {
     const table = onRoad();
     const plan = way("Dallas", "Houston");
-    expect(table.refusal(seat(0), { t: "route", id: "a", plan })).toBe(
-      "illegal",
-    );
+    expect(
+      table.refusal(seat(0), {
+        t: "route",
+        id: "a",
+        plan: { from: "Denver", steps: plan },
+      }),
+    ).toBe("illegal");
     const home = way("Miami", "Jacksonville");
-    table.run(seat(1), { t: "route", id: "a", plan: home, going: true });
+    table.run(seat(1), {
+      t: "route",
+      id: "a",
+      plan: { from: "Miami", steps: home },
+      going: true,
+    });
     expect(table.room.table).toMatchObject({ going: false });
     expect(table.room.table!.plans).toEqual([[], home]);
     expect(table.refusal(HOST, { t: "route", id: "b", auto: true })).toBe(
@@ -160,7 +201,12 @@ describe("playing", () => {
     const plan = way("Denver", "Kansas City").map((step, i) =>
       i === 0 ? { ...step, sleep: true, buy: "I-70" } : step,
     );
-    table.run(seat(0), { t: "route", id: "a", plan, going: true });
+    table.run(seat(0), {
+      t: "route",
+      id: "a",
+      plan: { from: "Denver", steps: plan },
+      going: true,
+    });
     const { notice } = table.run(SYSTEM, { t: "step" });
     expect(notice).toMatchObject({ seat: 0, message: expect.any(String) });
     expect(table.room.table!.going).toBe(false);
@@ -276,7 +322,11 @@ describe("what each device gets to know", () => {
   it("has no secrets of the game or of others", () => {
     const table = onRoad();
     const plan = way("Denver", "Kansas City");
-    table.run(seat(0), { t: "route", id: "a", plan });
+    table.run(seat(0), {
+      t: "route",
+      id: "a",
+      plan: { from: "Denver", steps: plan },
+    });
     const { room } = table;
     const mine = roomViewFor(room, { kind: "seat", seat: 0 }, presence);
     const other = roomViewFor(room, { kind: "seat", seat: 1 }, presence);

@@ -3,7 +3,10 @@ import * as v from "valibot";
 import { UPGRADES, type Action } from "../engine/index.ts";
 import { MAX_NAME_LENGTH, MAX_ROUTE, type ClientMsg } from "./protocol.ts";
 
-const shortText = v.pipe(v.string(), v.maxLength(64));
+/** Postgres cannot store everything a string can hold. */
+const storable = (text: string): boolean =>
+  text.isWellFormed() && !/\p{Cc}/u.test(text);
+const shortText = v.pipe(v.string(), v.maxLength(64), v.check(storable));
 const int = v.pipe(v.number(), v.integer());
 const seat = v.pipe(int, v.minValue(0));
 const name = v.pipe(
@@ -11,6 +14,7 @@ const name = v.pipe(
   v.trim(),
   v.minLength(1),
   v.maxLength(MAX_NAME_LENGTH),
+  v.check(storable),
 );
 
 const player = shortText;
@@ -35,7 +39,7 @@ const ActionSchema = v.variant("type", [
   v.strictObject({ type: v.literal("endDay"), player, highway: shortText }),
 ]);
 
-const PlanSchema = v.pipe(
+const StepsSchema = v.pipe(
   v.array(
     v.strictObject({
       spot: shortText,
@@ -67,7 +71,7 @@ const ClientMsgSchema = v.variant("t", [
   v.strictObject({ t: v.literal("reclaimSeat"), rejoinCode: shortText }),
   v.strictObject({ t: v.literal("reclaimHost"), rejoinCode: shortText }),
   v.strictObject({ t: v.literal("addBot") }),
-  v.strictObject({ t: v.literal("removeSeat"), seat }),
+  v.strictObject({ t: v.literal("removeSeat"), seat, rev: int }),
   v.strictObject({ t: v.literal("start") }),
   v.strictObject({
     t: v.literal("action"),
@@ -77,7 +81,7 @@ const ClientMsgSchema = v.variant("t", [
   v.strictObject({
     t: v.literal("route"),
     id: shortText,
-    plan: v.optional(PlanSchema),
+    plan: v.optional(v.strictObject({ from: shortText, steps: StepsSchema })),
     auto: v.optional(v.boolean()),
     going: v.optional(v.boolean()),
   }),

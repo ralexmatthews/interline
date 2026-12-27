@@ -176,8 +176,13 @@ input.code {
 
 /* The big screen before a game, to be read from across a room. */
 .menu.big {
-  max-width: 1060px;
-  font-size: clamp(15px, 2.1vmin, 24px);
+  max-width: max(47em, 880px);
+  font-size: clamp(15px, 2.1vmin, 46px);
+}
+
+.menu.big small,
+.menu.big .quiet {
+  font-size: 0.8em;
 }
 
 .big h1,

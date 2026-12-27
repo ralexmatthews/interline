@@ -83,7 +83,9 @@ export function BigLobby({ room }: { room: RoomView }) {
           <Seats
             room={room}
             remove={
-              isHost ? (seat) => send({ t: "removeSeat", seat }) : undefined
+              isHost
+                ? (seat) => send({ t: "removeSeat", seat, rev: room.rev })
+                : undefined
             }
           />
           {isHost ? (

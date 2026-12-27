@@ -53,7 +53,14 @@ const online = createNet({
 });
 /** The online room, if this device is in one. */
 export const net = online.store;
-export const startNet = online.start;
+export function startNet(): void {
+  // The game on this device waits in the menu, for after the room.
+  net.subscribe(({ route }) => {
+    const { screen, leave } = localGame.getState();
+    if (route.kind !== "local" && screen === "game") leave();
+  });
+  online.start();
+}
 
 /** The last name used on this device. */
 export const lastName = {

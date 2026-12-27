@@ -108,6 +108,10 @@ export function createNet(options: NetOptions): {
       set({ error: null });
       try {
         const response = await fetch("/api/rooms", { method: "POST" });
+        if (response.status === 429)
+          return set({
+            error: "Too many new rooms were made. Try again in ten minutes.",
+          });
         if (!response.ok) throw new Error(response.statusText);
         const { code, hostToken } =
           (await response.json()) as CreateRoomResponse;

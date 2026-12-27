@@ -104,10 +104,13 @@ export function BoardView({
   const truck =
     game.phase.kind === "turn" && follows ? spotAt(player.at!) : null;
   const covered = useMemo(() => {
-    if (everyone && window.innerWidth > NARROW)
-      return { right: tickets(), bottom: 0 };
+    const narrow = window.innerWidth <= NARROW;
+    if (everyone)
+      return narrow
+        ? { right: 0, bottom: 8 + window.innerHeight * 0.36 }
+        : { right: tickets(), bottom: 0 };
     if (!sheet) return { right: 0, bottom: 0 };
-    return window.innerWidth <= NARROW
+    return narrow
       ? { right: 0, bottom: window.innerHeight * SHEET.share }
       : { right: SHEET.width, bottom: 0 };
   }, [everyone, sheet]);

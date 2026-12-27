@@ -23,6 +23,8 @@ const CLOSE_NO_HELLO = 4008;
 
 export type WsHandle = {
   close: () => void;
+  /** Drops every connection, without waiting for an answer. */
+  terminate: () => void;
 };
 
 const textOf = (data: RawData): string =>
@@ -166,6 +168,9 @@ export function attachWebSocket(
         if (ws.readyState === WebSocket.OPEN)
           ws.close(CLOSE_RESTARTING, "restarting");
       wss.close();
+    },
+    terminate: () => {
+      for (const ws of lastHeard.keys()) ws.terminate();
     },
   };
 }

@@ -83,14 +83,15 @@ export function createOnlineGame(options: {
     const change = (edit: (plan: Plan) => Plan): void => {
       const { game, plans } = get();
       if (!game || game.phase.kind !== "turn" || isBotTurn(game)) return;
-      const plan = edit(plans[game.current]!);
+      const steps = edit(plans[game.current]!);
+      const from = game.players[game.current]!.at!;
       set({
-        plans: plans.with(game.current, plan),
+        plans: plans.with(game.current, steps),
         selection: null,
         going: false,
         notice: null,
       });
-      postRoute({ plan, going: false });
+      postRoute({ plan: { from, steps }, going: false });
     };
 
     return {

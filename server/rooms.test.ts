@@ -1,7 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ServerMsg } from "../src/net/protocol.ts";
-import { IDLE_EVICT_MS, SWEEP_INTERVAL_MS } from "./config.ts";
-import { RoomManager, ShuttingDownError, type RoomClient } from "./rooms.ts";
+import {
+  IDLE_EVICT_MS,
+  NEW_ROOMS,
+  NEW_ROOMS_MS,
+  SWEEP_INTERVAL_MS,
+} from "./config.ts";
+import {
+  RoomManager,
+  ShuttingDownError,
+  TooManyRoomsError,
+  type RoomClient,
+} from "./rooms.ts";
 import { createMemoryRoomStore } from "./store/memory.ts";
 import type { RoomStore } from "./store/types.ts";
 import { createFakeClock } from "./testing/fakeClock.ts";
@@ -93,6 +103,14 @@ describe("rooms", () => {
     clock.advance(2 * DAY);
     await manager.sweep();
     expect(await manager.info(code)).toBeNull();
+  });
+
+  it("are not made without end", async () => {
+    const { clock, manager } = setUp();
+    for (let i = 0; i < NEW_ROOMS; i++) await manager.create();
+    await expect(manager.create()).rejects.toThrow(TooManyRoomsError);
+    clock.advance(NEW_ROOMS_MS);
+    await expect(manager.create()).resolves.toBeTruthy();
   });
 
   it("are saved before the server stops, which then turns people away", async () => {

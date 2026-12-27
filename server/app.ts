@@ -4,7 +4,11 @@ import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { isRoomCode, normalizeRoomCode } from "../src/net/codes.ts";
-import { ShuttingDownError, type RoomManager } from "./rooms.ts";
+import {
+  ShuttingDownError,
+  TooManyRoomsError,
+  type RoomManager,
+} from "./rooms.ts";
 
 /** The HTTP side: making rooms, and the app itself. Without a build in
  * `distDir` there is only the API. */
@@ -25,6 +29,8 @@ export function createApp({
     } catch (error) {
       if (error instanceof ShuttingDownError)
         return c.json({ error: "The server is restarting" }, 503);
+      if (error instanceof TooManyRoomsError)
+        return c.json({ error: "Too many new rooms" }, 429);
       console.error("A room could not be made", error);
       return c.json({ error: "The room could not be made" }, 500);
     }

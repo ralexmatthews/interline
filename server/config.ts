@@ -14,7 +14,10 @@ export const HELLO_TIMEOUT_MS = 5_000;
 /** Wrong seat and host codes a room allows in this time, so nobody can try them
  * all. */
 export const WRONG_CODES = 8;
-export const WRONG_CODES_MS = 60_000;
+export const WRONG_CODES_MS = 10 * 60 * 1000;
+/** New rooms the server allows in this time, so nobody can fill it up. */
+export const NEW_ROOMS = 30;
+export const NEW_ROOMS_MS = 10 * 60 * 1000;
 
 export type ServerConfig = {
   port: number;

@@ -27,6 +27,7 @@ export type StartOptions = {
   heartbeatMs?: number;
   idleMs?: number;
   helloTimeoutMs?: number;
+  forceCloseMs?: number;
 };
 export type RunningServer = {
   port: number;
@@ -45,6 +46,7 @@ export async function startServer({
   heartbeatMs,
   idleMs,
   helloTimeoutMs,
+  forceCloseMs = FORCE_CLOSE_MS,
   ...rest
 }: StartOptions): Promise<RunningServer> {
   const manager = new RoomManager({ store, clock, ...rest });
@@ -70,10 +72,11 @@ export async function startServer({
       await stop();
       ws.close();
       await new Promise<void>((resolve) => {
-        const force = setTimeout(
-          () => server.closeAllConnections(),
-          FORCE_CLOSE_MS,
-        );
+        const force = setTimeout(() => {
+          // A device that lost its signal never answers.
+          ws.terminate();
+          server.closeAllConnections();
+        }, forceCloseMs);
         server.close(() => {
           clearTimeout(force);
           resolve();

@@ -67,7 +67,8 @@ function aboutSpot(
   const away = distance(at!, spot);
   const where =
     spot === at ? "you are here" : `${plural(away, "dot")} from your truck`;
-  const job = isCity(spot) ? ` ${aboutJob(game, spot)}` : "";
+  // Before everyone has picked a city there are no jobs.
+  const job = isCity(spot) && game.jobs[spot] ? ` ${aboutJob(game, spot)}` : "";
   const end = plan.at(-1)?.spot ?? at!;
   const known = spot === end || plan.some((step) => step.spot === spot);
   const far =

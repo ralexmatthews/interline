@@ -69,7 +69,14 @@ describe("routes", () => {
     const { get, sent, accepted, hear } = setup();
     get().addLeg(way);
     expect(get().plans[0]).toEqual(plan);
-    expect(sent).toEqual([{ t: "route", id: "1", plan, going: false }]);
+    expect(sent).toEqual([
+      {
+        t: "route",
+        id: "1",
+        plan: { from: "Denver", steps: plan },
+        going: false,
+      },
+    ]);
     // These two go together, as nothing has been answered yet.
     get().setAuto(0, true);
     get().startGo();

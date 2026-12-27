@@ -119,16 +119,17 @@ export function Camera(props: {
     [camera, size],
   );
 
+  const before = useRef(covered);
   const isFine = useCallback(
     (point: Point): boolean =>
       watching
-        ? inSight(onScreen(point), size, covered)
+        ? // From a ref, as a sheet that opens is no reason to move to the truck.
+          inSight(onScreen(point), size, before.current)
         : hasRoom(onScreen(point), size),
-    [covered, onScreen, size, watching],
+    [onScreen, size, watching],
   );
 
   // What was in the middle stays there when a sheet opens or closes.
-  const before = useRef(covered);
   useEffect(() => {
     const right = covered.right - before.current.right;
     const bottom = covered.bottom - before.current.bottom;

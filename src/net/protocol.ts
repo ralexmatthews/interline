@@ -1,5 +1,6 @@
 // What the online server and the browser send each other. Types and constants
 // only: checking happens in schema.ts, so valibot stays out of the app.
+import type { SpotId } from "../data/highwayMap.ts";
 import type { Plan } from "../app/plan.ts";
 import type { LogEntry } from "../app/save.ts";
 import type { Action, GameState, PlayerId } from "../engine/index.ts";
@@ -74,7 +75,9 @@ export type SeatMsg =
   | {
       t: "route";
       id: string;
-      plan?: Plan;
+      /** `from` is where the truck stood when the route was drawn. It may have
+       * driven on since. */
+      plan?: { from: SpotId; steps: Plan };
       auto?: boolean;
       going?: boolean;
     };
@@ -89,7 +92,8 @@ export type ClientMsg =
   | { t: "reclaimHost"; rejoinCode: string }
   /** For the host, in the lobby. */
   | { t: "addBot" }
-  | { t: "removeSeat"; seat: number }
+  /** `rev` is the room it was picked in, as seats move up. */
+  | { t: "removeSeat"; seat: number; rev: number }
   | { t: "start" }
   | SeatMsg
   | { t: "standIn"; seat: number; on: boolean }
