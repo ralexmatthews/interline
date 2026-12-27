@@ -23,13 +23,14 @@ Read `docs/RULES.md` before touching game logic. It is the source of truth. If c
   - A stretch shared by two highways is listed under both, with the same `dots`. Count it once when finding distances.
   - I-59 and US-95 are each in two pieces. I-76 and I-84 are each two unconnected roads in real life, so they are separate highways here: East and West.
   - The roads were traced from Natural Earth's public domain data.
+- `docs/DEPLOY.md`: running online games at home and on Railway
 - `data/us-outline.json`: the coast and state lines, in the same map units
 
 ## Tech
 
 - Vite + React + TypeScript + three.js (React Three Fiber), confirmed by Alex
 - Suggested, not confirmed: iPhone build later with Capacitor
-- Online multiplayer only if the game is ever released
+- Online games: a Node server that runs the TypeScript directly, with hono, ws, valibot and Postgres. Set up like Highball, Alex's other board game.
 
 Hard requirements, whatever the stack:
 
@@ -44,19 +45,33 @@ Hard requirements, whatever the stack:
 - `src/data/highwayMap.ts`: loads the map. Every place a truck can stand is a "spot"; dots are named by stretch and step, like `12.3`.
 - `src/engine/`: the rules. `applyAction` also returns `events`, which the log and the money on the board come from. `route.ts` finds the ways along one highway and where nights fall.
 - `src/bots/`: `decide` picks one action. `styles.ts` has the four kinds of bot.
-- `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
+- `src/app/`: the store, saving and autoplay. `table.ts` has the turns: routes, auto drive, bots and the pauses in between. It is pure, and the store and the server both play through it, so only it calls `applyAction` and `decide`.
 - The board is the interface: people play by pressing things on the map. `src/app/plan.ts` is the route a person has drawn, `tokens.ts` decides what can be pressed, `view.ts` what a person sees.
 - Auto drive is a switch per person, `auto` in the store. It follows their route and ends their day, and stops when the route is done, after a delivery, or when only rivals can be paid for the night and there is a choice. It never changes the route, and buys only what they marked on it (`buy` on a step of the plan).
 - `src/board/`: the three.js board. It should look like `docs/highway-map.png`, which Alex picked over realistic roads: thin lines, a color per highway, squares for cities. A sold highway turns bold, in its owner's color. `size.ts` keeps lines and squares about the same size on the screen at any zoom. Trucks are small and keep one size on the map, as Alex asked; the rings around them are what you see from far away. Names, shields and jobs are printed on the map: `labelPlan.ts` gives each one place and one size for good, and Alex asked that they never move. `Labels.tsx` draws them on a flat canvas over the board, with the nights and other marks of the game. `layout.ts` keeps buttons off each other and the corner plates.
 - `news` in the store is what leads to the end: all roads sold, a cannonball run started or finished. `News.tsx` shows each for 5 seconds as large words over the board. Alex wants only words: no background, and the game goes on and can be played behind them.
 - `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule. Text boxes need text of 16px or more, or iPhones zoom the page in and leave it so.
 - The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
-- When the shape of a saved game changes, raise `GameState.version` or the save version (`GameState.version` is 2 now, the save version 1), so old saves are refused. Map changes are noticed by themselves.
+- When the shape of a saved game changes, raise `GameState.version` or the save version (`GameState.version` is 2 now, the save version 1), so old saves are refused. Map changes are noticed by themselves. Both end the online games that are on.
+
+## Online games
+
+One big screen hosts a room and shows the map. Everyone else joins with a four-letter code and plays on their own phone. `/tv/CODE` is the big screen and `/r/CODE` a seat.
+
+- **The server has the game.** The app sends what a person does, and shows what the server says. It never plays a step or a bot itself while online, and never writes the save of the game on the device.
+- `src/net/protocol.ts` is every message, for both sides. `schema.ts` checks them on the server, and does not compile if the two differ. When an old app could not understand a new server, raise `PROTOCOL_VERSION`.
+- `src/net/redact.ts` hides the seed and the kinds of bots, as anyone could work out the next jobs from them. Routes are only sent to the seat that drew them.
+- `server/room.ts` is pure, like the engine: what a room is, and what every command does to it. `rooms.ts` has the connections, timing and saving. When the shape of a room changes, raise `ROOM_DATA_VERSION`.
+- `src/app/netStore.ts` is the room and the connection, `onlineGame.ts` the game in it. `useGame.ts` hands the screens whichever game is on, so most of them do not know if it is online. `useViewer` is the seat of the person looking; never work it out from the game.
+- Seat codes (4 digits) and the host code (6) bring anyone back on another device. If someone is gone on their turn, others can let a bot play for them until they are back.
+- Replicas must stay at 1, as a room lives in one process.
 
 ## Commands
 
 - `pnpm dev`: play it in the browser
+- `pnpm dev:mp`: the same with the server for online games, open to phones on the network
 - `pnpm build && pnpm preview`: the built app, with the service worker
+- `pnpm start`: the server with the built app, as it runs on Railway. Node 24 or newer.
 - `pnpm check`: types, lint, format and tests
 - `pnpm test`: tests only
 - `pnpm sim players=4 games=200 seed=1`: bot games and a summary; any number rule can be overridden by name
@@ -80,4 +95,5 @@ Hard requirements, whatever the stack:
 - Money audit after every action: cash = start + jobs + nights received + cannonball prize - nights paid - highways - upgrades. Never negative.
 - A highway can never have two owners
 - All players get the same number of turns in every finished game
+- Online: a full game over real sockets gives everyone the same end, and goes on after a restart
 - Full bot games finish on their own, as there is no limit on days

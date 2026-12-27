@@ -12,6 +12,12 @@
       "runtimeExecutable": "pnpm",
       "runtimeArgs": ["preview", "--port", "5182", "--strictPort"],
       "port": 5182
+    },
+    {
+      "name": "online",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["dev:mp", "--port", "5183", "--strictPort"],
+      "port": 5183
     }
   ]
 }

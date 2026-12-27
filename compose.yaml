@@ -1,0 +1,16 @@
+# Postgres for trying online games with a database, and for its tests.
+# See docs/DEPLOY.md.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: interline
+      POSTGRES_PASSWORD: interline
+      POSTGRES_DB: interline
+    ports:
+      - "54330:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
