@@ -1,4 +1,4 @@
-import { endOf, totalsOf, type Plan } from "../app/plan.ts";
+import { totalsOf, type Plan } from "../app/plan.ts";
 import type { LogEntry } from "../app/save.ts";
 import { isBotTurn } from "../app/table.ts";
 import { buysHere, type Selection } from "../app/tokens.ts";
@@ -37,8 +37,8 @@ function aboutJob(game: GameState, city: SpotId): string {
   return `Job to ${to}, ${plural(distance(city, to), "dot")}, pays ${money(pay)}.`;
 }
 
-function aboutHighway(game: GameState, id: HighwayId): string {
-  const { at, delivered } = game.players[game.current]!;
+function aboutHighway(game: GameState, player: Player, id: HighwayId): string {
+  const { at, delivered } = player;
   const here = at !== null && spotAt(at).highways.includes(id);
   const how = !mayBuy(game.rules, delivered)
     ? ", once you have delivered your first job."
@@ -54,8 +54,13 @@ function aboutHighway(game: GameState, id: HighwayId): string {
   return `${id}: ${plural(dots, "dot")}, meets ${plural(meets.length, "highway")}. ${sale}`;
 }
 
-function aboutSpot(game: GameState, plan: Plan, spot: SpotId): string {
-  const { at } = game.players[game.current]!;
+function aboutSpot(
+  game: GameState,
+  player: Player,
+  plan: Plan,
+  spot: SpotId,
+): string {
+  const { at } = player;
   const name = placeName(spot);
   const title = name[0]!.toUpperCase() + name.slice(1);
   const roads = `on ${listOf(spotAt(spot).highways)}`;
@@ -63,7 +68,7 @@ function aboutSpot(game: GameState, plan: Plan, spot: SpotId): string {
   const where =
     spot === at ? "you are here" : `${plural(away, "dot")} from your truck`;
   const job = isCity(spot) ? ` ${aboutJob(game, spot)}` : "";
-  const end = endOf(game, plan);
+  const end = plan.at(-1)?.spot ?? at!;
   const known = spot === end || plan.some((step) => step.spot === spot);
   const far =
     known || waysBetween(end, spot).length > 0
@@ -107,23 +112,42 @@ function hint(game: GameState, player: Player): string {
   return `${name}, pick a job: tap a city to see what it offers, or open Jobs.`;
 }
 
+/** While someone else plays. */
+function whatTheyDo(game: GameState, log: readonly LogEntry[]): string {
+  const { name } = game.players[game.current]!;
+  const last = log.at(-1)?.event;
+  const news =
+    last && last.kind !== "day" ? `${describeEvent(last, game)}.` : null;
+  if (game.phase.kind !== "chooseStart") return news ?? `${name} is driving.`;
+  const now = `${name} is picking a city to start in.`;
+  return news === null ? now : `${news} ${now}`;
+}
+
 /** The one line shown under the board. */
 export function messageFor(
   game: GameState,
-  view: { selection: Selection | null; plan: Plan; log: readonly LogEntry[] },
+  view: {
+    selection: Selection | null;
+    plan: Plan;
+    log: readonly LogEntry[];
+    /** Whoever is looking, if it may not be their turn. */
+    seat?: number | null;
+  },
 ): string | null {
-  const { selection, plan, log } = view;
+  const { selection, plan, log, seat = null } = view;
   const { phase } = game;
   const player = game.players[game.current]!;
   if (phase.kind === "gameOver") return null;
   if (isBotTurn(game)) {
-    const last = log.at(-1)?.event;
-    return last && last.kind !== "day"
-      ? `${describeEvent(last, game)}.`
-      : `${player.name} is driving.`;
+    // Others can take a while, so there is time to look around.
+    const viewer = seat === null ? null : game.players[seat]!;
+    if (!selection || !viewer?.at) return whatTheyDo(game, log);
+    return selection.kind === "highway"
+      ? aboutHighway(game, viewer, selection.highway)
+      : aboutSpot(game, viewer, plan, selection.spot);
   }
   if (selection?.kind === "highway")
-    return aboutHighway(game, selection.highway);
+    return aboutHighway(game, player, selection.highway);
   if (phase.kind === "chooseStart") {
     if (!selection)
       return `${player.name}, tap the city you want to start in. Jobs come out once everyone has picked.`;
@@ -132,7 +156,7 @@ export function messageFor(
       ? `${spot}, on ${listOf(spotAt(spot).highways)}.`
       : "Trucks start in a city.";
   }
-  if (selection) return aboutSpot(game, plan, selection.spot);
+  if (selection) return aboutSpot(game, player, plan, selection.spot);
   if (plan.length > 0) return aboutPlan(game, plan);
   const range = rangeWith(game.rules, player.upgrades);
   if (phase.left === 0)

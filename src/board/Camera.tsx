@@ -6,6 +6,7 @@ import { SPOTS, type Point } from "../data/highwayMap.ts";
 import {
   dayView,
   frame,
+  hasRoom,
   inSight,
   MARGIN,
   shiftFor,
@@ -51,8 +52,10 @@ export function Camera(props: {
   /** The truck to keep in view as it moves. */
   follow: Point | null;
   covered: Covered;
+  /** Nobody presses anything here, so trucks need no room around them. */
+  watching: boolean;
 }) {
-  const { turn, start, follow, covered } = props;
+  const { turn, start, follow, covered, watching } = props;
   const controls = useRef<ComponentRef<typeof MapControls>>(null);
   const goal = useRef<View | null>(null);
   /** The turn last shown. Null until the camera is first placed. */
@@ -116,6 +119,14 @@ export function Camera(props: {
     [camera, size],
   );
 
+  const isFine = useCallback(
+    (point: Point): boolean =>
+      watching
+        ? inSight(onScreen(point), size, covered)
+        : hasRoom(onScreen(point), size),
+    [covered, onScreen, size, watching],
+  );
+
   // What was in the middle stays there when a sheet opens or closes.
   const before = useRef(covered);
   useEffect(() => {
@@ -140,12 +151,12 @@ export function Camera(props: {
     if (followX === undefined || followY === undefined) return;
     if (placed.current === null || pressed.current) return;
     const spot = { x: followX, y: followY };
-    if (inSight(onScreen(spot), size)) return;
+    if (isFine(spot)) return;
     const distance =
       goal.current?.distance ??
       camera.position.distanceTo(controls.current!.target);
     glideTo({ target: new Vector3(...toWorld(spot)), distance });
-  }, [followX, followY, camera, glideTo, onScreen, size]);
+  }, [followX, followY, camera, glideTo, isFine]);
 
   useEffect(() => {
     controls.current!.maxDistance = frame(CORNERS, size).distance * 1.2;
@@ -154,18 +165,15 @@ export function Camera(props: {
   useEffect(() => {
     if (placed.current === (turn ?? "")) return;
     if (placed.current === null) {
-      const { center, distance } = frame(start, size);
+      const { center, distance } = frame(start, size, covered);
       move({
         target: new Vector3(...toWorld(center)),
         distance: start.length === 1 ? dayView(size) : distance,
       });
-    } else if (
-      turn !== null &&
-      !start.every((point) => inSight(onScreen(point), size))
-    )
+    } else if (turn !== null && !start.every(isFine))
       show(start, start.length === 1);
     if (turn !== null || placed.current === null) placed.current = turn ?? "";
-  }, [turn, start, size, move, onScreen, show]);
+  }, [turn, start, size, covered, move, isFine, show]);
 
   useEffect(
     () => looks.subscribe(({ points }) => points && show(points, false)),

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isBotTurn } from "../app/table.ts";
-import { gameStore, useGame } from "../app/useGame.ts";
-import { forSale, viewerOf, type SaleOrder } from "../app/view.ts";
+import { gameStore, useGame, useViewer } from "../app/useGame.ts";
+import { forSale, type SaleOrder } from "../app/view.ts";
 import { linesOf } from "../board/geometry.ts";
 import { lookAt } from "../board/look.ts";
 import { highwayAt, type HighwayId } from "../data/highwayMap.ts";
@@ -35,7 +35,8 @@ const intoView = (row: HTMLElement | null) =>
 export function Shop({ game }: { game: GameState }) {
   const [order, setOrder] = useState<SaleOrder>("near");
   const selection = useGame((s) => s.selection);
-  const player = game.players[viewerOf(game)]!;
+  const viewer = useViewer();
+  const player = game.players[viewer]!;
   const early = !mayBuy(game.rules, player.delivered);
   const buying =
     game.phase.kind === "turn" &&
@@ -43,7 +44,7 @@ export function Shop({ game }: { game: GameState }) {
     !game.phase.bought &&
     !early;
   const picked = selection?.kind === "highway" ? selection.highway : null;
-  const open = forSale(game, order).map((sale) => ({
+  const open = forSale(game, order, viewer).map((sale) => ({
     ...sale,
     ...highwayAt(sale.highway),
   }));

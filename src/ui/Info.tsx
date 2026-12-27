@@ -1,4 +1,4 @@
-import { gameStore } from "../app/useGame.ts";
+import { gameStore, useNet } from "../app/useGame.ts";
 import { linesOf } from "../board/geometry.ts";
 import { lookAt } from "../board/look.ts";
 import {
@@ -8,6 +8,7 @@ import {
   unsold,
   type GameState,
 } from "../engine/index.ts";
+import { RoomCodes } from "./Codes.tsx";
 import { playerColor } from "./colors.ts";
 import { inPlace, money, plural } from "./describe.ts";
 import { Log } from "./Log.tsx";
@@ -17,6 +18,7 @@ import { Shield } from "./Shield.tsx";
 export function Info({ game }: { game: GameState }) {
   const left = unsold(game).length;
   const { scorePerHighway } = game.rules;
+  const seats = useNet((s) => s.room?.seats);
   return (
     <div className="list">
       <p className="quiet">
@@ -26,7 +28,7 @@ export function Info({ game }: { game: GameState }) {
         The score is cash plus {money(scorePerHighway)} for each highway.
       </p>
       <ul className="scores">
-        {game.players.map((player) => {
+        {game.players.map((player, i) => {
           const { id, name, at, job, runTo, upgrades, delivered } = player;
           const goal = job?.to ?? runTo;
           return (
@@ -34,6 +36,11 @@ export function Info({ game }: { game: GameState }) {
               <i className="chip" style={{ background: playerColor(id) }} />
               <span>
                 <strong>{name}</strong>
+                {seats?.[i]?.standIn ? (
+                  <small>A bot is playing for them</small>
+                ) : (
+                  seats?.[i]?.connected === false && <small>Away</small>
+                )}
                 <small>
                   {at === null ? "Not on the road yet" : `Truck ${inPlace(at)}`}
                   {goal &&
@@ -67,6 +74,7 @@ export function Info({ game }: { game: GameState }) {
           );
         })}
       </ul>
+      <RoomCodes />
       <Log game={game} />
       <button onClick={() => gameStore.getState().leave()}>
         Leave to the menu

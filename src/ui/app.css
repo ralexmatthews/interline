@@ -144,6 +144,79 @@ button.primary {
   min-width: 0;
 }
 
+.seats strong {
+  flex: 1;
+}
+
+.seats small,
+.menu h2 small {
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+form.row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.wide {
+  flex: 1;
+}
+
+.menu .row {
+  flex-wrap: wrap;
+}
+
+/* For room, seat and host codes. */
+input.code {
+  width: 8em;
+  letter-spacing: 0.08em;
+}
+
+/* The big screen before a game, to be read from across a room. */
+.menu.big {
+  max-width: 1060px;
+  font-size: clamp(15px, 2.1vmin, 24px);
+}
+
+.big h1,
+.big h2 {
+  line-height: 1.15;
+}
+
+.big .halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: 32px 56px;
+  align-items: start;
+}
+
+.big .seats strong {
+  font-size: 1.25em;
+}
+
+.big .invite {
+  justify-items: center;
+  text-align: center;
+}
+
+.qr {
+  width: min(100%, 44vh);
+  min-width: 200px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+}
+
+.room-code {
+  font-size: 4em;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  /* The space after the last letter would push it off the middle. */
+  margin-right: -0.12em;
+}
+
 .game {
   position: fixed;
   inset: 0;
@@ -343,6 +416,10 @@ button.plate {
   font-size: 14px;
 }
 
+.players [data-away="true"] {
+  opacity: 0.45;
+}
+
 .players small {
   margin-left: 5px;
   padding: 0 5px;
@@ -518,6 +595,45 @@ button.message {
 
 .message.finish {
   background: var(--accent);
+}
+
+.message button {
+  min-height: 32px;
+  margin-left: 6px;
+  padding: 3px 10px;
+  pointer-events: auto;
+  font-weight: 600;
+}
+
+/* On top of everything, for as long as the room is out of reach. */
+.connection {
+  position: fixed;
+  z-index: 6;
+  top: calc(12px + env(safe-area-inset-top));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  translate: -50% 0;
+  padding: 8px 14px;
+  background: var(--ink);
+  color: #fff;
+  text-align: center;
+}
+
+.connection button {
+  margin-left: 6px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.error {
+  position: fixed;
+  z-index: 6;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  translate: -50% 0;
 }
 
 /* Big news, floating over the board for a few seconds. */
@@ -732,6 +848,31 @@ button.message {
   margin-bottom: 14px;
 }
 
+.codes {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.codes dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  margin: 0;
+}
+
+.codes dt {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.codes dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
 .final button {
   width: 100%;
   margin-top: 14px;
@@ -774,7 +915,142 @@ button.message {
   color: var(--quiet);
 }
 
+/* The game on a big screen. Sizes follow the screen, to be read from the
+ * couch. */
+.tv {
+  font-size: clamp(14px, 1.9vh, 30px);
+}
+
+.tv small {
+  font-size: 0.8em;
+}
+
+.tv .room {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.room-panel {
+  display: grid;
+  gap: 10px;
+  max-width: 340px;
+  padding: 12px 14px;
+}
+
+.room-panel ul {
+  display: grid;
+  gap: 4px;
+}
+
+/* As wide as in BoardView, which keeps the map clear of it. */
+.tv aside {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 254px;
+  /* For the yellow edge. */
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.tv aside ol {
+  display: grid;
+  gap: 8px;
+}
+
+.tv aside .plate {
+  position: static;
+}
+
+.day {
+  padding: 4px 12px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ticket {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+}
+
+/* A yellow edge, like the ring around the truck. */
+.ticket[data-current="true"] {
+  box-shadow: 0 0 0 4px var(--accent);
+}
+
+.ticket .who {
+  display: flex;
+  align-items: center;
+}
+
+.ticket .who small {
+  margin-left: auto;
+  color: var(--warn);
+}
+
+.ticket .has {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.ticket .has b {
+  font-size: 1.3em;
+}
+
+.ticket .load small {
+  display: block;
+  color: var(--quiet);
+}
+
+.tv .top,
+.tv .bottom {
+  right: 270px;
+}
+
+.tv .messages {
+  max-width: none;
+}
+
+.tv .news {
+  right: 270px;
+}
+
+@media (min-width: 761px) {
+  /* In the middle of the map, as there is nothing left to follow on it. */
+  .tv .sheet {
+    right: calc(50% + 135px);
+    width: max-content;
+    max-width: 90vh;
+    translate: 50% 0;
+  }
+}
+
 @media (max-width: 760px) {
+  .tv aside {
+    top: auto;
+    left: 12px;
+    width: auto;
+    height: 36vh;
+  }
+
+  .tv .top,
+  .tv .bottom,
+  .tv .news {
+    right: 12px;
+  }
+
+  .tv .bottom {
+    bottom: calc(36vh + 20px);
+  }
+
   .top {
     flex-direction: column;
   }

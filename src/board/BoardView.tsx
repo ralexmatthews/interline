@@ -2,8 +2,7 @@ import { Canvas, type ThreeEvent } from "@react-three/fiber";
 import { useMemo } from "react";
 import { isBotTurn } from "../app/table.ts";
 import { tokensFor } from "../app/tokens.ts";
-import { gameStore, useGame, usePlan } from "../app/useGame.ts";
-import { viewerOf } from "../app/view.ts";
+import { gameStore, useGame, usePlan, useViewer } from "../app/useGame.ts";
 import { SPOTS, spotAt, type Point } from "../data/highwayMap.ts";
 import type { GameState } from "../engine/index.ts";
 import { WATER } from "../ui/colors.ts";
@@ -28,6 +27,8 @@ const SEEN = 2 * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
  * right of wide ones. */
 const NARROW = 760;
 const SHEET = { share: 0.52, width: 412 };
+/** The players' tickets on a big screen, as wide as in the stylesheet. */
+const TICKETS = 270;
 
 const EVERYTHING: readonly Point[] = [...SPOTS.values()];
 
@@ -72,11 +73,19 @@ function tap(event: ThreeEvent<MouseEvent>) {
   select(label?.selection ?? place);
 }
 
-export function BoardView({ game }: { game: GameState }) {
+/** `everyone` is for a big screen: the whole map, or wherever it was moved to,
+ * and it keeps up with whoever is driving. */
+export function BoardView({
+  game,
+  everyone = false,
+}: {
+  game: GameState;
+  everyone?: boolean;
+}) {
   const selection = useGame((s) => s.selection);
   const sheet = useGame((s) => s.sheet);
   const plan = usePlan();
-  const seat = viewerOf(game);
+  const seat = useViewer();
   const player = game.players[seat]!;
   const tokens = useMemo(
     // The shop has its own buttons, and little of the map shows then.
@@ -90,14 +99,17 @@ export function BoardView({ game }: { game: GameState }) {
         : [],
     [player.at, plan],
   );
-  const playing = game.phase.kind === "turn" && !isBotTurn(game);
-  const truck = playing ? spotAt(player.at!) : null;
+  const follows = everyone || !isBotTurn(game);
+  const truck =
+    game.phase.kind === "turn" && follows ? spotAt(player.at!) : null;
   const covered = useMemo(() => {
+    if (everyone && window.innerWidth > NARROW)
+      return { right: TICKETS, bottom: 0 };
     if (!sheet) return { right: 0, bottom: 0 };
     return window.innerWidth <= NARROW
       ? { right: 0, bottom: window.innerHeight * SHEET.share }
       : { right: SHEET.width, bottom: 0 };
-  }, [sheet]);
+  }, [everyone, sheet]);
 
   return (
     <div className="board">
@@ -123,9 +135,10 @@ export function BoardView({ game }: { game: GameState }) {
         <Trucks game={game} />
         <Camera
           turn={turnName(game)}
-          start={truck ? [truck] : EVERYTHING}
+          start={truck && !everyone ? [truck] : EVERYTHING}
           follow={truck}
           covered={covered}
+          watching={everyone}
         />
         <OverlayDriver />
       </Canvas>

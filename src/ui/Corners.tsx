@@ -1,7 +1,6 @@
 import type { Sheet } from "../app/shown.ts";
 import { isBotTurn } from "../app/table.ts";
-import { gameStore, usePlan } from "../app/useGame.ts";
-import { viewerOf } from "../app/view.ts";
+import { gameStore, useNet, usePlan, useViewer } from "../app/useGame.ts";
 import { distance } from "../data/highwayMap.ts";
 import { highwaysOf, type GameState, type Player } from "../engine/index.ts";
 import { playerColor } from "./colors.ts";
@@ -15,7 +14,8 @@ const toggle = (sheet: Sheet) => {
 };
 
 export function Players({ game }: { game: GameState }) {
-  const viewer = viewerOf(game);
+  const viewer = useViewer();
+  const online = useNet((s) => s.room?.seats);
   const over = game.phase.kind === "gameOver";
   const seats = game.players.map((player, seat) => ({ player, seat }));
   const shown = [
@@ -33,6 +33,7 @@ export function Players({ game }: { game: GameState }) {
           key={player.id}
           className={seat === viewer ? "me" : "rival"}
           data-current={!over && seat === game.current}
+          data-away={online?.[seat]?.connected === false}
           title={player.name}
         >
           <i className="chip" style={{ background: playerColor(player.id) }} />
@@ -49,7 +50,7 @@ export function Players({ game }: { game: GameState }) {
 
 /** Top right: the job on board, and the way to the lists. */
 export function Lists({ game }: { game: GameState }) {
-  const { at, job, runTo } = game.players[viewerOf(game)]!;
+  const { at, job, runTo } = game.players[useViewer()]!;
   const goal = job?.to ?? runTo;
   return (
     <div className="plate lists">
@@ -70,7 +71,7 @@ export function Lists({ game }: { game: GameState }) {
   );
 }
 
-function ShowScore() {
+export function ShowScore() {
   const ready = usePause();
   return (
     <button
@@ -90,12 +91,18 @@ function SkipAhead(props: {
 }) {
   const { player, planner } = props;
   const ready = usePause();
+  const { skipBots } = gameStore.getState();
+  // Online there is no skipping, as everyone watches the same game.
+  if (!skipBots)
+    return (
+      planner !== null && (
+        <div className="plate turn">
+          <AutoDrive seat={planner} />
+        </div>
+      )
+    );
   const skip = (className?: string) => (
-    <button
-      className={className}
-      disabled={!ready}
-      onClick={() => gameStore.getState().skipBots()}
-    >
+    <button className={className} disabled={!ready} onClick={skipBots}>
       <span>
         <i className="chip" style={{ background: playerColor(player.id) }} />
         Skip ahead
@@ -114,10 +121,11 @@ function SkipAhead(props: {
 /** Bottom right: driving, and ending the day. */
 export function TurnPlate({ game }: { game: GameState }) {
   const plan = usePlan();
+  const viewer = useViewer();
   const player = game.players[game.current]!;
   if (game.phase.kind === "gameOver") return <ShowScore />;
   if (isBotTurn(game)) {
-    const planner = plan.length > 0 ? viewerOf(game) : null;
+    const planner = plan.length > 0 ? viewer : null;
     return <SkipAhead player={player} planner={planner} />;
   }
   if (game.phase.kind !== "turn") return null;

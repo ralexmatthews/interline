@@ -15,11 +15,26 @@ export const closeUp = ({ width, height }: Screen): number =>
 export const dayView = (screen: Screen): number => closeUp(screen) * 1.6;
 
 /** Room to leave around a truck, for its buttons. */
-export function inSight({ x, y }: Point, { width, height }: Screen): boolean {
+export function hasRoom({ x, y }: Point, { width, height }: Screen): boolean {
   const side = Math.min(90, width * 0.2);
   const top = Math.min(150, height * 0.28);
   const bottom = Math.min(200, height * 0.32);
   return x > side && x < width - side && y > top && y < height - bottom;
+}
+
+/** To see a truck at all, clear of what covers the screen. */
+export function inSight(
+  { x, y }: Point,
+  { width, height }: Screen,
+  { right, bottom }: Covered,
+): boolean {
+  const edge = 16;
+  return (
+    x > edge &&
+    x < width - right - edge &&
+    y > edge &&
+    y < height - bottom - edge
+  );
 }
 
 const SIN = Math.sin(TILT);

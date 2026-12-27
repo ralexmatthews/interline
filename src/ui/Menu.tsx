@@ -3,10 +3,12 @@ import { useStore } from "zustand";
 import type { BotStyle } from "../bots/styles.ts";
 import { BOT_NAMES, newBot } from "../app/newBot.ts";
 import { applyUpdate, update } from "../app/update.ts";
-import { gameStore, lastName, useGame } from "../app/useGame.ts";
+import { lastName, localGame, useLocalGame } from "../app/useGame.ts";
 import { DEFAULT_RULES, MAX_PLAYERS, MIN_PLAYERS } from "../engine/index.ts";
+import { MAX_NAME_LENGTH } from "../net/protocol.ts";
 import { playerColor } from "./colors.ts";
 import { money } from "./describe.ts";
+import { Together } from "./Together.tsx";
 
 const FIRST_BOTS = 3;
 
@@ -56,11 +58,11 @@ function HowToPlay() {
 }
 
 export function Menu() {
-  const saved = useGame((s) => s.game);
-  const refused = useGame((s) => s.refused);
+  const saved = useLocalGame((s) => s.game);
+  const refused = useLocalGame((s) => s.refused);
   const updateReady = useStore(update, (s) => s.ready);
   const [seats, setSeats] = useState(firstSeats);
-  const { newGame, resume } = gameStore.getState();
+  const { newGame, resume } = localGame.getState();
   const change = (key: number, part: Partial<Seat>) =>
     setSeats(seats.map((s) => (s.key === key ? { ...s, ...part } : s)));
   const botFor = () => newBot(seats.map(({ name }) => name));
@@ -115,7 +117,7 @@ export function Menu() {
                 aria-label={`Name of seat ${i + 1}`}
                 value={seat.name}
                 placeholder={defaultName(i)}
-                maxLength={14}
+                maxLength={MAX_NAME_LENGTH}
                 onChange={(e) => change(seat.key, { name: e.target.value })}
               />
               <select
@@ -163,6 +165,7 @@ export function Menu() {
           </button>
         </div>
       </section>
+      <Together />
       <HowToPlay />
     </main>
   );
