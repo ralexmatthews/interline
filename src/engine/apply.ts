@@ -38,7 +38,7 @@ function startTurn(draft: GameState, index: number): GameEvent[] {
   const player = draft.players[index]!;
   draft.current = index;
   const left = rangeWith(draft.rules, player.upgrades);
-  draft.phase = { kind: "turn", left, buys: 0 };
+  draft.phase = { kind: "turn", left, bought: false };
   return [{ kind: "day", player: player.id, day: draft.day }];
 }
 
@@ -64,7 +64,6 @@ const drive: Apply<"drive"> = (draft, { to }, player) => {
     player.ledger.jobs += job.pay;
     player.delivered++;
     player.job = null;
-    turn.buys += rules.buysPerDelivery;
     return [{ kind: "delivered", player: player.id, job }];
   }
   if (player.runTo === to) {
@@ -87,12 +86,19 @@ const pickUp: Apply<"pickUp"> = (draft, _action, player) => {
   return [{ kind: "pickedUp", player: player.id, job }];
 };
 
+/** Buying means stopping for the night. */
+function stopHere(draft: GameState): void {
+  const turn = draft.phase as Turn;
+  turn.bought = true;
+  turn.left = 0;
+}
+
 const buyHighway: Apply<"buyHighway"> = (draft, { highway }, player) => {
   const price = highwayPrice(draft.rules, highway);
   player.cash -= price;
   player.ledger.highways += price;
   draft.owners[highway] = player.id;
-  (draft.phase as Turn).buys--;
+  stopHere(draft);
   return [
     { kind: "boughtHighway", player: player.id, highway, price },
     ...(allSold(draft) ? [{ kind: "soldOut" } as const] : []),
@@ -104,7 +110,7 @@ const buyUpgrade: Apply<"buyUpgrade"> = (draft, { upgrade }, player) => {
   player.cash -= price;
   player.ledger.upgrades += price;
   player.upgrades.push(upgrade);
-  (draft.phase as Turn).buys--;
+  stopHere(draft);
   return [{ kind: "boughtUpgrade", player: player.id, upgrade, price }];
 };
 

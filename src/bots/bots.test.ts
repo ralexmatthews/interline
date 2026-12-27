@@ -108,7 +108,7 @@ describe("deciding", () => {
   it("buys what its style wants first", () => {
     const bought = (bot: BotStyle) => {
       const state = inTurn(["Miami", "Denver"], {
-        phase: { buys: 1 },
+        phase: { left: 0 },
         players: [{ bot, cash: 90_000 }],
       });
       return decide(state, newMemories(1)[0]!).action;
@@ -116,6 +116,18 @@ describe("deciding", () => {
     expect(bought("networker")).toMatchObject({ type: "buyHighway" });
     expect(bought("gearhead").type).not.toBe("buyHighway");
     expect(bought("collector")).toMatchObject({ type: "buyHighway" });
+  });
+
+  it("goes out of its way for a highway it wants, and sleeps there", () => {
+    // Every other highway is taken, and Miami is a short drive from Key West.
+    const owners = soldOut();
+    delete owners["US-1"];
+    const state = inTurn(["Miami", "Denver"], {
+      game: { owners },
+      players: [{ bot: "collector", cash: 90_000 }],
+      rules: { highwayBase: 3000, highwayPerMeet: 700 },
+    });
+    expect(playDay(state).owners["US-1"]).toBe("p0");
   });
 
   it("runs once the highways are sold, if that wins", () => {
@@ -134,7 +146,7 @@ describe("deciding", () => {
       decide(
         inTurn(["Denver", "Miami", "Boston"], {
           game: { owners },
-          phase: { left: 0 },
+          phase: { left: 0, bought: true },
           players: [
             { job: { from: "Miami", to: "Boston", pay: 1 } },
             {},

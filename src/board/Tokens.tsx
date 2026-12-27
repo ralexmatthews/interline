@@ -31,7 +31,7 @@ const priceOf = (game: GameState, nights: Night[]): string => {
 };
 
 function itemFor(token: Token, game: GameState): Item {
-  const { act, addLeg, cutPlan, toggleSleep } = gameStore.getState();
+  const { act, addLeg, cutPlan, toggleBuy, toggleSleep } = gameStore.getState();
   switch (token.kind) {
     case "start":
       return {
@@ -89,6 +89,21 @@ function itemFor(token: Token, game: GameState): Item {
           <>
             <b>{planned ? "Do not stop here" : "Sleep here"}</b>
             {!planned && <small>{priceOf(game, nights)}</small>}
+          </>
+        ),
+      };
+    }
+    case "planBuy": {
+      const { index, highway, price, planned } = token;
+      return {
+        key: `planBuy ${highway}`,
+        className: "buy",
+        press: () => toggleBuy(index, highway),
+        face: (
+          <>
+            <b>{planned ? "Do not buy" : "Stop and buy"}</b>
+            <Shield highway={highway} owner={null} />
+            {!planned && <span>{money(price)}</span>}
           </>
         ),
       };

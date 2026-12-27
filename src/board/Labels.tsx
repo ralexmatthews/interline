@@ -111,7 +111,7 @@ type Tag = {
 type Sign = { text: string; look: Point[] };
 type Extras = {
   tags: Tag[];
-  nights: { at: Point; ways: Night[] }[];
+  nights: { at: Point; ways: Night[]; buy?: string }[];
   picked: Point | null;
   truck: Point | null;
   /** What is written under each name, and where. */
@@ -164,7 +164,7 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
   }
 
   const nights = plannedNights(game, plan, seat).map(
-    ({ spot, nights: ways }) => ({ at: spotAt(spot), ways }),
+    ({ spot, buy, nights: ways }) => ({ at: spotAt(spot), ways, buy }),
   );
   const texts = Object.fromEntries(
     Object.entries(game.jobs).map(([city, { to, pay }]) => [
@@ -303,6 +303,7 @@ function draw(
     const { x, y } = toScreen(at);
     return boxAround({ x, y: y + 9 }, 52, 44);
   });
+  if (picked) marks.push(boxAround(toScreen(picked), 36, 36));
   for (const { point, text, look, fill, color } of signs) {
     const width = measure(SIGN.font, text) + SIGN.arrow + 26;
     const needs = { width, height: SIGN.height };
@@ -313,7 +314,9 @@ function draw(
     drawSign(brush, box, point, text, fill, color);
   }
   busy = taken;
-  nights.forEach(({ at, ways }, i) => night(brush, toScreen(at), i + 1, ways));
+  nights.forEach(({ at, ways, buy }, i) =>
+    night(brush, toScreen(at), i + 1, ways, buy),
+  );
   if (picked) {
     const { x, y } = toScreen(picked);
     brush.beginPath();
@@ -361,6 +364,7 @@ function night(
   { x, y }: Point,
   number: number,
   ways: Night[],
+  buy?: string,
 ) {
   const slice = (2 * Math.PI) / ways.length;
   ways.forEach(({ to }, i) => {
@@ -380,7 +384,7 @@ function night(
   brush.fillStyle = "#fff";
   brush.fillText(String(number), x, y + 1);
   const { price } = ways[0]!;
-  const text = price === 0 ? "Free" : money(price);
+  const text = buy ? `Buy ${buy}` : price === 0 ? "Free" : money(price);
   brush.font = PRICE_FONT;
   brush.lineWidth = 3.5;
   brush.strokeStyle = PAPER;

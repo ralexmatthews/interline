@@ -14,7 +14,6 @@ export type Rules = {
   /** A highway costs this much, plus more for each other one it meets. */
   highwayBase: number;
   highwayPerMeet: number;
-  buysPerDelivery: number;
   /** For each of the first dots of a job. */
   payPerDot: number;
   /** Added to that after every `payStepDots` dots. */
@@ -29,20 +28,19 @@ export type Rules = {
 export const DEFAULT_RULES: Rules = {
   startingCash: 50_000,
   dayCabRange: 8,
-  sleeperCost: 180_000,
+  sleeperCost: 100_000,
   sleeperRange: 4,
-  radarCost: 140_000,
+  radarCost: 80_000,
   radarRange: 3,
-  nightPrice: 3000,
-  highwayBase: 8000,
-  highwayPerMeet: 1200,
-  buysPerDelivery: 1,
+  nightPrice: 5000,
+  highwayBase: 3000,
+  highwayPerMeet: 700,
   payPerDot: 1000,
   payStep: 100,
   payStepDots: 10,
   payVaries: 0.2,
   cannonballPrize: 75_000,
-  scorePerHighway: 20_000,
+  scorePerHighway: 8000,
 };
 
 export const UPGRADES = ["sleeper", "radar"] as const;

@@ -8,7 +8,9 @@ import {
   plannedNights,
   stepsToday,
   totalsOf,
+  withBuy,
   withLeg,
+  withoutBuy,
   withoutLastLeg,
   withSleep,
   type Plan,
@@ -20,6 +22,21 @@ const toStLouis = path("Kansas City", "St. Louis");
 const plan = withLeg(withLeg([], toKansasCity), toStLouis);
 const spots = (route: Plan) => route.map(({ spot }) => spot);
 const game = inTurn(["Denver", "Miami"]);
+
+describe("planning to buy", () => {
+  it("makes a night of it, which is free from then on", () => {
+    const buying = withBuy(plan, 3, "I-70");
+    const nights = plannedNights(game, buying);
+    expect(nights[0]).toMatchObject({ index: 3, buy: "I-70" });
+    expect(nights.map(({ nights: [way] }) => way!.price)).toEqual(
+      nights.map(() => 0),
+    );
+    expect(totalsOf(game, buying).cost).toBe(0);
+    expect(withBuy(buying, 3, "I-70")[3]).toEqual(plan[3]);
+    expect(withoutBuy(buying, "I-70")).toEqual(plan);
+    expect(withoutBuy(buying, "I-80")).toBe(buying);
+  });
+});
 
 describe("drawing a route", () => {
   it("starts at the truck and goes on from its own end", () => {

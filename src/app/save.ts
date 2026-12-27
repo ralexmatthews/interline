@@ -5,7 +5,7 @@ import type { Plan } from "./plan.ts";
 
 export const SAVE_KEY = "interline.save";
 const SAVE_VERSION = 1;
-const GAME_VERSION: GameState["version"] = 1;
+const GAME_VERSION: GameState["version"] = 2;
 
 export type LogEntry = { id: number; day: number; event: GameEvent };
 export type Save = {

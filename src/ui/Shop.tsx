@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { isBotTurn } from "../app/store.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
-import { forSale, viewerOf } from "../app/view.ts";
+import { forSale, viewerOf, type SaleOrder } from "../app/view.ts";
 import { linesOf } from "../board/geometry.ts";
 import { lookAt } from "../board/look.ts";
 import { highwayAt, type HighwayId } from "../data/highwayMap.ts";
@@ -15,7 +15,11 @@ import { ActionButton } from "./ActionButton.tsx";
 import { money, plural, UPGRADE_NAMES } from "./describe.ts";
 import { Shield } from "./Shield.tsx";
 
-type Order = "price" | "length";
+const ORDERS: Record<SaleOrder, string> = {
+  near: "Nearest",
+  price: "By price",
+  length: "By length",
+};
 
 function show(highway: HighwayId) {
   gameStore.getState().select({ kind: "highway", highway });
@@ -26,26 +30,24 @@ function show(highway: HighwayId) {
 const intoView = (row: HTMLElement | null) =>
   row?.scrollIntoView({ block: "nearest" });
 
-/** Upgrades and unsold highways. Opens after a delivery. */
+/** Upgrades and unsold highways, and what can be bought right here. */
 export function Shop({ game }: { game: GameState }) {
-  const [order, setOrder] = useState<Order>("price");
+  const [order, setOrder] = useState<SaleOrder>("near");
   const selection = useGame((s) => s.selection);
   const player = game.players[viewerOf(game)]!;
-  const buys =
-    game.phase.kind === "turn" && !isBotTurn(game) ? game.phase.buys : 0;
+  const buying =
+    game.phase.kind === "turn" && !isBotTurn(game) && !game.phase.bought;
   const picked = selection?.kind === "highway" ? selection.highway : null;
-  const open = forSale(game).map((sale) => ({
+  const open = forSale(game, order).map((sale) => ({
     ...sale,
     ...highwayAt(sale.highway),
   }));
-  if (order === "length") open.sort((a, b) => b.dots - a.dots);
   const upgrades = UPGRADES.filter((u) => !player.upgrades.includes(u));
   return (
     <>
       <p className="quiet">
-        {buys > 0
-          ? `Buy ${plural(buys, "thing")} before the day ends. You have ${money(player.cash)}.`
-          : "You can buy one thing after each delivery."}
+        Stop on a highway to buy it, or in a city for an upgrade: one thing a
+        night. You have {money(player.cash)}.
       </p>
       <div className="list">
         {upgrades.map((upgrade) => {
@@ -62,7 +64,7 @@ export function Shop({ game }: { game: GameState }) {
               <b>{money(price)}</b>
             </>
           );
-          return buys > 0 ? (
+          return buying ? (
             <ActionButton
               key={upgrade}
               game={game}
@@ -83,18 +85,18 @@ export function Shop({ game }: { game: GameState }) {
         </h3>
         {open.length > 1 && (
           <div className="tabs" role="group" aria-label="Order">
-            {(["price", "length"] as const).map((each) => (
+            {(Object.keys(ORDERS) as SaleOrder[]).map((each) => (
               <button
                 key={each}
                 aria-pressed={order === each}
                 onClick={() => setOrder(each)}
               >
-                {each === "price" ? "By price" : "By length"}
+                {ORDERS[each]}
               </button>
             ))}
           </div>
         )}
-        {open.map(({ highway, price, dots, meets }) => (
+        {open.map(({ highway, price, away, dots, meets }) => (
           <div
             key={highway}
             className="sale"
@@ -107,11 +109,13 @@ export function Shop({ game }: { game: GameState }) {
             >
               <Shield highway={highway} owner={null} />
               <small>
+                {player.at !== null &&
+                  (away === 0 ? "Right here, " : `${away} away, `)}
                 {plural(dots, "dot")}, meets {meets.length}
               </small>
               <b>{money(price)}</b>
             </button>
-            {picked === highway && buys > 0 && (
+            {picked === highway && buying && (
               <ActionButton
                 game={game}
                 action={{ type: "buyHighway", player: player.id, highway }}

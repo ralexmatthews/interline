@@ -16,7 +16,6 @@ export const TEST_RULES: Partial<Rules> = {
   nightPrice: 3000,
   highwayBase: 8000,
   highwayPerMeet: 1000,
-  buysPerDelivery: 1,
   cannonballPrize: 75_000,
   scorePerHighway: 20_000,
 };
@@ -40,7 +39,7 @@ export function inTurn(
   at: string[],
   change: {
     rules?: Partial<Rules>;
-    phase?: { left?: number; buys?: number };
+    phase?: { left?: number; bought?: boolean };
     game?: Partial<GameState>;
     players?: Partial<Player>[];
   } = {},
@@ -52,7 +51,7 @@ export function inTurn(
     phase: {
       kind: "turn",
       left: state.rules.dayCabRange,
-      buys: 0,
+      bought: false,
       ...change.phase,
     },
     ...change.game,
@@ -143,7 +142,7 @@ export function expectSound(state: GameState): void {
     expect(phase.left).toBeLessThanOrEqual(
       rangeWith(rules, players[state.current]!.upgrades),
     );
-    expect(phase.buys).toBeGreaterThanOrEqual(0);
+    if (phase.bought) expect(phase.left).toBe(0);
   }
 }
 

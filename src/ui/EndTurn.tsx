@@ -1,11 +1,14 @@
 import { autoNight, stepsToday, type Plan } from "../app/plan.ts";
+import { buysHere } from "../app/tokens.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import {
+  highwayPrice,
   nightsAt,
   rangeWith,
   type GameState,
   type Night,
 } from "../engine/index.ts";
+import { Shield } from "./Shield.tsx";
 import { ownerColor, playerColor } from "./colors.ts";
 import { money, nameOf, plural } from "./describe.ts";
 import { usePause } from "./usePause.ts";
@@ -14,6 +17,33 @@ const priceOf = (game: GameState, { to, price }: Night): string => {
   if (price === 0) return "sleep free";
   return `${money(price)} to ${to === null ? "the bank" : nameOf(game, to)}`;
 };
+
+/** What can be bought by stopping here. More than one thing is for the shop. */
+function BuyHere({ game, ready }: { game: GameState; ready: boolean }) {
+  const { act, openSheet } = gameStore.getState();
+  const offers = buysHere(game);
+  const [offer] = offers;
+  if (!offer) return null;
+  const parked = game.phase.kind === "turn" && game.phase.left === 0;
+  const one = offers.length === 1 && offer.type === "buyHighway" ? offer : null;
+  return (
+    <button
+      className={parked ? "shop" : ""}
+      disabled={!ready}
+      onClick={() => (one ? act(one) : openSheet("shop"))}
+    >
+      {parked ? "Buy" : "Stop and buy"}{" "}
+      {one ? (
+        <>
+          <Shield highway={one.highway} owner={null} />{" "}
+          {money(highwayPrice(game.rules, one.highway))}
+        </>
+      ) : (
+        "something"
+      )}
+    </button>
+  );
+}
 
 /** Lets a player's turns drive their route and end the day by themselves. */
 export function AutoDrive({ seat }: { seat: number }) {
@@ -39,17 +69,17 @@ export function EndTurn({ game, plan }: { game: GameState; plan: Plan }) {
   const { phase } = game;
   if (phase.kind !== "turn") return null;
   const player = game.players[game.current]!;
-  const { clearPlan, undoLeg, startGo, select, act, openSheet } =
-    gameStore.getState();
+  const { clearPlan, undoLeg, startGo, select, act } = gameStore.getState();
   const range = rangeWith(game.rules, player.upgrades);
   // An upgrade bought today only counts from tomorrow.
   const pips = Math.max(range, phase.left);
   const steps = stepsToday(game, plan);
+  const stop = plan[steps - 1];
+  const buys = stop?.buy;
   const sleeps =
     auto &&
     steps < plan.length &&
-    phase.buys === 0 &&
-    autoNight(nightsAt(game, player.id, plan[steps - 1]?.spot ?? player.at!));
+    (buys || autoNight(nightsAt(game, player.id, stop?.spot ?? player.at!)));
   return (
     <div
       className="plate turn"
@@ -84,15 +114,12 @@ export function EndTurn({ game, plan }: { game: GameState; plan: Plan }) {
         </button>
       ) : (
         <>
-          {phase.buys > 0 && (
-            <button className="shop" onClick={() => openSheet("shop")}>
-              Buy something
-            </button>
-          )}
+          {steps === 0 && <BuyHere game={game} ready={ready} />}
           {steps > 0 && (
             <button className="primary" disabled={!ready} onClick={startGo}>
               Drive {plural(steps, "dot")}
-              {sleeps && ", then sleep"}
+              {buys && `, buy ${buys}`}
+              {sleeps && (buys ? ", sleep" : ", then sleep")}
             </button>
           )}
           {nightsAt(game, player.id, player.at!).map((night) => (

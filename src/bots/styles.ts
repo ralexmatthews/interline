@@ -7,10 +7,8 @@ export type StyleTraits = {
    * and buys nothing else.
    */
   upgradesAfter: readonly [first: number, second: number];
-  /**
-   * How it picks its next highway, by how many it owns: the most driven, or the
-   * longest of those that score more than they cost.
-   */
+  /** What it likes in its next highway, by how many it owns: much traffic, or
+   * a low price. */
   picks: (owned: number) => "busy" | "cheap";
 };
 

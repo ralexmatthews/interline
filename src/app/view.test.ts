@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CITIES, distance, HIGHWAYS, highwayAt } from "../data/highwayMap.ts";
+import {
+  CITIES,
+  distance,
+  HIGHWAYS,
+  highwayAt,
+  spotAt,
+} from "../data/highwayMap.ts";
 import { inTurn, newGame, step } from "../engine/testUtils.ts";
 import { floatsFor, forSale, middleOf, openJobs, viewerOf } from "./view.ts";
 
@@ -24,11 +30,16 @@ describe("jobs", () => {
 
 describe("highways for sale", () => {
   it("leaves out the sold ones and starts with the dearest", () => {
-    const sales = forSale({ ...game, owners: { "I-80": "p1" } });
+    const sales = forSale({ ...game, owners: { "I-80": "p1" } }, "price");
     expect(sales).toHaveLength(HIGHWAYS.size - 1);
     expect(sales.map(({ highway }) => highway)).not.toContain("I-80");
     const prices = sales.map(({ price }) => price);
     expect(prices).toEqual(prices.toSorted((a, b) => b - a));
+    const near = forSale(game, "near").map(({ away }) => away);
+    expect(near).toEqual(near.toSorted((a, b) => a - b));
+    expect(near.filter((away) => away === 0)).toHaveLength(
+      spotAt("Denver").highways.length,
+    );
   });
 
   it("have a middle that is on them", () => {

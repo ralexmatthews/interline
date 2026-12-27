@@ -44,14 +44,16 @@ const pickUp: Check<"pickUp"> = (_state, player) => {
   return null;
 };
 
-const NO_BUYS = "You can buy one thing after each delivery, on the same day.";
+const BOUGHT = "You can buy one thing a night.";
 
 const buyHighway: Check<"buyHighway"> = (state, player, { highway }) => {
   if (!HIGHWAYS.has(highway))
     return fail("invalid-target", "There is no such highway.");
   if (ownerOf(state, highway) !== null)
     return fail("invalid-target", "That highway is already sold.");
-  if ((state.phase as Turn).buys <= 0) return fail("not-allowed", NO_BUYS);
+  if ((state.phase as Turn).bought) return fail("not-allowed", BOUGHT);
+  if (!spotAt(player.at!).highways.includes(highway))
+    return fail("not-allowed", `Stop on ${highway} to buy it.`);
   const price = highwayPrice(state.rules, highway);
   if (player.cash < price)
     return fail("cannot-afford", `You need ${dollars(price)}.`);
@@ -63,7 +65,9 @@ const buyUpgrade: Check<"buyUpgrade"> = (state, player, { upgrade }) => {
     return fail("invalid-target", "There is no such upgrade.");
   if (player.upgrades.includes(upgrade))
     return fail("not-allowed", "Your truck already has that.");
-  if ((state.phase as Turn).buys <= 0) return fail("not-allowed", NO_BUYS);
+  if ((state.phase as Turn).bought) return fail("not-allowed", BOUGHT);
+  if (!isCity(player.at!))
+    return fail("not-allowed", "Stop in a city to buy this.");
   const price = upgradePrice(state.rules, upgrade);
   if (player.cash < price)
     return fail("cannot-afford", `You need ${dollars(price)}.`);

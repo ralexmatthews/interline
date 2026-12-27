@@ -1,8 +1,9 @@
 import { createStore } from "zustand/vanilla";
 import { decide, newMemories, type BotMemory } from "../bots/decide.ts";
-import type { SpotId } from "../data/highwayMap.ts";
+import type { HighwayId, SpotId } from "../data/highwayMap.ts";
 import {
   applyAction,
+  checkAction,
   createGame,
   nightsAt,
   ownerOf,
@@ -15,7 +16,9 @@ import {
   autoNight,
   cutAfter,
   stepsToday,
+  withBuy,
   withLeg,
+  withoutBuy,
   withoutLastLeg,
   withSleep,
   type Plan,
@@ -66,6 +69,7 @@ export type GameStore = {
   clearPlan: () => void;
   cutPlan: (index: number) => void;
   toggleSleep: (index: number) => void;
+  toggleBuy: (index: number, highway: HighwayId) => void;
   setAuto: (seat: number, on: boolean) => void;
   /** Drives the route up to today's stop. */
   startGo: () => void;
@@ -94,19 +98,12 @@ function viewAfter(
   if (after.phase.kind === "gameOver")
     return { ...NOTHING_OPEN, sheet: "score" };
   const byPerson = !isBotTurn(before);
-  const delivered =
-    after.phase.kind === "turn" &&
-    before.phase.kind === "turn" &&
-    after.phase.buys > before.phase.buys;
-  if (byPerson && delivered)
-    return { selection: null, going: false, sheet: "shop" };
+  // There may be a new job to take before going on.
+  const { delivered } = before.players[before.current]!;
+  if (byPerson && after.players[before.current]!.delivered > delivered)
+    return NOTHING_OPEN;
   // While going, it is auto drive that ends the day. What is open stays open.
-  if (byPerson && action.type !== "drive" && !going) {
-    // The shop stays open while there is something left to buy with.
-    const buying = after.phase.kind === "turn" && after.phase.buys > 0;
-    const kept = sheet === "shop" && buying ? sheet : null;
-    return { selection: null, going: false, sheet: kept };
-  }
+  if (byPerson && action.type !== "drive" && !going) return NOTHING_OPEN;
   // A new person sees nothing the last one opened.
   if (viewerOf(before) !== viewerOf(after)) return NOTHING_OPEN;
   if (selection?.kind === "highway" && ownerOf(after, selection.highway))
@@ -121,11 +118,11 @@ function planAfter(plan: Plan, action: Action): Plan {
 }
 
 /** The night auto drive takes where the truck is. Null when it is off, the
- * route is done, or the player has something to decide first. */
+ * route is done, or the player has to choose whom to pay. */
 function nightToTake({ game, auto, plans }: GameStore): Night | null {
   const { current, phase, players } = game!;
   if (!auto[current] || plans[current]!.length === 0) return null;
-  if (phase.kind !== "turn" || phase.buys > 0) return null;
+  if (phase.kind !== "turn") return null;
   const { id, at } = players[current]!;
   return autoNight(nightsAt(game!, id, at!));
 }
@@ -188,7 +185,12 @@ export function createGameStore(options: {
       set({
         game: state,
         bots,
-        plans: plans.with(seat, planAfter(plans[seat]!, action)),
+        plans: plans.map((plan, i) => {
+          const now = i === seat ? planAfter(plan, action) : plan;
+          return action.type === "buyHighway"
+            ? withoutBuy(now, action.highway)
+            : now;
+        }),
         log: [...log, ...news].slice(-LOG_LIMIT),
         floats: [...floats, ...money].slice(-FLOAT_LIMIT),
         ...view,
@@ -266,6 +268,8 @@ export function createGameStore(options: {
       clearPlan: () => change(() => []),
       cutPlan: (index) => change((plan) => cutAfter(plan, index)),
       toggleSleep: (index) => change((plan) => withSleep(plan, index)),
+      toggleBuy: (index, highway) =>
+        change((plan) => withBuy(plan, index, highway)),
 
       setAuto: (seat, on) => {
         set({ auto: get().auto.with(seat, on) });
@@ -294,14 +298,24 @@ export function createGameStore(options: {
           set({ going: false });
           return;
         }
-        apply({ type: "drive", player, to: plan[0]!.spot }, bots);
+        const { spot, buy } = plan[0]!;
+        apply({ type: "drive", player, to: spot }, bots);
         if (steps > 1) return;
-        if (!get().going) return;
+        let why: string | undefined;
+        if (buy) {
+          const action: Action = { type: "buyHighway", player, highway: buy };
+          why = checkAction(get().game!, action)?.message;
+          if (why === undefined) apply(action, bots);
+        }
+        if (!get().going) {
+          if (why) set({ notice: why });
+          return;
+        }
         // Today's driving is done. Auto drive sleeps if there is more to go.
         const night = nightToTake(get());
         if (night)
           apply({ type: "endDay", player, highway: night.highway }, bots);
-        else set({ going: false });
+        else set({ going: false, notice: why ?? null });
       },
 
       botStep: () => {

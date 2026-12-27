@@ -1,7 +1,7 @@
 import { endOf, totalsOf, type Plan } from "../app/plan.ts";
 import type { LogEntry } from "../app/save.ts";
 import { isBotTurn } from "../app/store.ts";
-import type { Selection } from "../app/tokens.ts";
+import { buysHere, type Selection } from "../app/tokens.ts";
 import {
   distance,
   highwayAt,
@@ -37,11 +37,13 @@ function aboutJob(game: GameState, city: SpotId): string {
 }
 
 function aboutHighway(game: GameState, id: HighwayId): string {
+  const { at } = game.players[game.current]!;
+  const here = at !== null && spotAt(at).highways.includes(id);
   const { dots, meets } = highwayAt(id);
   const owner = ownerOf(game, id);
   const sale =
     owner === null
-      ? `For sale at ${money(highwayPrice(game.rules, id))}.`
+      ? `For sale at ${money(highwayPrice(game.rules, id))}${here ? ", and you are on it." : ": stop on it to buy it."}`
       : `Owned by ${nameOf(game, owner)}.`;
   return `${id}: ${plural(dots, "dot")}, meets ${plural(meets.length, "highway")}. ${sale}`;
 }
@@ -66,6 +68,10 @@ function aboutSpot(game: GameState, plan: Plan, spot: SpotId): string {
 
 function aboutPlan(game: GameState, plan: Plan): string {
   const { dots, arrives, nights, free, cost } = totalsOf(game, plan);
+  const buys = plan.flatMap(({ buy }) => buy ?? []);
+  const bill = buys.reduce((sum, id) => sum + highwayPrice(game.rules, id), 0);
+  const shopping =
+    buys.length === 0 ? "" : ` You buy ${listOf(buys)} for ${money(bill)}.`;
   const end = inPlace(plan.at(-1)!.spot);
   const when = arrives === game.day ? "today" : `on day ${arrives}`;
   const beds =
@@ -77,7 +83,7 @@ function aboutPlan(game: GameState, plan: Plan): string {
           : free > 0
             ? `${free} free, ${money(cost)} for the rest.`
             : `${money(cost)}.`);
-  return `Your route is ${plural(dots, "dot")} and ends ${end} ${when}.${beds}`;
+  return `Your route is ${plural(dots, "dot")} and ends ${end} ${when}.${beds}${shopping}`;
 }
 
 /** What to do next, for someone with nothing planned. */
@@ -120,14 +126,16 @@ export function messageFor(
       : "Trucks start in a city.";
   }
   if (selection) return aboutSpot(game, plan, selection.spot);
-  if (phase.buys > 0)
-    return `Delivered! You can buy one thing before the day ends.`;
   if (plan.length > 0) return aboutPlan(game, plan);
   const range = rangeWith(game.rules, player.upgrades);
   if (phase.left === 0)
     return checkAction(game, { type: "pickUp", player: player.id }) === null
       ? `That is all the driving for today. Tap ${player.at} to take its job before you sleep.`
-      : "That is all for today. Time to sleep.";
+      : phase.bought
+        ? "Bought! That ends today's driving. Time to sleep."
+        : buysHere(game).length > 0
+          ? "That is all the driving for today. Buy something here, or just sleep."
+          : "That is all for today. Time to sleep.";
   return phase.left === range || player.job === null
     ? hint(game, player)
     : null;

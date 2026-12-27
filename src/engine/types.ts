@@ -32,11 +32,12 @@ export type Player = {
 };
 export type Phase =
   | { kind: "chooseStart" }
-  /** `left` is the dots left today, `buys` the things that may be bought. */
-  | { kind: "turn"; left: number; buys: number }
+  /** `left` is the dots left today. `bought` is true once something was bought,
+   * which also ends the day's driving. */
+  | { kind: "turn"; left: number; bought: boolean }
   | { kind: "gameOver"; winners: PlayerId[] };
 export type GameState = {
-  version: 1;
+  version: 2;
   seed: number;
   rng: RngState;
   rules: Rules;
@@ -56,7 +57,9 @@ export type Action =
   /** One dot. Reaching a job's city delivers it. */
   | { type: "drive"; player: PlayerId; to: SpotId }
   | { type: "pickUp"; player: PlayerId }
+  /** One the truck stands on. */
   | { type: "buyHighway"; player: PlayerId; highway: HighwayId }
+  /** In a city. */
   | { type: "buyUpgrade"; player: PlayerId; upgrade: Upgrade }
   | { type: "startRun"; player: PlayerId }
   /** `highway` is the one whose rest stop is used. */

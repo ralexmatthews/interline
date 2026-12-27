@@ -1,4 +1,4 @@
-import type { SpotId } from "../data/highwayMap.ts";
+import type { HighwayId, SpotId } from "../data/highwayMap.ts";
 import {
   nightsAt,
   nightsOn,
@@ -11,8 +11,9 @@ import {
 /**
  * The route a person has drawn, from where their truck is. The game never
  * suggests one. `leg` marks the end of each piece they added, for undoing.
+ * `buy` is a highway to buy there, which also makes it a night.
  */
-export type Plan = (Step & { leg?: boolean })[];
+export type Plan = (Step & { leg?: boolean; buy?: HighwayId })[];
 
 /** Where the next leg would start. */
 export const endOf = (game: GameState, plan: Plan): SpotId =>
@@ -39,13 +40,36 @@ export const cutAfter = (plan: Plan, index: number): Plan =>
 /** Plans to stop there for the night, or no longer does. */
 export const withSleep = (plan: Plan, index: number): Plan =>
   plan.map((step, i) =>
-    i === index ? { ...step, sleep: step.sleep ? undefined : true } : step,
+    i === index
+      ? { ...step, sleep: step.sleep ? undefined : true, buy: undefined }
+      : step,
   );
+
+/** Plans to stop there and buy a highway, or no longer does. */
+export const withBuy = (plan: Plan, index: number, buy: HighwayId): Plan =>
+  plan.map((step, i) => {
+    if (i !== index) return step;
+    return step.buy === buy
+      ? { ...step, sleep: undefined, buy: undefined }
+      : { ...step, sleep: true, buy };
+  });
+
+/** Once a highway is sold, there is no need to stop for it. */
+export const withoutBuy = (plan: Plan, sold: HighwayId): Plan =>
+  plan.some(({ buy }) => buy === sold)
+    ? plan.map((step) =>
+        step.buy === sold
+          ? { ...step, sleep: undefined, buy: undefined }
+          : step,
+      )
+    : plan;
 
 export type PlannedNight = {
   /** Its place in the plan. */
   index: number;
   spot: SpotId;
+  /** What to buy there first. */
+  buy?: HighwayId;
   /** The ways to spend it, as things stand now. */
   nights: Night[];
 };
@@ -62,9 +86,12 @@ export function plannedNights(
 ): PlannedNight[] {
   const player = game.players[seat]!;
   const range = rangeWith(game.rules, player.upgrades);
+  // From the first planned purchase on, that highway is theirs.
+  let then = game;
   return nightsOn(plan, dotsLeft(game, seat), range).map((index) => {
-    const { spot } = plan[index]!;
-    return { index, spot, nights: nightsAt(game, player.id, spot) };
+    const { spot, buy } = plan[index]!;
+    if (buy) then = { ...then, owners: { ...then.owners, [buy]: player.id } };
+    return { index, spot, buy, nights: nightsAt(then, player.id, spot) };
   });
 }
 

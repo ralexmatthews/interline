@@ -6,6 +6,8 @@ import {
   highwayAt,
   isCity,
   numberOf,
+  SPOT_IDS,
+  spotAt,
   type CityId,
   type HighwayId,
   type SpotId,
@@ -15,6 +17,8 @@ import {
   highwayPrice,
   highwaysOf,
   nightsAt,
+  ownerOf,
+  rangeWith,
   RUN_ENDS,
   scoreOf,
   unsold,
@@ -31,21 +35,35 @@ import { trafficOn } from "./traffic.ts";
 
 /** What a bot keeps in mind between actions. */
 export type BotMemory = {
-  /** The city it is driving to for a job, or for a cannonball run. */
-  goal: CityId | null;
+  /** Where it is driving to: for a job, a cannonball run, or to buy. */
+  goal: SpotId | null;
   /** Today's drive. Null until it is planned. */
   path: SpotId[] | null;
+  /** It goes to `goal` to sleep there and buy. */
+  toBuy: boolean;
 };
 
+const FRESH: BotMemory = { goal: null, path: null, toBuy: false };
+
 export const newMemories = (seats: number): BotMemory[] =>
-  Array.from({ length: seats }, () => ({ goal: null, path: null }));
+  Array.from({ length: seats }, () => FRESH);
 
 /** Dots of a job's time that go to stopping, so short jobs do not win. */
 const STOP_DOTS = 1.5;
 /** Cash kept back for nights. */
 const RESERVE = 5000;
-/** Worth of being able to buy after a delivery, early on and near the end. */
-const BUY_VALUE = { early: 7000, late: 25_000 };
+/** What an upgrade is worth, less its price. */
+const UPGRADE_WORTH = 30_000;
+/** What a cheap highway is worth to a bot that likes them. */
+const CHEAP_WORTH = 18_000;
+/** No highway is worth more than this, less its price. */
+const MOST_WORTH = 40_000;
+/** Nights a day spent or paid for on a highway, for its share of traffic. */
+const NIGHTS_FOR_TRAFFIC = 3.6;
+/** Added near the end, so that the last highways get sold. */
+const LATE_WORTH = 10_000;
+/** About how many days a game still has when nothing is sold, and at the end. */
+const DAYS = { start: 45, end: 5 };
 /** Share of highways sold when the end is near. */
 const LATE = 0.8;
 
@@ -55,24 +73,19 @@ const soldShare = (state: GameState): number =>
   1 - unsold(state).length / HIGHWAYS.size;
 
 /** The city whose job earns the most for each dot, with the drive there. */
-function bestJobCity(state: GameState, player: Player): CityId {
+function bestJob(
+  state: GameState,
+  player: Player,
+): { city: CityId; perDot: number } {
   const away = distancesFrom(player.at!);
-  const cheapest = Math.min(
-    Infinity,
-    ...unsold(state).map((id) => highwayPrice(state.rules, id)),
-  );
-  const late = soldShare(state) >= LATE;
-  let best: CityId = CITIES[0]!;
-  let most = -Infinity;
-  for (const city of CITIES) {
-    const { to, pay } = state.jobs[city]!;
-    const canBuy = player.cash + pay >= cheapest;
-    const extra = canBuy ? (late ? BUY_VALUE.late : BUY_VALUE.early) : 0;
-    const dots = away[numberOf(city)]! + distance(city, to) + STOP_DOTS;
-    const worth = (pay + extra) / dots;
-    if (worth > most) [best, most] = [city, worth];
+  let city: CityId = CITIES[0]!;
+  let perDot = -Infinity;
+  for (const from of CITIES) {
+    const { to, pay } = state.jobs[from]!;
+    const dots = away[numberOf(from)]! + distance(from, to) + STOP_DOTS;
+    if (pay / dots > perDot) [city, perDot] = [from, pay / dots];
   }
-  return best;
+  return { city, perDot };
 }
 
 /** Winning, if the prize for a run came now. */
@@ -91,34 +104,90 @@ function upgradeDue(state: GameState, player: Player): Upgrade | null {
   return highwaysOf(state, player.id).length >= after ? upgrade : null;
 }
 
-function highwayToBuy(state: GameState, player: Player): HighwayId | null {
+/** What owning a highway is worth to a bot, less its price. */
+function highwayWorth(state: GameState, player: Player, id: HighwayId): number {
   const { rules } = state;
-  const open = unsold(state).filter(
-    (id) => highwayPrice(rules, id) + RESERVE <= player.cash,
-  );
-  const gains = open.filter(
-    (id) => highwayPrice(rules, id) < rules.scorePerHighway,
-  );
+  const price = highwayPrice(rules, id);
+  if (player.cash < price + RESERVE) return 0;
+  const sold = soldShare(state);
+  const late = sold >= LATE ? LATE_WORTH : 0;
   const owned = highwaysOf(state, player.id).length;
-  const cheap = styleOf(player).picks(owned) === "cheap" && gains.length > 0;
-  const from = cheap ? gains : open;
-  const worth = cheap ? (id: HighwayId) => highwayAt(id).dots : trafficOn;
-  return from.reduce<HighwayId | null>(
-    (best, id) => (best === null || worth(id) > worth(best) ? id : best),
-    null,
-  );
+  if (styleOf(player).picks(owned) === "cheap")
+    return CHEAP_WORTH - price + late;
+  const days = DAYS.end + (DAYS.start - DAYS.end) * (1 - sold);
+  const nights = NIGHTS_FOR_TRAFFIC * trafficOn(id) * days;
+  const gain = rules.scorePerHighway + nights * rules.nightPrice + late;
+  return Math.min(MOST_WORTH, gain - price);
 }
 
-function purchase(state: GameState, player: Player): Action | null {
+type Purchase = { action: Action; worth: number };
+
+/** The best thing to buy by stopping at a spot tonight. */
+function bestBuyAt(
+  state: GameState,
+  player: Player,
+  at: SpotId,
+): Purchase | null {
+  const { id } = player;
   const upgrade = upgradeDue(state, player);
   if (upgrade) {
+    // Until it can pay for that, it saves.
     const price = upgradePrice(state.rules, upgrade);
-    if (player.cash < price + RESERVE) return null;
-    return { type: "buyUpgrade", player: player.id, upgrade };
+    if (!isCity(at) || player.cash < price + RESERVE) return null;
+    const action: Action = { type: "buyUpgrade", player: id, upgrade };
+    return { action, worth: UPGRADE_WORTH };
   }
-  const highway = highwayToBuy(state, player);
-  if (highway === null) return null;
-  return { type: "buyHighway", player: player.id, highway };
+  let best: Purchase | null = null;
+  for (const highway of spotAt(at).highways) {
+    if (ownerOf(state, highway) !== null) continue;
+    const worth = highwayWorth(state, player, highway);
+    if (worth > (best?.worth ?? 0))
+      best = { action: { type: "buyHighway", player: id, highway }, worth };
+  }
+  return best;
+}
+
+/** What can be bought by stopping at each spot is worth, by its number. */
+function worthOfStops(state: GameState, player: Player): Map<number, number> {
+  const stops = new Map<number, number>();
+  if (state.phase.kind !== "turn" || state.phase.bought) return stops;
+  const add = (spot: SpotId, worth: number) => {
+    const n = numberOf(spot);
+    if (worth > (stops.get(n) ?? 0)) stops.set(n, worth);
+  };
+  if (upgradeDue(state, player)) {
+    for (const city of CITIES)
+      add(city, bestBuyAt(state, player, city)?.worth ?? 0);
+    return stops;
+  }
+  for (const id of unsold(state)) {
+    const worth = highwayWorth(state, player, id);
+    for (const spot of highwayAt(id).pieces.flat()) add(spot, worth);
+  }
+  return stops;
+}
+
+/** Where to go only to buy, if that beats `perDot` from driving. */
+function bestStop(
+  state: GameState,
+  player: Player,
+  stops: Map<number, number>,
+  left: number,
+  perDot: number,
+): SpotId | null {
+  const away = distancesFrom(player.at!);
+  const range = rangeWith(state.rules, player.upgrades);
+  let best: SpotId | null = null;
+  let most = perDot;
+  for (const [spot, worth] of stops) {
+    const dots = away[spot]!;
+    // Stopping ends the day, so what is left of it is lost.
+    const spent = dots <= left ? left : dots + range / 2;
+    if (worth / (spent + 1) <= most) continue;
+    most = worth / (spent + 1);
+    best = SPOT_IDS[spot]!;
+  }
+  return best;
 }
 
 /** Free if it can be, then the bank, then the poorest rival. */
@@ -138,7 +207,6 @@ export function decide(
 ): { action: Action; memory: BotMemory } {
   const player = state.players[state.current]!;
   const { id, at, job, runTo } = player;
-  const fresh: BotMemory = { goal: null, path: null };
   if (state.phase.kind === "chooseStart") {
     const worth = (city: CityId) => {
       const { to, pay } = state.jobs[city]!;
@@ -149,37 +217,52 @@ export function decide(
     const city = CITIES.filter((c) => !taken.has(c)).reduce((a, b) =>
       worth(b) > worth(a) ? b : a,
     );
-    return { action: { type: "chooseStart", player: id, city }, memory: fresh };
+    return { action: { type: "chooseStart", player: id, city }, memory: FRESH };
   }
   if (state.phase.kind !== "turn") throw new Error("The game is over.");
-  const { left, buys } = state.phase;
+  const { left, bought } = state.phase;
+  const buyHere = () =>
+    bought || state.finishedBy ? null : bestBuyAt(state, player, at!);
 
-  const bought = buys > 0 ? purchase(state, player) : null;
-  if (bought) return { action: bought, memory };
+  if (memory.toBuy && memory.goal === at) {
+    const buy = buyHere();
+    // A rival may have been faster.
+    return buy ? { action: buy.action, memory: FRESH } : decide(state, FRESH);
+  }
 
   let goal = job?.to ?? runTo ?? memory.goal;
-  let { path } = memory;
+  let { path, toBuy } = memory;
+  const stops =
+    path === null && !state.finishedBy
+      ? worthOfStops(state, player)
+      : undefined;
   if (!job && !runTo) {
     if (shouldRun(state, player)) {
       if (RUN_ENDS.includes(at!))
-        return { action: { type: "startRun", player: id }, memory: fresh };
+        return { action: { type: "startRun", player: id }, memory: FRESH };
       const [west, east] = RUN_ENDS;
       goal = distance(at!, west) <= distance(at!, east) ? west : east;
     } else if (goal === null || goal === at || path === null) {
-      goal = bestJobCity(state, player);
+      const { city, perDot } = bestJob(state, player);
+      const stop =
+        stops && left > 0 ? bestStop(state, player, stops, left, perDot) : null;
+      toBuy = stop !== null;
+      goal = stop ?? city;
+      if (stop === at) return decide(state, { goal, path: null, toBuy });
       if (goal === at && isCity(at))
-        return { action: { type: "pickUp", player: id }, memory: fresh };
+        return { action: { type: "pickUp", player: id }, memory: FRESH };
     }
   }
-  path ??= shortestPath(at!, stopToday(state, goal!));
-  if (path.length === 0 && at === goal && left > 0)
-    return decide(state, { goal: null, path: null });
+  path ??= shortestPath(at!, stopToday(state, goal!, stops));
+  if (path.length === 0 && at === goal && left > 0) return decide(state, FRESH);
   const [to, ...rest] = path;
   if (left === 0 || to === undefined)
-    return { action: sleep(state, player), memory: { goal, path: null } };
-  const arrives = to === goal;
+    return {
+      action: buyHere()?.action ?? sleep(state, player),
+      memory: { goal, path: null, toBuy },
+    };
   return {
     action: { type: "drive", player: id, to },
-    memory: arrives ? fresh : { goal, path: rest },
+    memory: to === goal && !toBuy ? FRESH : { goal, path: rest, toBuy },
   };
 }

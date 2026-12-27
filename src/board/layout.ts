@@ -115,9 +115,13 @@ export const inSight = (
   holds({ x0: 10, y0: 10, x1: width - 10, y1: height - 10 }, place) &&
   plates.every((plate) => !holds(plate, place) && overlap(plate, tag) === 0);
 
+/** How far to the side of its way a sign can go, in pixels. */
+const ASIDE = [0, 45, -45, 90, -90, 135, -135];
+
 /**
  * Where to put a sign for a place that is out of sight: near the edge of
- * `room`, on the way there from the middle, and clear of what is `taken`.
+ * `room`, on the way there from the middle, and clear of what is `taken`. When
+ * that way is full, such as along a route, it goes a little to the side.
  */
 export function signFor(
   place: Point,
@@ -137,15 +141,26 @@ export function signFor(
     dx === 0 ? 1 : across / Math.abs(dx),
     dy === 0 ? 1 : down / Math.abs(dy),
   );
-  const at = (part: number) =>
-    boxAround(
-      { x: middle.x + dx * part, y: middle.y + dy * part },
+  const long = Math.hypot(dx, dy) || 1;
+  const at = (part: number, aside: number) => {
+    const x = middle.x + dx * part - (dy / long) * aside;
+    const y = middle.y + dy * part + (dx / long) * aside;
+    return boxAround(
+      {
+        x: Math.max(middle.x - across, Math.min(middle.x + across, x)),
+        y: Math.max(middle.y - down, Math.min(middle.y + down, y)),
+      },
       width,
       height,
     );
-  for (let part = far; part > 0; part -= far / 60)
-    if (taken.every((other) => overlap(other, at(part)) === 0)) return at(part);
-  return at(far);
+  };
+  for (const aside of ASIDE)
+    // Further to the side it stays near the edge, so the arrow stays true.
+    for (let part = far; part > far / 2; part -= far / 60) {
+      const box = at(part, aside);
+      if (taken.every((other) => overlap(other, box) === 0)) return box;
+    }
+  return at(far, 0);
 }
 
 /** The parts of the board under a plate or message. */

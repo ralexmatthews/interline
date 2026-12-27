@@ -46,7 +46,7 @@ describe("setting up", () => {
     expect(state).toMatchObject({
       day: 1,
       current: 0,
-      phase: { kind: "turn", left: 8, buys: 0 },
+      phase: { kind: "turn", left: 8, bought: false },
     });
   });
 
@@ -64,7 +64,7 @@ describe("prices", () => {
   it("go up with the highways met", () => {
     const price = (id: string) => highwayPrice(DEFAULT_RULES, id);
     expect(["US-83", "I-79", "I-70", "I-80"].map(price)).toEqual([
-      10_400, 15_200, 33_200, 39_200,
+      4400, 7200, 17_700, 21_200,
     ]);
   });
 
@@ -117,7 +117,7 @@ describe("jobs", () => {
     expect(refusal(inTurn(["Shelby", "Miami"]), pickUp)).toBe("not-allowed");
   });
 
-  it("pay on arrival and allow one purchase, and the day goes on", () => {
+  it("pay on arrival, and the day goes on", () => {
     const start = inTurn(["Miami", "Denver"], {
       players: [{ job: toKeyWest }],
     });
@@ -132,7 +132,7 @@ describe("jobs", () => {
       job: null,
       delivered: 1,
     });
-    expect(state.phase).toMatchObject({ left: 5, buys: 1 });
+    expect(state.phase).toMatchObject({ left: 5, bought: false });
     expect(events).toEqual([
       { kind: "delivered", player: "p0", job: toKeyWest },
     ]);

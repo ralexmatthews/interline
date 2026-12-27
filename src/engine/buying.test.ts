@@ -12,95 +12,95 @@ const buy = (highway: string) =>
   ({ type: "buyHighway", player: "p0", highway }) as const;
 const rich = { cash: 200_000 };
 
+const upgrade = (which: "sleeper" | "radar") =>
+  ({ type: "buyUpgrade", player: "p0", upgrade: which }) as const;
+const minot = ["Minot", "Denver"];
+
 describe("buying", () => {
-  it("takes any unsold highway, wherever the truck is", () => {
-    const state = inTurn(["Miami", "Denver"], { phase: { buys: 1 } });
-    const { state: after, events } = step(state, buy("US-83"));
+  it("takes the highway the truck is on, for the night there", () => {
+    const { state: after, events } = step(inTurn(minot), buy("US-83"));
     expect(after.owners).toEqual({ "US-83": "p0" });
     expect(after.players[0]!.cash).toBe(40_000);
     expect(events).toEqual([
       { kind: "boughtHighway", player: "p0", highway: "US-83", price: 10_000 },
     ]);
+    const slept = step(after, {
+      type: "endDay",
+      player: "p0",
+      highway: "US-83",
+    });
+    expect(slept.events[0]).toMatchObject({ kind: "night", paid: 0 });
   });
 
-  it("needs a delivery, and is one thing for each", () => {
+  it("works anywhere on a highway, and nowhere else", () => {
+    const dot = waysBetween("Minot", "Bismarck")[0]!.path[0]!;
+    expect(refusal(inTurn([dot, "Denver"]), buy("US-83"))).toBeUndefined();
     expect(refusal(inTurn(["Miami", "Denver"]), buy("US-83"))).toBe(
       "not-allowed",
     );
-    const state = inTurn(["Miami", "Denver"], {
-      phase: { buys: 1 },
-      players: [rich],
-    });
-    const after = must(state, buy("US-83"));
-    expect(refusal(after, buy("I-17"))).toBe("not-allowed");
-    const upgrade = {
-      type: "buyUpgrade",
-      player: "p0",
-      upgrade: "radar",
-    } as const;
-    expect(refusal(after, upgrade)).toBe("not-allowed");
+    const near = legalActions(inTurn(minot)).filter(
+      ({ type }) => type === "buyHighway",
+    );
+    expect(near).toEqual([buy("US-2"), buy("US-83")]);
+  });
+
+  it("ends the day's driving, but not the day", () => {
+    const after = must(inTurn(minot), buy("US-83"));
+    expect(after.phase).toEqual({ kind: "turn", left: 0, bought: true });
+    const to = waysBetween("Minot", "Bismarck")[0]!.path[0]!;
+    expect(refusal(after, { type: "drive", player: "p0", to })).toBe(
+      "not-allowed",
+    );
+    expect(must(after, { type: "pickUp", player: "p0" }).current).toBe(0);
+  });
+
+  it("is one thing a night", () => {
+    let state = must(inTurn(minot, { players: [rich] }), buy("US-83"));
+    expect(refusal(state, buy("US-2"))).toBe("not-allowed");
+    expect(refusal(state, upgrade("radar"))).toBe("not-allowed");
+    state = must(state, { type: "endDay", player: "p0", highway: "US-83" });
+    state = must(state, { type: "endDay", player: "p1", highway: "I-70" });
+    expect(refusal(state, buy("US-2"))).toBeUndefined();
   });
 
   it("refuses sold highways and empty pockets", () => {
-    const state = inTurn(["Miami", "Denver"], {
-      phase: { buys: 1 },
-      game: { owners: { "I-70": "p1" } },
+    const state = inTurn(minot, {
+      game: { owners: { "US-2": "p1" } },
       players: [{ cash: 9999 }],
     });
-    expect(refusal(state, buy("I-70"))).toBe("invalid-target");
+    expect(refusal(state, buy("US-2"))).toBe("invalid-target");
     expect(refusal(state, buy("US-83"))).toBe("cannot-afford");
     expect(refusal(state, buy("I-99"))).toBe("invalid-target");
   });
 
-  it("lapses at the end of the day", () => {
-    let state = inTurn(["Miami", "Denver"], { phase: { buys: 1 } });
-    state = must(state, { type: "endDay", player: "p0", highway: "I-95" });
-    state = must(state, { type: "endDay", player: "p1", highway: "I-70" });
-    expect(state.phase).toMatchObject({ buys: 0 });
-  });
-
-  it("adds an upgrade's dots from the next day, in either order", () => {
+  it("sells upgrades in cities, for the next day, in either order", () => {
+    const dot = waysBetween("Minot", "Bismarck")[0]!.path[0]!;
+    const outside = inTurn([dot, "Denver"], { players: [rich] });
+    expect(refusal(outside, upgrade("radar"))).toBe("not-allowed");
     for (const [first, second, range] of [
       ["sleeper", "radar", 12],
       ["radar", "sleeper", 11],
     ] as const) {
-      let state = inTurn(["Miami", "Denver"], {
-        phase: { buys: 2 },
-        players: [rich],
-      });
-      state = must(state, { type: "buyUpgrade", player: "p0", upgrade: first });
-      expect(state.phase).toMatchObject({ left: 8 });
-      const nextDay = (now: typeof state) => {
-        const slept = must(now, {
+      const nextDay = (now: ReturnType<typeof inTurn>) =>
+        must(must(now, { type: "endDay", player: "p0", highway: "US-83" }), {
           type: "endDay",
-          player: "p0",
-          highway: "I-95",
+          player: "p1",
+          highway: "I-70",
         });
-        return must(slept, { type: "endDay", player: "p1", highway: "I-70" });
-      };
-      expect(nextDay(state).phase).toMatchObject({ left: range });
-      const again = {
-        type: "buyUpgrade",
-        player: "p0",
-        upgrade: first,
-      } as const;
-      expect(refusal(state, again)).toBe("not-allowed");
-      state = must(state, {
-        type: "buyUpgrade",
-        player: "p0",
-        upgrade: second,
-      });
-      expect(nextDay(state).phase).toMatchObject({ left: 15 });
+      let state = must(inTurn(minot, { players: [rich] }), upgrade(first));
+      expect(state.phase).toMatchObject({ left: 0 });
+      state = nextDay(state);
+      expect(state.phase).toMatchObject({ left: range });
+      expect(refusal(state, upgrade(first))).toBe("not-allowed");
+      state = nextDay(must(state, upgrade(second)));
+      expect(state.phase).toMatchObject({ left: 15 });
     }
   });
 
   it("says when the last highway is sold", () => {
     const owners = soldOut();
     delete owners["US-83"];
-    const state = inTurn(["Miami", "Denver"], {
-      phase: { buys: 1 },
-      game: { owners },
-    });
+    const state = inTurn(minot, { game: { owners } });
     const kinds = step(state, buy("US-83")).events.map((event) => event.kind);
     expect(kinds).toEqual(["boughtHighway", "soldOut"]);
   });

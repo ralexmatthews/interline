@@ -12,6 +12,7 @@ import {
   nightsAt,
   ownerOf,
   RUN_ENDS,
+  UPGRADES,
   waysBetween,
   type Action,
   type GameState,
@@ -19,7 +20,6 @@ import {
   type Night,
 } from "../engine/index.ts";
 import { endOf, type Plan } from "./plan.ts";
-import { middleOf } from "./view.ts";
 
 export type Selection =
   { kind: "spot"; spot: SpotId } | { kind: "highway"; highway: HighwayId };
@@ -34,6 +34,14 @@ export type Token = { at: SpotId } & (
   | { kind: "way"; highways: HighwayId[]; path: SpotId[] }
   /** Plans a night at this place on the route, or takes it back. */
   | { kind: "sleep"; index: number; planned: boolean; nights: Night[] }
+  /** Plans to stop at this place on the route and buy, or takes it back. */
+  | {
+      kind: "planBuy";
+      index: number;
+      highway: HighwayId;
+      price: number;
+      planned: boolean;
+    }
   /** Ends the route here. */
   | { kind: "cut"; index: number }
   | {
@@ -48,8 +56,13 @@ export type Token = { at: SpotId } & (
 /** The most buy buttons to put on one spot. */
 const MAX_BUYS = 3;
 
-function buyToken(game: GameState, highway: HighwayId, at: SpotId): Token {
-  const player = game.players[game.current]!.id;
+const unsoldAt = (game: GameState, at: SpotId): HighwayId[] =>
+  spotAt(at).highways.filter((id) => ownerOf(game, id) === null);
+
+/** Buys a highway the truck is on. */
+function buyToken(game: GameState, highway: HighwayId): Token {
+  const { id: player, at: spot } = game.players[game.current]!;
+  const at = spot!;
   const action: Action = { type: "buyHighway", player, highway };
   return {
     kind: "buy",
@@ -59,6 +72,24 @@ function buyToken(game: GameState, highway: HighwayId, at: SpotId): Token {
     action,
     why: checkAction(game, action)?.message ?? null,
   };
+}
+
+/** What the player can buy and pay for where their truck stands. */
+export function buysHere(game: GameState): Action[] {
+  const { id: player, at } = game.players[game.current]!;
+  if (game.phase.kind !== "turn") return [];
+  return [
+    ...unsoldAt(game, at!).map((highway): Action => ({
+      type: "buyHighway",
+      player,
+      highway,
+    })),
+    ...UPGRADES.map((upgrade): Action => ({
+      type: "buyUpgrade",
+      player,
+      upgrade,
+    })),
+  ].filter((action) => checkAction(game, action) === null);
 }
 
 /** What can be done where the truck stands. Shown once that place is tapped,
@@ -88,18 +119,18 @@ function atSpot(game: GameState, plan: Plan, at: SpotId): Token[] {
   if (index >= 0) {
     const nights = nightsAt(game, player, at);
     const planned = plan[index]!.sleep === true;
-    tokens.push({ kind: "sleep", at, index, planned, nights });
+    const { buy } = plan[index]!;
+    if (!buy) tokens.push({ kind: "sleep", at, index, planned, nights });
+    const offers = buy ? [buy] : unsoldAt(game, at).slice(0, MAX_BUYS);
+    for (const highway of offers) {
+      const price = highwayPrice(game.rules, highway);
+      const here = { at, index, highway, price, planned: buy === highway };
+      tokens.push({ kind: "planBuy", ...here });
+    }
     if (index < plan.length - 1) tokens.push({ kind: "cut", at, index });
   } else
     for (const { highways, path } of waysBetween(endOf(game, plan), at))
       tokens.push({ kind: "way", at, highways, path });
-  if (game.phase.kind === "turn" && game.phase.buys > 0)
-    tokens.push(
-      ...spotAt(at)
-        .highways.filter((id) => ownerOf(game, id) === null)
-        .slice(0, MAX_BUYS)
-        .map((highway) => buyToken(game, highway, at)),
-    );
   return tokens;
 }
 
@@ -123,17 +154,20 @@ export function tokensFor(
     case "turn": {
       const tokens: Token[] = [];
       if (selection?.kind === "spot") {
-        if (selection.spot === player.at) tokens.push(...atTruck(game));
+        if (selection.spot === player.at) {
+          tokens.push(...atTruck(game));
+          if (!game.phase.bought)
+            for (const highway of unsoldAt(game, player.at).slice(0, MAX_BUYS))
+              tokens.push(buyToken(game, highway));
+        }
         tokens.push(...atSpot(game, plan, selection.spot));
       }
       if (
         selection?.kind === "highway" &&
-        game.phase.buys > 0 &&
-        ownerOf(game, selection.highway) === null
-      ) {
-        const { highway } = selection;
-        tokens.push(buyToken(game, highway, middleOf(highway)));
-      }
+        !game.phase.bought &&
+        unsoldAt(game, player.at!).includes(selection.highway)
+      )
+        tokens.push(buyToken(game, selection.highway));
       return tokens;
     }
   }

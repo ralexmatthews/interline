@@ -1,6 +1,6 @@
 import { CITIES, spotAt } from "../data/highwayMap.ts";
 import { checkAction } from "./check.ts";
-import { nightsAt, unsold } from "./highways.ts";
+import { nightsAt } from "./highways.ts";
 import { UPGRADES } from "./rules.ts";
 import type { Action, GameState } from "./types.ts";
 
@@ -20,7 +20,7 @@ function candidates(state: GameState): Action[] {
         })),
         { type: "pickUp", player },
         { type: "startRun", player },
-        ...unsold(state).map((highway): Action => ({
+        ...spotAt(at!).highways.map((highway): Action => ({
           type: "buyHighway",
           player,
           highway,

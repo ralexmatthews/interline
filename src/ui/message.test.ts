@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { withLeg } from "../app/plan.ts";
+import { withBuy, withLeg } from "../app/plan.ts";
 import { waysBetween } from "../engine/index.ts";
 import { inTurn, newGame, soldOut } from "../engine/testUtils.ts";
 import { messageFor } from "./message.ts";
@@ -43,7 +43,9 @@ describe("the message", () => {
       ...parked,
       players: parked.players.with(0, { ...parked.players[0]!, job }),
     };
-    expect(messageFor(loaded, nothing)).toMatch(/Time to sleep/);
+    expect(messageFor(loaded, nothing)).toMatch(/Buy something here/);
+    const bought = { ...loaded, phase: { ...loaded.phase, bought: true } };
+    expect(messageFor(bought as typeof loaded, nothing)).toMatch(/^Bought!/);
   });
 
   it("adds up the route", () => {
@@ -52,6 +54,13 @@ describe("the message", () => {
     );
     const mine = { ...game, owners: { "I-70": "p0" } };
     expect(messageFor(mine, { ...nothing, plan })).toMatch(/way: free\.$/);
+  });
+
+  it("adds up what the route buys", () => {
+    const buying = withBuy(plan, 3, "I-70");
+    expect(messageFor(game, { ...nothing, plan: buying })).toMatch(
+      /way: free\. You buy I-70 for \$29,000\.$/,
+    );
   });
 
   it("tells who owns a highway, or its price", () => {

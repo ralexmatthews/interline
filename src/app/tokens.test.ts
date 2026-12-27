@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyAction, waysBetween } from "../engine/index.ts";
 import { inTurn, newGame, soldOut } from "../engine/testUtils.ts";
-import { withLeg } from "./plan.ts";
-import { tokensFor, type Selection, type Token } from "./tokens.ts";
+import { withBuy, withLeg } from "./plan.ts";
+import { buysHere, tokensFor, type Selection, type Token } from "./tokens.ts";
 
 const spot = (id: string): Selection => ({ kind: "spot", spot: id });
 const kinds = (tokens: Token[]) => tokens.map(({ kind }) => kind);
@@ -27,10 +27,13 @@ describe("on the road", () => {
   });
 
   it("offers the job where the truck is, unless one is on board", () => {
-    expect(kinds(tokensFor(game, spot("Denver"), []))).toEqual(["pickUp"]);
+    const offers = tokensFor(game, spot("Denver"), []);
+    expect(kinds(offers)).toEqual(["pickUp", "buy", "buy", "buy"]);
     const job = { from: "Miami", to: "Boston", pay: 1 };
     const loaded = inTurn(["Denver", "Miami"], { players: [{ job }] });
-    expect(tokensFor(loaded, spot("Denver"), [])).toEqual([]);
+    expect(kinds(tokensFor(loaded, spot("Denver"), []))).not.toContain(
+      "pickUp",
+    );
   });
 
   it("offers each highway to a place, and picks none of them", () => {
@@ -55,24 +58,39 @@ describe("on the road", () => {
 
   it("offers to sleep or stop at places on the route", () => {
     const middle = tokensFor(game, spot(plan[3]!.spot), plan);
-    expect(kinds(middle)).toEqual(["sleep", "cut"]);
+    expect(kinds(middle)).toEqual(["sleep", "planBuy", "cut"]);
     const end = tokensFor(game, spot("Kansas City"), plan);
-    expect(kinds(end)).toEqual(["sleep"]);
+    expect(kinds(end)).toEqual(["sleep", "planBuy", "planBuy", "planBuy"]);
   });
 
-  it("sells highways only after a delivery", () => {
-    const highway: Selection = { kind: "highway", highway: "I-80" };
-    expect(tokensFor(game, highway, [])).toEqual([]);
-    const buying = inTurn(["Denver", "Miami"], { phase: { buys: 1 } });
-    const token = tokensFor(buying, highway, []).at(-1)!;
-    expect(token).toMatchObject({ kind: "buy", highway: "I-80", why: null });
-    const poor = inTurn(["Denver", "Miami"], {
-      phase: { buys: 1 },
-      players: [{ cash: 5 }],
+  it("sells a highway where the truck is on it", () => {
+    const highway = (id: string): Selection => ({
+      kind: "highway",
+      highway: id,
     });
-    expect(tokensFor(poor, highway, []).at(-1)).toMatchObject({
+    expect(tokensFor(game, highway("I-80"), [])).toEqual([]);
+    const [token] = tokensFor(game, highway("I-70"), []);
+    expect(token).toMatchObject({ kind: "buy", at: "Denver", why: null });
+    const bought = inTurn(["Denver", "Miami"], {
+      phase: { left: 0, bought: true },
+    });
+    expect(tokensFor(bought, highway("I-70"), [])).toEqual([]);
+    const poor = inTurn(["Denver", "Miami"], { players: [{ cash: 5 }] });
+    expect(tokensFor(poor, highway("I-70"), [])[0]).toMatchObject({
       why: expect.stringContaining("need"),
     });
+    expect(buysHere(poor)).toEqual([]);
+    expect(buysHere(game)).toHaveLength(4);
+  });
+
+  it("plans to buy at a place on the route, or takes it back", () => {
+    const at = plan[3]!.spot;
+    const [, offer] = tokensFor(game, spot(at), plan);
+    expect(offer).toMatchObject({ kind: "planBuy", highway: "I-70" });
+    const planned = withBuy(plan, 3, "I-70");
+    const [token] = tokensFor(game, spot(at), planned);
+    expect(token).toMatchObject({ kind: "planBuy", planned: true });
+    expect(kinds(tokensFor(game, spot(at), planned))).not.toContain("sleep");
   });
 
   it("offers a cannonball run once all is sold", () => {
@@ -90,7 +108,7 @@ describe("on the road", () => {
 });
 
 it("only holds actions the engine allows, or says why not", () => {
-  const game = inTurn(["Chicago", "Miami"], { phase: { buys: 1 } });
+  const game = inTurn(["Chicago", "Miami"]);
   for (const at of ["Chicago", "Denver", "Cleveland", "Limon"])
     for (const token of tokensFor(game, spot(at), [])) {
       const action = "action" in token ? token.action : null;

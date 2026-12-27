@@ -113,7 +113,7 @@ describe("random games", () => {
 const BAD_NAMES = ["Atlantis", "constructor", "__proto__", 7, null, undefined];
 const phases: [string, GameState][] = [
   ["chooseStart", newGame()],
-  ["turn", inTurn(["Denver", "Miami"], { phase: { buys: 1 } })],
+  ["turn", inTurn(["Denver", "Miami"])],
   ["sold out", inTurn(["Denver", "Miami"], { game: { owners: soldOut() } })],
   [
     "gameOver",
@@ -127,7 +127,7 @@ describe("malformed actions", () => {
   const bases: Record<string, unknown>[] = [
     { type: "chooseStart", player: "p0", city: "Denver" },
     { type: "drive", player: "p0", to: "Cheyenne" },
-    { type: "buyHighway", player: "p0", highway: "US-83" },
+    { type: "buyHighway", player: "p0", highway: "I-70" },
     { type: "buyUpgrade", player: "p0", upgrade: "radar" },
     { type: "endDay", player: "p0", highway: "I-70" },
   ];

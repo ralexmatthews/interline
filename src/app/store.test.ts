@@ -111,15 +111,51 @@ describe("driving a route", () => {
     expect(get().game!.players[0]!.at).toBe(toKansasCity[0]);
   });
 
-  it("opens the shop on delivery, and closes it after buying", () => {
+  it("stops on delivery, for the next job", () => {
     const { get } = nearlyThere();
     get().startGo();
     get().goStep();
-    expect(get()).toMatchObject({ going: false, sheet: "shop" });
+    expect(get()).toMatchObject({ going: false, sheet: null });
     expect(get().floats.at(-1)!.text).toBe("+$90,000");
-    get().act({ type: "buyHighway", player: "p0", highway: "I-80" });
-    expect(get().sheet).toBeNull();
-    expect(get().game!.owners).toEqual({ "I-80": "p0" });
+    get().act({ type: "buyHighway", player: "p0", highway: "I-70" });
+    expect(get().game!.owners).toEqual({ "I-70": "p0" });
+    expect(get().game!.phase).toMatchObject({ left: 0, bought: true });
+  });
+
+  it("buys on the way where that was planned, delivery or not", () => {
+    for (const table of [nearlyThere(), onRoad()]) {
+      const { get } = table;
+      if (get().plans[0]!.length === 0) get().addLeg(toKansasCity.slice(0, 3));
+      const index = get().plans[0]!.length - 1;
+      get().toggleBuy(index, "I-70");
+      get().startGo();
+      for (let i = 0; i < 9 && get().going; i++) get().goStep();
+      expect(get().game!.owners).toEqual({ "I-70": "p0" });
+      expect(get()).toMatchObject({ going: false, game: { current: 0 } });
+    }
+  });
+
+  it("forgets a planned purchase once it is sold", () => {
+    const { get } = onRoad();
+    get().addLeg(toKansasCity);
+    get().toggleBuy(3, "I-70");
+    expect(get().plans[0]![3]).toMatchObject({ sleep: true, buy: "I-70" });
+    get().act({ type: "buyHighway", player: "p0", highway: "I-70" });
+    expect(get().plans[0]![3]).toEqual({ spot: toKansasCity[3] });
+  });
+
+  it("says why a planned purchase did not happen", () => {
+    const table = onRoad();
+    const { get, set } = table;
+    get().addLeg(toKansasCity.slice(0, 3));
+    get().toggleBuy(2, "I-70");
+    const game = get().game!;
+    const poor = { ...game.players[0]!, cash: 5 };
+    set({ game: { ...game, players: game.players.with(0, poor) } });
+    get().startGo();
+    for (let i = 0; i < 9 && get().going; i++) get().goStep();
+    expect(get().notice).toMatch(/You need/);
+    expect(get().game!.owners).toEqual({});
   });
 
   it("keeps each person's route while others play", () => {
@@ -210,17 +246,34 @@ describe("auto drive", () => {
     expect(get()).toMatchObject({ going: false, game: { current: 0 } });
   });
 
-  it("stops when there is something to buy", () => {
+  it("buys where that was planned, sleeps there and goes on", () => {
+    const table = withBots();
+    const { get } = table;
+    get().toggleBuy(4, "I-70");
+    get().startGo();
+    drive(table);
+    expect(get().game!.owners["I-70"]).toBe("p0");
+    expect(get().game!.current).toBe(1);
+    expect(truck(table)).toBe(path[4]);
+    get().skipBots();
+    expect(get().going).toBe(true);
+  });
+
+  it("never buys anything else", () => {
+    const table = withBots();
+    table.get().startGo();
+    drive(table);
+    expect(Object.values(table.get().game!.owners)).not.toContain("p0");
+  });
+
+  it("stops for the next job after a delivery on the way", () => {
     const table = nearlyThere();
     const { get } = table;
-    const to = get().plans[0]!.at(-1)!.spot;
-    get().addLeg([spotAt(to).next[0]!, to]);
+    get().addLeg([spotAt("Kansas City").next[0]!]);
     get().setAuto(0, true);
     get().startGo();
     drive(table);
-    expect(get()).toMatchObject({ sheet: "shop", game: { current: 0 } });
-    get().startGo();
-    drive(table);
+    expect(truck(table)).toBe("Kansas City");
     expect(get().game!.current).toBe(0);
   });
 

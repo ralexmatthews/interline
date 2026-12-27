@@ -50,7 +50,7 @@ describe("saving", () => {
     ["an older save format", (s) => (s.saveVersion = 0), /version/],
     [
       "another game version",
-      (s) => ((s.state as { version: number }).version = 2),
+      (s) => ((s.state as { version: number }).version = 1),
       /version/,
     ],
     ["no state", (s) => delete s.state, /read/],

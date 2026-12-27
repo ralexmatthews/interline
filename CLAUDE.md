@@ -46,11 +46,11 @@ Hard requirements, whatever the stack:
 - `src/bots/`: `decide` picks one action. `styles.ts` has the four kinds of bot.
 - `src/app/`: the store, saving and autoplay. Only the store calls `applyAction` and `decide`.
 - The board is the interface: people play by pressing things on the map. `src/app/plan.ts` is the route a person has drawn, `tokens.ts` decides what can be pressed, `view.ts` what a person sees.
-- Auto drive is a switch per person, `auto` in the store. It follows their route and ends their day, and stops when the route is done, when there is something to buy, or when only rivals can be paid for the night and there is a choice. It never changes the route.
+- Auto drive is a switch per person, `auto` in the store. It follows their route and ends their day, and stops when the route is done, after a delivery, or when only rivals can be paid for the night and there is a choice. It never changes the route, and buys only what they marked on it (`buy` on a step of the plan).
 - `src/board/`: the three.js board. It should look like `docs/highway-map.png`, which Alex picked over realistic roads: thin lines, a color per highway, squares for cities. A sold highway turns bold, in its owner's color. `size.ts` keeps lines and squares about the same size on the screen at any zoom. Trucks are small and keep one size on the map, as Alex asked; the rings around them are what you see from far away. Names, shields and jobs are printed on the map: `labelPlan.ts` gives each one place and one size for good, and Alex asked that they never move. `Labels.tsx` draws them on a flat canvas over the board, with the nights and other marks of the game. `layout.ts` keeps buttons off each other and the corner plates.
 - `src/ui/`: menu, corner plates, sheets and messages. Neither works out a rule. Text boxes need text of 16px or more, or iPhones zoom the page in and leave it so.
 - The app can be installed and works offline. `vite-plugin-pwa` in `vite.config.ts` makes the manifest and service worker, in builds only. `src/app/update.ts` notices a new version; the menu offers it, or it loads once the app is fully closed.
-- When the shape of a saved game changes, raise `GameState.version` or the save version (both 1 now), so old saves are refused. Map changes are noticed by themselves.
+- When the shape of a saved game changes, raise `GameState.version` or the save version (`GameState.version` is 2 now, the save version 1), so old saves are refused. Map changes are noticed by themselves.
 
 ## Commands
 
@@ -75,7 +75,7 @@ Hard requirements, whatever the stack:
 ## Tests worth having
 
 - The map loads with 108 cities, 63 junctions, 57 highways and 896 dots (shared stretches counted once), and everything is connected. Los Angeles to New York is 58 dots.
-- Highway prices come from the map: US-83 costs $10,400 and I-80 $39,200
+- Highway prices come from the map: US-83 costs $4,400 and I-80 $21,200
 - Money audit after every action: cash = start + jobs + nights received + cannonball prize - nights paid - highways - upgrades. Never negative.
 - A highway can never have two owners
 - All players get the same number of turns in every finished game

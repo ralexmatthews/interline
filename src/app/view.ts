@@ -64,21 +64,44 @@ export function openJobs(
   );
 }
 
-export type ForSale = { highway: HighwayId; price: number };
+export type ForSale = {
+  highway: HighwayId;
+  price: number;
+  /** From the viewer's truck to the nearest place on it. */
+  away: number;
+};
+export type SaleOrder = "near" | "price" | "length";
 
-/** Unsold highways, the dearest first. */
-export const forSale = (game: GameState): ForSale[] =>
-  [...HIGHWAYS.keys()]
+/** Unsold highways. */
+export function forSale(
+  game: GameState,
+  order: SaleOrder,
+  seat = viewerOf(game),
+): ForSale[] {
+  const { at } = game.players[seat]!;
+  const dots = at === null ? null : distancesFrom(at);
+  const awayTo = (highway: HighwayId) =>
+    dots === null
+      ? 0
+      : Math.min(
+          ...highwayAt(highway)
+            .pieces.flat()
+            .map((spot) => dots[numberOf(spot)]!),
+        );
+  return [...HIGHWAYS.keys()]
     .filter((highway) => ownerOf(game, highway) === null)
     .map((highway) => ({
       highway,
       price: highwayPrice(game.rules, highway),
+      away: awayTo(highway),
     }))
-    .sort(
-      (a, b) =>
-        b.price - a.price ||
-        highwayAt(b.highway).dots - highwayAt(a.highway).dots,
-    );
+    .sort((a, b) => {
+      const longer = highwayAt(b.highway).dots - highwayAt(a.highway).dots;
+      const dearer = b.price - a.price;
+      if (order === "near") return a.away - b.away || dearer || longer;
+      return order === "price" ? dearer || longer : longer || dearer;
+    });
+}
 
 /** The spot halfway along a highway's longest piece. */
 export function middleOf(highway: HighwayId): SpotId {

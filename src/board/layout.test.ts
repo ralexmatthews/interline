@@ -96,6 +96,13 @@ describe("a sign for a place out of sight", () => {
     expect(seen(900, 200)).toBe(false);
   });
 
+  it("goes to the side when the way there is full", () => {
+    const route = { x0: 0, y0: 180, x1: 800, y1: 230 };
+    const box = sign(1600, 200, [route]);
+    expect(overlap(box, route)).toBe(0);
+    expect(box.x0).toBeGreaterThan(500);
+  });
+
   it("stays in the room, on the side of the place", () => {
     expect(sign(-900, 200)).toEqual({ x0: 0, y0: 187, x1: 100, y1: 213 });
     expect(sign(400, -500).y0).toBeCloseTo(0);

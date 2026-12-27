@@ -58,9 +58,14 @@ function nightCosts(state: GameState, player: string): Float64Array {
 
 /**
  * Where the current player should drive to today, on the way to `goal`: the
- * goal itself, or the best place to sleep. Weighs time against paid nights.
+ * goal itself, or the best place to sleep. Weighs time against paid nights, and
+ * against what can be bought by stopping: `worth`, by the spot's number.
  */
-export function stopToday(state: GameState, goal: SpotId): SpotId {
+export function stopToday(
+  state: GameState,
+  goal: SpotId,
+  worth: ReadonlyMap<number, number> = new Map(),
+): SpotId {
   const player = state.players[state.current]!;
   if (state.phase.kind !== "turn") return player.at!;
   const { left } = state.phase;
@@ -80,7 +85,10 @@ export function stopToday(state: GameState, goal: SpotId): SpotId {
     const { spots, dots: away } = within(from, range);
     for (let i = 0; i < spots.length && away[i]! <= dots; i++) {
       const spot = spots[i]!;
-      const total = cost + dots * DOT_VALUE + nights[spot]!;
+      // Only tonight's purchase counts. Rivals can be faster to a later one.
+      const gain = via === -1 ? (worth.get(spot) ?? 0) : 0;
+      const total =
+        cost + dots * DOT_VALUE + (gain > 0 ? -gain : nights[spot]!);
       if (done[spot] || total >= best[spot]!) continue;
       if (best[spot] === Infinity) open.push(spot);
       best[spot] = total;
