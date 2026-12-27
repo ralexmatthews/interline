@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { CITIES, HIGHWAYS, spotAt } from "../data/highwayMap.ts";
 import { moved, PRINTED, printMap } from "./labelPlan.ts";
 import { TILT } from "./frame.ts";
-import { overlap } from "./layout.ts";
+import { overlap, reach } from "./layout.ts";
 
 // About as wide as the real font.
-const measure = (font: string, text: string) =>
-  text.length * (Number(/(\d+)px/.exec(font)![1]) * 0.54);
+const wide = (letter: number) => (font: string, text: string) =>
+  text.length * Number(/(\d+)px/.exec(font)![1]) * letter;
+const measure = wide(0.54);
 const print = printMap(measure);
 const place = (city: string) => {
   const { x, y } = spotAt(city);
@@ -22,6 +23,20 @@ describe("the printed map", () => {
         expect(overlap(box, other)).toBe(0);
     });
   });
+
+  // Fonts differ between devices.
+  it.each([0.5, 0.54, 0.58])(
+    "has no name that seems to belong to another city, at width %f",
+    (letter) => {
+      const wrong = printMap(wide(letter)).names.flatMap(({ city, box }) =>
+        CITIES.filter(
+          (other) =>
+            other !== city && reach(place(other), moved(box, place(city))) < 20,
+        ).map((other) => `${city} by ${other}`),
+      );
+      expect(wrong).toEqual([]);
+    },
+  );
 
   it("has a shield for every highway", () => {
     const shown = new Set(print.shields.map(({ highway }) => highway));

@@ -10,7 +10,7 @@ import {
 } from "../data/highwayMap.ts";
 import { TILT } from "./frame.ts";
 import { lineBetween } from "./geometry.ts";
-import { boxAround, crowd, overlap, type Rect } from "./layout.ts";
+import { boxAround, crowd, overlap, reach, type Rect } from "./layout.ts";
 
 /**
  * Where the words on the board go. They are part of the map, as if printed on
@@ -44,11 +44,11 @@ const SHIELD_PADDING = 7;
 /** How wide a text is, in pixels. */
 export type Measure = (font: string, text: string) => number;
 
-/** Never straight above: the job, under the name, would cover the city. */
 export const SIDES = [
   "right",
   "left",
   "below",
+  "above",
   "belowRight",
   "aboveRight",
   "belowLeft",
@@ -59,7 +59,11 @@ export type Side = (typeof SIDES)[number];
 /** From the middle of a city to its name. */
 const GAP = 11;
 
-/** Where a name goes, from the middle of its city. Its job goes under it. */
+/** Words this near to another city, in pixels, seem to belong to that one. */
+export const TOO_NEAR = 26;
+
+/** Where a name goes, from the middle of its city. Its job goes
+ * under it, so straight above the city there has to be room for both. */
 export function nameBox(side: Side, width: number, height: number): Rect {
   const x0 = side.endsWith("ight")
     ? GAP
@@ -69,7 +73,7 @@ export function nameBox(side: Side, width: number, height: number): Rect {
   const y0 = side.startsWith("below")
     ? GAP * (side === "below" ? 1 : 0.7)
     : side.startsWith("above")
-      ? -GAP * 0.7 - height
+      ? -GAP * 0.7 - height - (side === "above" ? JOB.height : 0)
       : -height / 2;
   return { x0, y0, x1: x0 + width, y1: y0 + height };
 }
@@ -111,6 +115,9 @@ export const onShield = (id: HighwayId): string =>
 export const styleOf = (city: CityId): Text =>
   BIG.has(city) ? BIG_NAME : NAME;
 
+/** A side for a city's name and job, and what is under them there. */
+type Choice = { side: Side; boxes: Rect[]; cost: number };
+
 /** About as wide as most jobs. */
 const SOME_JOB = "→ Kansas City $24,600";
 
@@ -131,7 +138,7 @@ function chooseSides(measure: Measure): Map<CityId, Side> {
       const width = measure(font, city);
       return [
         city,
-        SIDES.map((side, i) => {
+        SIDES.map((side, i): Choice => {
           const name = nameBox(side, width, height);
           const boxes = [name, jobBox(side, name, jobWidth)].map((box) =>
             moved(box, cityAt(city)),
@@ -141,6 +148,11 @@ function chooseSides(measure: Measure): Map<CityId, Side> {
             for (const dot of dots)
               if (dot.id !== city && overlap(dot.box, box) > 0)
                 cost += line === 0 ? 20 : 6;
+            for (const other of CITIES) {
+              if (other === city) continue;
+              const near = 1 - reach(cityAt(other), box) / TOO_NEAR;
+              if (near > 0) cost += near * (line === 0 ? 60 : 40);
+            }
             for (const { x, y } of roads)
               if (x > box.x0 && x < box.x1 && y > box.y0 && y < box.y1)
                 cost += line === 0 ? 1 : 0.4;
@@ -150,27 +162,71 @@ function chooseSides(measure: Measure): Map<CityId, Side> {
       ];
     }),
   );
-  const chosen = new Map<CityId, { side: Side; boxes: Rect[] }>();
+  /** How badly two cities' words cover each other. Names matter most. */
+  const clash = (a: Choice, b: Choice): number => {
+    let cost = 0;
+    a.boxes.forEach((one, i) =>
+      b.boxes.forEach((other, j) => {
+        if (overlap(one, other) > 0) cost += [200, 25, 10][i + j]!;
+      }),
+    );
+    return cost;
+  };
+  /** The cities whose words could meet a city's own. */
+  const near = new Map(
+    CITIES.map((city) => {
+      const { x, y } = cityAt(city);
+      const others = RANKED.filter((other) => {
+        const at = cityAt(other);
+        const close = Math.abs(at.x - x) < 270 && Math.abs(at.y - y) < 75;
+        return other !== city && close;
+      });
+      return [city, others];
+    }),
+  );
+  const chosen = new Map<CityId, Choice>();
+  /** What a choice costs next to all others so far, but for one city. */
+  const costOf = (city: CityId, choice: Choice, but?: CityId): number =>
+    near.get(city)!.reduce((sum, other) => {
+      const there = other === but ? undefined : chosen.get(other);
+      return there ? sum + clash(choice, there) : sum;
+    }, choice.cost);
   // Later rounds know where every other name went.
-  for (let round = 0; round < 6; round++)
+  for (let round = 0; round < 6; round++) {
     for (const city of RANKED) {
       let least = Infinity;
       for (const choice of choices.get(city)!) {
-        let { cost } = choice;
-        for (const [other, { boxes }] of chosen) {
-          if (other === city) continue;
-          // Names matter more than jobs.
-          choice.boxes.forEach((a, i) =>
-            boxes.forEach((b, j) => {
-              if (overlap(a, b) > 0) cost += [200, 25, 10][i + j]!;
-            }),
-          );
-        }
+        const cost = costOf(city, choice);
         if (cost >= least) continue;
         least = cost;
         chosen.set(city, choice);
       }
     }
+    // Two cities can be in each other's way, so that neither can move alone.
+    for (const city of RANKED)
+      for (const other of near.get(city)!) {
+        const now = [chosen.get(city)!, chosen.get(other)!] as const;
+        let least =
+          costOf(city, now[0], other) +
+          costOf(other, now[1], city) +
+          clash(...now);
+        // Both are as good as they can be.
+        if (least < 2) continue;
+        const theirs = choices
+          .get(other)!
+          .map((choice) => ({ choice, cost: costOf(other, choice, city) }));
+        for (const mine of choices.get(city)!) {
+          const own = costOf(city, mine, other);
+          if (own >= least) continue;
+          for (const { choice, cost } of theirs) {
+            const both = own + cost + clash(mine, choice);
+            if (both >= least) continue;
+            least = both;
+            chosen.set(city, mine).set(other, choice);
+          }
+        }
+      }
+  }
   return new Map([...chosen].map(([city, { side }]) => [city, side]));
 }
 

@@ -7,6 +7,13 @@ export const overlap = (a: Rect, b: Rect): number =>
   Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) *
   Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
 
+/** From a point to the nearest edge of a box, 0 inside it. */
+export const reach = ({ x, y }: Point, box: Rect): number =>
+  Math.hypot(
+    Math.max(box.x0 - x, 0, x - box.x1),
+    Math.max(box.y0 - y, 0, y - box.y1),
+  );
+
 export const boxAround = (
   { x, y }: Point,
   width: number,
