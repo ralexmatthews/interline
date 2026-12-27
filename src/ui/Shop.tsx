@@ -47,13 +47,50 @@ export function Shop({ game }: { game: GameState }) {
     ...sale,
     ...highwayAt(sale.highway),
   }));
+  const isHere = ({ away }: { away: number }) =>
+    player.at !== null && away === 0;
+  const here = open.filter(isHere);
+  const elsewhere = open.filter((sale) => !isHere(sale));
+  /** Only a highway the truck is on has a button to buy it. */
+  const row = (sale: (typeof open)[number]) => {
+    const { highway, price, away, dots, meets } = sale;
+    return (
+      <div
+        key={highway}
+        className="sale"
+        ref={picked === highway ? intoView : undefined}
+      >
+        <button
+          className="line"
+          aria-pressed={picked === highway}
+          onClick={() => show(highway)}
+        >
+          <Shield highway={highway} owner={null} />
+          <small>
+            {away > 0 && `${away} away, `}
+            {plural(dots, "dot")}, meets {meets.length}
+          </small>
+          <b>{money(price)}</b>
+        </button>
+        {picked === highway && buying && isHere(sale) && (
+          <ActionButton
+            game={game}
+            action={{ type: "buyHighway", player: player.id, highway }}
+          >
+            Buy {highway} for {money(price)}
+          </ActionButton>
+        )}
+      </div>
+    );
+  };
   const upgrades = UPGRADES.filter((u) => !player.upgrades.includes(u));
   return (
     <>
       <p className="quiet">
         {early && "You can buy once you have delivered your first job. "}
-        Stop on a highway to buy it, or in a city for an upgrade: one thing a
-        night. You have {money(player.cash)}.
+        You can buy a highway you are on, or in a city, an upgrade: one thing a
+        night. Each highway is worth {money(game.rules.scorePerHighway)} at the
+        end. You have {money(player.cash)}.
       </p>
       <div className="list">
         {upgrades.map((upgrade) => {
@@ -84,12 +121,14 @@ export function Shop({ game }: { game: GameState }) {
             </div>
           );
         })}
+        {here.length > 0 && <h3>The highways you are on</h3>}
+        {here.map(row)}
         <h3>
-          {open.length > 0
-            ? `${plural(open.length, "highway")} for sale. Each is worth ${money(game.rules.scorePerHighway)} at the end.`
-            : "Every highway is sold."}
+          {open.length === 0
+            ? "Every highway is sold."
+            : `${here.length > 0 ? "Elsewhere: " : ""}${plural(elsewhere.length, "highway")} for sale once you stop there`}
         </h3>
-        {open.length > 1 && (
+        {elsewhere.length > 1 && (
           <div className="tabs" role="group" aria-label="Order">
             {(Object.keys(ORDERS) as SaleOrder[]).map((each) => (
               <button
@@ -102,35 +141,7 @@ export function Shop({ game }: { game: GameState }) {
             ))}
           </div>
         )}
-        {open.map(({ highway, price, away, dots, meets }) => (
-          <div
-            key={highway}
-            className="sale"
-            ref={picked === highway ? intoView : undefined}
-          >
-            <button
-              className="line"
-              aria-pressed={picked === highway}
-              onClick={() => show(highway)}
-            >
-              <Shield highway={highway} owner={null} />
-              <small>
-                {player.at !== null &&
-                  (away === 0 ? "Right here, " : `${away} away, `)}
-                {plural(dots, "dot")}, meets {meets.length}
-              </small>
-              <b>{money(price)}</b>
-            </button>
-            {picked === highway && buying && (
-              <ActionButton
-                game={game}
-                action={{ type: "buyHighway", player: player.id, highway }}
-              >
-                Buy {highway} for {money(price)}
-              </ActionButton>
-            )}
-          </div>
-        ))}
+        {elsewhere.map(row)}
       </div>
     </>
   );
