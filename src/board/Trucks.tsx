@@ -80,10 +80,12 @@ function Truck(props: {
   color: string;
   active: boolean;
   loaded: boolean;
+  /** Has the longer truck. */
+  sleeper: boolean;
   /** Keeps track of where it is drawn. */
   onMove: (now: Drawn) => void;
 }) {
-  const { spot, at, color, active, loaded, onMove } = props;
+  const { spot, at, color, active, loaded, sleeper, onMove } = props;
   const group = useRef<Group>(null);
   const body = useRef<Group>(null);
   /** The road still to drive, from where the truck is drawn. */
@@ -137,10 +139,7 @@ function Truck(props: {
     <group ref={group}>
       <Ring color={color} active={active} />
       <group ref={body} position-y={ON_ROAD} scale={SIZE}>
-        {/* Loaded, the middle of the whole rig is on the spot. */}
-        <group position-x={loaded ? 0.75 : 0}>
-          <Semi color={color} loaded={loaded} />
-        </group>
+        <Semi color={color} loaded={loaded} sleeper={sleeper} />
       </group>
     </group>
   );
@@ -172,7 +171,7 @@ export function Trucks(props: {
       }),
     [count, drawn],
   );
-  return game.players.map(({ id, at: spot, job }, seat) => {
+  return game.players.map(({ id, at: spot, job, upgrades }, seat) => {
     const at = spots[seat];
     if (!at || spot === null) return null;
     return (
@@ -184,6 +183,7 @@ export function Trucks(props: {
         color={playerColor(id)}
         active={game.phase.kind === "turn" && seat === game.current}
         loaded={job !== null}
+        sleeper={upgrades.includes("sleeper")}
       />
     );
   });
