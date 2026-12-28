@@ -97,6 +97,8 @@ export function Camera(props: {
   /** The turn last shown. Null until the camera is first placed. */
   const placed = useRef<string | null>(null);
   const pressed = useRef(false);
+  /** Where the camera was last put from here, which can be past the edge. */
+  const put = useRef(new Vector3());
   /** The camera is being moved from here, not by the player. */
   const gliding = useRef(false);
   const camera = useThree((s) => s.camera);
@@ -114,6 +116,7 @@ export function Camera(props: {
       gliding.current = true;
       controls.current!.update();
       gliding.current = false;
+      put.current.copy(target);
       height.current = camera.position.distanceTo(controls.current!.target);
       invalidate();
     },
@@ -332,16 +335,17 @@ export function Camera(props: {
     if (ride.current) return goAlong(ride.current, Math.min(delta, 0.05));
     const to = goal.current;
     if (!to) return;
-    const { target } = controls.current!;
+    const { target, minDistance, maxDistance } = controls.current!;
     const step = 1 - Math.exp(-GLIDE * Math.min(delta, 0.05));
+    // The controls go no further, and a glide that cannot arrive never ends.
+    const away = MathUtils.clamp(to.distance, minDistance, maxDistance);
     const distance = MathUtils.lerp(
       camera.position.distanceTo(target),
-      to.distance,
+      away,
       step,
     );
     const near =
-      target.distanceTo(to.target) < 0.05 &&
-      Math.abs(distance - to.distance) < 0.1;
+      target.distanceTo(to.target) < 0.05 && Math.abs(distance - away) < 0.1;
     if (near) goal.current = null;
     move(
       near ? to : { target: target.clone().lerp(to.target, step), distance },
@@ -356,7 +360,10 @@ export function Camera(props: {
     pressed.current = false;
   }, []);
   const change = useCallback(() => {
-    if (pressed.current && !gliding.current) {
+    // A glide may go past the edge, to show a place beside a sheet. Stopping it
+    // there would keep it from arriving, and the board would never rest.
+    if (gliding.current) return;
+    if (pressed.current) {
       goal.current = null;
       const { target, object } = controls.current!;
       const now = object.position.distanceTo(target);
@@ -370,13 +377,22 @@ export function Camera(props: {
         letGo.current = true;
       }
     }
-    // Keeps the middle of the view on the board.
+    // Keeps the middle of the view on the board, or as near as it was put.
     const { target, object } = controls.current!;
     const { x0, y0, x1, y1 } = BOARD;
     const [left, , top] = toWorld({ x: x0, y: y0 });
     const [right, , bottom] = toWorld({ x: x1, y: y1 });
-    const x = MathUtils.clamp(target.x, left, right);
-    const z = MathUtils.clamp(target.z, top, bottom);
+    const from = put.current;
+    const x = MathUtils.clamp(
+      target.x,
+      Math.min(left, from.x),
+      Math.max(right, from.x),
+    );
+    const z = MathUtils.clamp(
+      target.z,
+      Math.min(top, from.z),
+      Math.max(bottom, from.z),
+    );
     object.position.x += x - target.x;
     object.position.z += z - target.z;
     target.x = x;

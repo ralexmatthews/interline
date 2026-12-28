@@ -15,6 +15,9 @@ export const LAYER = {
   truckRing: 0.16,
 } as const;
 
+/** Where the light comes from, seen from the middle of the board. */
+export const SUN: [number, number, number] = [-30, 50, -22];
+
 /** What to draw first. Everything flat goes before the trucks. */
 export const ORDER = { land: -9, border: -8, glow: -7, road: -6, dot: -4 };
 

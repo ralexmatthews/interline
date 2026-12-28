@@ -15,7 +15,7 @@ import { Land } from "./Land.tsx";
 import type { DrawnTrucks } from "./motion.ts";
 import { OverlayDriver } from "./overlay.tsx";
 import { Roads } from "./Roads.tsx";
-import { SCALE, toMap } from "./space.ts";
+import { SCALE, SUN, toMap } from "./space.ts";
 import { Tokens } from "./Tokens.tsx";
 import { Trucks } from "./Trucks.tsx";
 
@@ -40,22 +40,10 @@ function turnName(game: GameState): string | null {
 }
 
 function Sun() {
-  const size = window.innerWidth < 800 ? 2048 : 4096;
   return (
     <>
       <hemisphereLight args={["#ffffff", "#9aa88f", 1.7]} />
-      <directionalLight
-        position={[-30, 50, -22]}
-        color="#fff3dd"
-        intensity={2.2}
-        castShadow
-        shadow-mapSize={[size, size]}
-      >
-        <orthographicCamera
-          attach="shadow-camera"
-          args={[-60, 60, 45, -45, 1, 130]}
-        />
-      </directionalLight>
+      <directionalLight position={SUN} color="#fff3dd" intensity={2.2} />
     </>
   );
 }
@@ -134,7 +122,8 @@ export function BoardView({
       <Canvas
         frameloop="demand"
         flat
-        shadows="percentage"
+        // For the shadows of the trucks.
+        gl={{ stencil: true }}
         dpr={[1, 2]}
         camera={{ fov: FIELD_OF_VIEW, near: 4, far: 900 }}
         style={{ touchAction: "none" }}

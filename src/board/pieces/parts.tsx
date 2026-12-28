@@ -1,12 +1,17 @@
 import {
   BoxGeometry,
   CylinderGeometry,
+  MeshBasicMaterial,
   MeshStandardMaterial,
+  NotEqualStencilFunc,
+  ReplaceStencilOp,
+  Vector2,
   type BufferGeometry,
   type Material,
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { LAYER, SUN } from "../space.ts";
 
 const paints = new Map<string, MeshStandardMaterial>();
 
@@ -50,5 +55,38 @@ export const rod = (top: number, bottom: number, height: number, sides = 24) =>
   new CylinderGeometry(top, bottom, height, sides);
 
 export function Part(props: { geometry: BufferGeometry; material: Material }) {
-  return <mesh {...props} castShadow receiveShadow />;
+  return <mesh {...props} />;
+}
+
+/** Lays a shape flat on the board, away from the sun. A shadow map would do the
+ * same, but has to be drawn and looked up for the whole country in every frame,
+ * which drains batteries. */
+const SHADOW = new MeshBasicMaterial({
+  color: "#000000",
+  opacity: 0.25,
+  transparent: true,
+  depthWrite: false,
+  // Darkens each pixel once, however many parts are over it.
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: NotEqualStencilFunc,
+  stencilZPass: ReplaceStencilOp,
+});
+SHADOW.onBeforeCompile = (shader) => {
+  const [x, y, z] = SUN;
+  shader.uniforms.slant = { value: new Vector2(-x / y, -z / y) };
+  shader.uniforms.ground = { value: LAYER.shadow };
+  shader.vertexShader =
+    `uniform vec2 slant;\nuniform float ground;\n${shader.vertexShader}`.replace(
+      "#include <project_vertex>",
+      `vec4 laid = modelMatrix * vec4(transformed, 1.0);
+      laid.xz += (laid.y - ground) * slant;
+      laid.y = ground;
+      vec4 mvPosition = viewMatrix * laid;
+      gl_Position = projectionMatrix * mvPosition;`,
+    );
+};
+
+export function Shadow({ geometry }: { geometry: BufferGeometry }) {
+  return <mesh geometry={geometry} material={SHADOW} frustumCulled={false} />;
 }

@@ -1,4 +1,14 @@
-import { BRASS, box, IRON, merge, paint, PALE, Part, rod } from "./parts.tsx";
+import {
+  BRASS,
+  box,
+  IRON,
+  merge,
+  paint,
+  PALE,
+  Part,
+  rod,
+  Shadow,
+} from "./parts.tsx";
 
 const SIDES = [-1, 1];
 
@@ -48,11 +58,15 @@ const AXLES = merge(
   ...wheels(-1.75, -2.07),
 );
 
+const TRACTOR = merge(CAB, DARK, CHROME);
+const RIG = merge(TRACTOR, BOX, AXLES);
+
 /** A semi truck, with a trailer only when it is loaded. */
 export function Semi(props: { color: string; loaded: boolean }) {
   const color = paint(props.color);
   return (
     <group>
+      <Shadow geometry={props.loaded ? RIG : TRACTOR} />
       <Part geometry={CAB} material={color} />
       <Part geometry={DARK} material={IRON} />
       <Part geometry={CHROME} material={BRASS} />

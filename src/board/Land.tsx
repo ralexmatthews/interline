@@ -55,11 +55,6 @@ export function Land() {
         renderOrder={ORDER.land}
         frustumCulled={false}
       />
-      {/* Only the shadows of the trucks. */}
-      <mesh rotation-x={-Math.PI / 2} position-y={LAYER.shadow} receiveShadow>
-        <planeGeometry args={[120, 90]} />
-        <shadowMaterial opacity={0.25} depthWrite={false} />
-      </mesh>
       <lineSegments geometry={borders} renderOrder={ORDER.border}>
         <lineBasicMaterial color={STATE_LINE} toneMapped={false} />
       </lineSegments>
