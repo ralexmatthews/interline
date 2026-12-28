@@ -16,8 +16,9 @@ All numbers are first guesses from bot games. Expect them to change once people 
 ## Setup
 
 1. Each player gets $50,000 and a day cab.
-2. In turn order, each player picks a city to start in. Players may share one.
-3. Every city gets a job. Nobody sees any job before everyone has picked, so a good first job is luck, not a reason to pick a city.
+2. Who goes first is random. Turns go around from there, in the same order all game.
+3. In turn order, each player picks a city to start in. Players may share one.
+4. Every city gets a job. Nobody sees any job before everyone has picked, so a good first job is luck, not a reason to pick a city.
 
 ## Your turn is one day
 

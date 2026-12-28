@@ -70,6 +70,12 @@ button.primary {
   font-weight: 600;
 }
 
+button.danger {
+  border-color: var(--warn);
+  color: var(--warn);
+  font-weight: 600;
+}
+
 :focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 1px;

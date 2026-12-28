@@ -12,6 +12,7 @@ const bot = (name: string): PlayerSetup => ({ name, bot: "networker" });
 
 function start(players = [person("Ann"), person("Bo")]) {
   const storage = memoryStorage();
+  // With this seed, player 0 goes first.
   const options = { storage, newSeed: () => 7 };
   const store = createGameStore(options);
   store.getState().newGame(players);
@@ -87,6 +88,23 @@ describe("a game", () => {
     expect(get().screen).toBe("menu");
     get().resume();
     expect(get().screen).toBe("game");
+  });
+
+  it("can be deleted from the menu, and stays gone", () => {
+    const { get, reopen, storage } = onRoad();
+    get().leave();
+    get().erase();
+    expect(get()).toMatchObject({ screen: "menu", game: null });
+    get().resume();
+    expect(get().screen).toBe("menu");
+    expect(reopen()).toMatchObject({ screen: "menu", game: null });
+
+    storage.setItem(SAVE_KEY, "not a game");
+    const other = createGameStore({ storage, newSeed: () => 7 });
+    expect(other.getState().refused).not.toBeNull();
+    other.getState().erase();
+    expect(other.getState().refused).toBeNull();
+    expect(reopen().refused).toBeNull();
   });
 });
 

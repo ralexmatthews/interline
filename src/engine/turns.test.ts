@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { CITIES, distance } from "../data/highwayMap.ts";
-import { DEFAULT_RULES, highwayPrice, usualPay, waysBetween } from "./index.ts";
+import {
+  createGame,
+  DEFAULT_RULES,
+  highwayPrice,
+  usualPay,
+  waysBetween,
+  type GameState,
+} from "./index.ts";
 import { driveOn, inTurn, must, newGame, refusal, step } from "./testUtils.ts";
 
 const MIAMI_KEY_WEST = waysBetween("Miami", "Key West")[0]!.path;
@@ -45,6 +52,52 @@ describe("setting up", () => {
       current: 0,
       phase: { kind: "turn", left: 8, bought: false },
     });
+  });
+
+  it("draws who goes first from the seed", () => {
+    const players = ["Ann", "Bo", "Cy"].map((name) => ({ name, bot: null }));
+    const times = [0, 0, 0];
+    for (let seed = 0; seed < 300; seed++) {
+      const { first, current } = createGame({ seed, players });
+      expect(current).toBe(first);
+      times[first!]!++;
+    }
+    for (const each of times) expect(each).toBeGreaterThan(70);
+  });
+
+  it("goes around from whoever goes first, and begins each day there", () => {
+    let state = newGame(3, 1, {}, 1);
+    const order: string[] = [];
+    const act = (type: "chooseStart" | "endDay") => {
+      const player = state.players[state.current]!.id;
+      order.push(`${state.day} ${player}`);
+      state = must(
+        state,
+        type === "endDay"
+          ? { type, player, highway: "I-25" }
+          : { type, player, city: "Denver" },
+      );
+    };
+    for (let i = 0; i < 3; i++) act("chooseStart");
+    for (let i = 0; i < 4; i++) act("endDay");
+    expect(order).toEqual([
+      "0 p1",
+      "0 p2",
+      "0 p0",
+      "1 p1",
+      "1 p2",
+      "1 p0",
+      "2 p1",
+    ]);
+  });
+
+  it("goes on with a game from before, where seat 0 always went first", () => {
+    const { first: _, ...before } = inTurn(["Denver", "Denver"]);
+    const end = (state: GameState, player: string) =>
+      must(state, { type: "endDay", player, highway: "I-25" });
+    const one = end(before, "p0");
+    expect(one).toMatchObject({ day: 1, current: 1 });
+    expect(end(one, "p1")).toMatchObject({ day: 2, current: 0 });
   });
 
   it("refuses a start at a junction", () => {

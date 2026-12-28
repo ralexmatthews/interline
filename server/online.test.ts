@@ -7,6 +7,7 @@ import type { SocketLike } from "../src/net/client.ts";
 import { leaderOf } from "../src/net/leader.ts";
 import { WS_PATH } from "../src/net/protocol.ts";
 import { startServer, type RunningServer } from "./index.ts";
+import { SECURE } from "./rooms.ts";
 import { createMemoryRoomStore } from "./store/memory.ts";
 
 // The stores of the app, connected to a real server.
@@ -16,7 +17,9 @@ let server: RunningServer;
 let stops: (() => void)[] = [];
 
 const serve = async (port = 0) => {
-  server = await startServer({ port, store, pauseScale: 0 });
+  // With this seed, the first seat goes first.
+  const random = { ...SECURE, seed: () => 7 };
+  server = await startServer({ port, store, pauseScale: 0, random });
 };
 afterEach(async () => {
   for (const stop of stops) stop();

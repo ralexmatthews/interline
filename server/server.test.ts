@@ -6,6 +6,7 @@ import { expectSound } from "../src/engine/testUtils.ts";
 import { PROTOCOL_VERSION, STAND_IN_GRACE_MS } from "../src/net/protocol.ts";
 import { WRONG_CODES } from "./config.ts";
 import { startServer, type RunningServer, type StartOptions } from "./index.ts";
+import { SECURE } from "./rooms.ts";
 import { realClock, type Clock } from "./scheduler.ts";
 import { createMemoryRoomStore } from "./store/memory.ts";
 import {
@@ -24,6 +25,8 @@ async function serve(options: Partial<StartOptions> = {}) {
     port: 0,
     store,
     pauseScale: 0,
+    // With this seed, the first seat goes first.
+    random: { ...SECURE, seed: () => 7 },
     ...options,
   });
   running.push(server);

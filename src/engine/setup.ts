@@ -35,6 +35,8 @@ export function createGame(options: {
   seed: number;
   players: PlayerSetup[];
   rules?: Partial<Rules>;
+  /** The seat that goes first. Drawn from the seed when left out. */
+  first?: number;
 }): GameState {
   const { seed } = options;
   checkSeed(seed);
@@ -67,13 +69,16 @@ export function createGame(options: {
       upgrades: 0,
     },
   }));
+  const [drawn, rng] = nextInt(seed >>> 0, seats);
+  const first = options.first ?? drawn;
   return {
     version: 2,
     seed,
-    rng: seed >>> 0,
+    rng,
     rules,
     players,
-    current: 0,
+    first,
+    current: first,
     day: 0,
     phase: { kind: "chooseStart" },
     owners: {},

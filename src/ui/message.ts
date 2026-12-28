@@ -161,7 +161,7 @@ export function messageFor(
     return aboutHighway(game, player, selection.highway);
   if (phase.kind === "chooseStart") {
     if (selection?.kind !== "spot")
-      return `${player.name}, tap the city you want to start in. Jobs come out once everyone has picked.`;
+      return `${player.name}, ${game.current === game.first ? "you go first: " : ""}tap the city you want to start in. Jobs come out once everyone has picked.`;
     const { spot } = selection;
     return isCity(spot)
       ? `${spot}, on ${listOf(spotAt(spot).highways)}.`

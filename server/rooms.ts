@@ -39,11 +39,14 @@ const SAVE_RETRY_MS = 2_000;
 export type Random = {
   /** 0 <= value < 1. */
   float: () => number;
+  /** For a game. */
+  seed: () => number;
   /** A secret nobody can guess. */
   token: () => string;
 };
-const SECURE: Random = {
+export const SECURE: Random = {
   float: () => randomInt(2 ** 47) / 2 ** 47,
+  seed: () => randomInt(2 ** 32),
   token: () => randomBytes(18).toString("base64url"),
 };
 
@@ -221,13 +224,13 @@ export class RoomManager {
 
   private ctx(live: LiveRoom | null): RoomCtx {
     const now = this.clock.now();
-    const { float, token } = this.random;
+    const { float, seed, token } = this.random;
     return {
       now,
       random: float,
       newToken: token,
       newRejoinCode: (digits) => randomDigits(digits, float),
-      newSeed: () => Math.floor(float() * 2 ** 32),
+      newSeed: seed,
       hash: hashToken,
       awayFor: (seat) => {
         const hash = live?.room.seats[seat]?.tokenHash;

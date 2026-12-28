@@ -57,12 +57,51 @@ function HowToPlay() {
   );
 }
 
+/** The way back to the saved game, or one that cannot be opened any more. */
+function SavedGame({ refused }: { refused: string | null }) {
+  const [deleting, setDeleting] = useState(false);
+  const { resume, erase } = localGame.getState();
+  if (deleting)
+    return (
+      <section>
+        <p>Delete the saved game? You cannot get it back.</p>
+        <div className="row">
+          <button className="wide" onClick={() => setDeleting(false)}>
+            Keep it
+          </button>
+          <button className="wide danger" onClick={erase}>
+            Delete it
+          </button>
+        </div>
+      </section>
+    );
+  return (
+    <section>
+      {refused && <p className="warning">{refused}</p>}
+      <div className="row">
+        {!refused && (
+          <button className="primary wide" onClick={resume}>
+            Back to the saved game
+          </button>
+        )}
+        <button
+          aria-label="Delete the saved game"
+          onClick={() => setDeleting(true)}
+        >
+          {refused ? "Delete the saved game" : "×"}
+        </button>
+      </div>
+      <p className="quiet">Starting a new game replaces it.</p>
+    </section>
+  );
+}
+
 export function Menu() {
   const saved = useLocalGame((s) => s.game);
   const refused = useLocalGame((s) => s.refused);
   const updateReady = useStore(update, (s) => s.ready);
   const [seats, setSeats] = useState(firstSeats);
-  const { newGame, resume } = localGame.getState();
+  const { newGame } = localGame.getState();
   const change = (key: number, part: Partial<Seat>) =>
     setSeats(seats.map((s) => (s.key === key ? { ...s, ...part } : s)));
   const botFor = () => newBot(seats.map(({ name }) => name));
@@ -91,19 +130,7 @@ export function Menu() {
           )}
         </section>
       )}
-      {refused && (
-        <p className="warning">
-          {refused} It stays saved until you start a new game.
-        </p>
-      )}
-      {saved && (
-        <section>
-          <button className="primary" onClick={resume}>
-            Back to the saved game
-          </button>
-          <p className="quiet">Starting a new game replaces it.</p>
-        </section>
-      )}
+      {(saved || refused) && <SavedGame refused={refused} />}
       <section>
         <h2>New game</h2>
         <ol className="seats">

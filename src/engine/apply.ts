@@ -34,6 +34,12 @@ const copy = (state: GameState): GameState => ({
   jobs: { ...state.jobs },
 });
 
+/** Whose turn is next, and if that begins another round. */
+function nextSeat({ current, first = 0, players }: GameState) {
+  const seat = (current + 1) % players.length;
+  return { seat, newRound: seat === first };
+}
+
 function startTurn(draft: GameState, index: number): GameEvent[] {
   const player = draft.players[index]!;
   draft.current = index;
@@ -45,13 +51,14 @@ function startTurn(draft: GameState, index: number): GameEvent[] {
 const chooseStart: Apply<"chooseStart"> = (draft, { city }, player) => {
   player.at = city;
   const started: GameEvent = { kind: "started", player: player.id, city };
-  if (draft.current + 1 < draft.players.length) {
-    draft.current++;
+  const { seat, newRound } = nextSeat(draft);
+  if (!newRound) {
+    draft.current = seat;
     return [started];
   }
   dealJobs(draft);
   draft.day = 1;
-  return [started, ...startTurn(draft, 0)];
+  return [started, ...startTurn(draft, seat)];
 };
 
 const drive: Apply<"drive"> = (draft, { to }, player) => {
@@ -139,8 +146,8 @@ const endDay: Apply<"endDay"> = (draft, { highway }, player) => {
     to,
     paid,
   };
-  const next = (draft.current + 1) % draft.players.length;
-  if (next === 0) {
+  const { seat, newRound } = nextSeat(draft);
+  if (newRound) {
     if (draft.finishedBy) {
       const winners = winnersOf(draft);
       draft.phase = { kind: "gameOver", winners };
@@ -148,7 +155,7 @@ const endDay: Apply<"endDay"> = (draft, { highway }, player) => {
     }
     draft.day++;
   }
-  return [night, ...startTurn(draft, next)];
+  return [night, ...startTurn(draft, seat)];
 };
 
 const appliers: { [T in ActionType]: Apply<T> } = {

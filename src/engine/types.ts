@@ -2,7 +2,8 @@ import type { CityId, HighwayId, SpotId } from "../data/highwayMap.ts";
 import type { RngState } from "./rng.ts";
 import type { Rules, Upgrade } from "./rules.ts";
 
-/** "p0", "p1", ... in turn order. */
+/** "p0", "p1", ... in the order of the seats. Turns go around in it, from
+ * whoever goes first. */
 export type PlayerId = string;
 export type Job = { from: CityId; to: CityId; pay: number };
 export type Ledger = {
@@ -42,6 +43,9 @@ export type GameState = {
   rng: RngState;
   rules: Rules;
   players: Player[];
+  /** The seat that goes first, every day. Missing in older games, where it was
+   * always seat 0. */
+  first?: number;
   current: number;
   /** 0 during setup. */
   day: number;

@@ -25,9 +25,11 @@ export const newGame = (
   players = 2,
   seed = 1,
   rules?: Partial<Rules>,
+  first = 0,
 ): GameState =>
   createGame({
     seed,
+    first,
     players: Array.from({ length: players }, (_, i) => ({
       name: `P${i}`,
       bot: null,

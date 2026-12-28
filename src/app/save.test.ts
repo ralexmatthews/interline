@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { newMemories } from "../bots/decide.ts";
 import { applyAction, createGame, type GameState } from "../engine/index.ts";
-import { loadGame, SAVE_KEY, writeGame, type Save } from "./save.ts";
+import { eraseGame, loadGame, SAVE_KEY, writeGame, type Save } from "./save.ts";
 import { memoryStorage } from "./testStorage.ts";
 
 function sample(): Omit<Save, "saveVersion" | "map"> {
   const state = createGame({
     seed: 5,
+    first: 0,
     players: [
       { name: "Ann", bot: null },
       { name: "Bo", bot: "gearhead" },
@@ -33,6 +34,13 @@ function tampered(change: (save: Record<string, unknown>) => void) {
 }
 
 describe("saving", () => {
+  it("can be erased", () => {
+    const storage = memoryStorage();
+    writeGame(storage, sample());
+    eraseGame(storage);
+    expect(loadGame(storage)).toEqual({ kind: "none" });
+  });
+
   it("brings back exactly what was saved", () => {
     const storage = memoryStorage();
     expect(writeGame(storage, sample())).toBe(true);

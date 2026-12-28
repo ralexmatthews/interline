@@ -26,7 +26,10 @@ describe("the message", () => {
   });
 
   it("asks for a city to start in, then tells about it", () => {
-    expect(messageFor(newGame(), nothing)).toMatch(/P0, tap the city/);
+    expect(messageFor(newGame(), nothing)).toMatch(/P0, you go first: tap/);
+    expect(messageFor(newGame(2, 1, {}, 1), nothing)).toMatch(/P1, you go/);
+    const second = { ...newGame(), current: 1 };
+    expect(messageFor(second, nothing)).toMatch(/P1, tap the city/);
     const about = { ...nothing, selection: spot("Denver") };
     expect(messageFor(newGame(), about)).toMatch(
       /^Denver, on I-25, I-70 and I-76 West\.$/,

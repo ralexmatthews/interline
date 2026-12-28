@@ -82,6 +82,14 @@ export function loadGame(storage: Storage): LoadResult {
   return { kind: "ok", save };
 }
 
+export function eraseGame(storage: Storage): void {
+  try {
+    storage.removeItem(SAVE_KEY);
+  } catch {
+    // Then nothing could be saved either.
+  }
+}
+
 /** False when the browser will not store it. */
 export function writeGame(
   storage: Storage,

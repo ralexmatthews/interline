@@ -9,7 +9,7 @@ import {
   withSleep,
   type Plan,
 } from "./plan.ts";
-import { loadGame, writeGame } from "./save.ts";
+import { eraseGame, loadGame, writeGame } from "./save.ts";
 import { NOTHING_OPEN, NOTHING_SHOWN, shownAfter, type Play } from "./shown.ts";
 import {
   autoStep,
@@ -31,6 +31,8 @@ export type GameStore = Play & {
 
   newGame: (players: PlayerSetup[]) => void;
   resume: () => void;
+  /** Deletes the saved game, also one that could not be loaded. */
+  erase: () => void;
   /** Moves a truck on its way, or a bot. */
   step: () => void;
   skipBots: () => void;
@@ -116,6 +118,10 @@ export function createGameStore(options: {
         if (!game) return;
         const over = game.phase.kind === "gameOver";
         set({ screen: "game", sheet: over ? "score" : null });
+      },
+      erase: () => {
+        eraseGame(storage);
+        set({ screen: "menu", game: null, refused: null, ...NOTHING_SHOWN });
       },
 
       act: (action) => {
