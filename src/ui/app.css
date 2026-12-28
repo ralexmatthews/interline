@@ -523,12 +523,11 @@ div.turn .row button {
   background: var(--mine);
   border-color: var(--ink);
   color: #fff;
-  line-height: 1.2;
 }
 
-.turn .take small {
-  display: block;
-  font-weight: 500;
+/* Wider than the way back. */
+div.turn .row .take {
+  flex: 3;
 }
 
 .turn .shop {
@@ -1162,7 +1161,7 @@ button.message {
     flex-basis: 100%;
   }
 
-  .turn .take {
+  .turn > .take {
     order: -1;
     flex-basis: 100%;
   }

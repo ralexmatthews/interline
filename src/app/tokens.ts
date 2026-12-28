@@ -1,5 +1,4 @@
 import {
-  distance,
   isCity,
   spotAt,
   type CityId,
@@ -24,11 +23,12 @@ import { endOf, mayBuyBy, type Plan } from "./plan.ts";
 export type Selection =
   | { kind: "spot"; spot: SpotId }
   | { kind: "highway"; highway: HighwayId }
-  /** Both ends of a job that was just taken. */
+  /** Both ends of a job: the one here, before taking it, or the one that was
+   * just taken. */
   | { kind: "trip"; from: CityId; to: CityId };
 
 /** The job where the truck stands. */
-export type JobHere = { job: Job; dots: number; action: Action };
+export type JobHere = { job: Job; action: Action };
 
 /** Something to press on the board, next to the spot `at`. `why` is the
  * engine's reason against it. */
@@ -113,8 +113,7 @@ export function jobHere(game: GameState): JobHere | null {
   const { id: player, at, job } = game.players[game.current]!;
   const action: Action = { type: "pickUp", player };
   if (job || checkAction(game, action) !== null) return null;
-  const offer = game.jobs[at!]!;
-  return { job: offer, dots: distance(at!, offer.to), action };
+  return { job: game.jobs[at!]!, action };
 }
 
 /** What can be done where the truck stands. Shown once that place is tapped,

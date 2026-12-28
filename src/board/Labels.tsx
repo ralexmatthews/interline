@@ -165,9 +165,12 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
       player.at,
     );
   if (trip) tag(trip.from, trip.from, INK, "#fff");
+  // Not taken yet.
+  const maybe = trip && !player.job ? game.jobs[trip.from] : null;
+  if (maybe) tag(maybe.to, `${maybe.to} ${money(maybe.pay)}`, mine, "#fff");
   if (offer && offer.to !== target)
     tag(offer.to, `Pays ${money(offer.pay)}`, INK, "#fff", offer.from);
-  if (last && last.spot !== target) {
+  if (last && last.spot !== target && last.spot !== trip?.to) {
     const dots = plural(plan.length, "dot");
     const day =
       seat === game.current ? ` · day ${totalsOf(game, plan).arrives}` : "";

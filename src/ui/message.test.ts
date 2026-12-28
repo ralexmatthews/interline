@@ -58,6 +58,14 @@ describe("the message", () => {
     );
   });
 
+  it("tells where the job here goes, before it is taken", () => {
+    const { to } = game.jobs.Denver!;
+    const selection = { kind: "trip", from: "Denver", to } as const;
+    expect(messageFor(game, { ...nothing, selection })).toMatch(
+      new RegExp(`^This job goes from Denver to ${to}, .* pays \\$`),
+    );
+  });
+
   it("tells where the job that was just taken goes", () => {
     const selection = { kind: "trip", from: "Denver", to: "Tulsa" } as const;
     const job = { from: "Denver", to: "Tulsa", pay: 9000 };

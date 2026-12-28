@@ -1,6 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import type { Token } from "../app/tokens.ts";
-import { gameStore, useGame } from "../app/useGame.ts";
+import { gameStore, lookOver, useGame } from "../app/useGame.ts";
 import { spotAt } from "../data/highwayMap.ts";
 import { ownerOf, type GameState, type Night } from "../engine/index.ts";
 import { playerColor } from "../ui/colors.ts";
@@ -41,18 +41,15 @@ function itemFor(token: Token, game: GameState): Item {
         face: <b>Start here</b>,
       };
     case "pickUp": {
-      const { job, dots, action } = token;
+      const { job } = token;
       return {
         key: "pickUp",
         className: "go",
-        press: () => act(action),
+        press: () => lookOver(job),
         face: (
-          <>
-            <b>Take the job</b>
-            <small>
-              {job.to}, {plural(dots, "dot")}, {money(job.pay)}
-            </small>
-          </>
+          <b>
+            → {job.to} {money(job.pay)}
+          </b>
         ),
       };
     }

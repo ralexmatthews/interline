@@ -277,6 +277,16 @@ describe("planning a route", () => {
   });
 });
 
+it("takes nothing by only looking at where a job goes", () => {
+  const { get } = onRoad();
+  const { from, to } = get().game!.jobs.Denver!;
+  const { game } = get();
+  get().select({ kind: "trip", from, to });
+  expect(get().game).toBe(game);
+  get().act({ type: "pickUp", player: "p0" });
+  expect(get().game!.players[0]!.job).toMatchObject({ from, to });
+});
+
 it("shows both ends of a job once it is taken, until the next tap", () => {
   const { get } = onRoad();
   const { to } = get().game!.jobs.Denver!;

@@ -169,8 +169,10 @@ export function messageFor(
   }
   if (selection?.kind === "trip") {
     const { from, to } = selection;
-    const pay = player.job ? ` for ${money(player.job.pay)}` : "";
-    return `You are hauling from ${from} to ${to}${pay}, ${plural(distance(from, to), "dot")}.`;
+    const dots = plural(distance(from, to), "dot");
+    return player.job
+      ? `You are hauling from ${from} to ${to} for ${money(player.job.pay)}, ${dots}.`
+      : `This job goes from ${from} to ${to}, ${dots}, and pays ${money(game.jobs[from]!.pay)}.`;
   }
   if (selection)
     return aboutSpot(game, player, planning ? plan : null, selection.spot);

@@ -90,6 +90,8 @@ export function Camera(props: {
   const letGo = useRef(false);
   /** How far away the camera was before it was asked to show something. */
   const before = useRef<number | null>(null);
+  /** The whole view before that, to go back to. */
+  const origin = useRef<View | null>(null);
   /** How far away it was put last. */
   const height = useRef(0);
   /** The turn last shown. Null until the camera is first placed. */
@@ -279,10 +281,18 @@ export function Camera(props: {
     () =>
       looks.subscribe(({ points }) => {
         if (!points) return;
-        before.current ??= camera.position.distanceTo(controls.current!.target);
+        if (points === "back") {
+          if (origin.current) glideTo(origin.current);
+          origin.current = null;
+          return;
+        }
+        const { target } = controls.current!;
+        const distance = camera.position.distanceTo(target);
+        before.current ??= distance;
+        origin.current = { target: target.clone(), distance };
         show(points, false);
       }),
-    [camera, show],
+    [camera, glideTo, show],
   );
 
   /** Moves the camera as the truck does, while it gets right over it. */

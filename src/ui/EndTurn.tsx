@@ -1,10 +1,12 @@
 import { autoNight, stepsToday, type Plan } from "../app/plan.ts";
 import { buysHere, jobHere } from "../app/tokens.ts";
-import { gameStore, useGame } from "../app/useGame.ts";
+import { gameStore, lookOver, useGame } from "../app/useGame.ts";
+import { lookBack } from "../board/look.ts";
 import {
   highwayPrice,
   nightsAt,
   rangeWith,
+  type Action,
   type GameState,
   type Night,
 } from "../engine/index.ts";
@@ -45,22 +47,23 @@ function BuyHere({ game, ready }: { game: GameState; ready: boolean }) {
   );
 }
 
-/** Takes the job of the city the truck is in. */
-function TakeJob({ game, ready }: { game: GameState; ready: boolean }) {
-  const offer = jobHere(game);
-  if (!offer) return null;
-  const { job, dots, action } = offer;
+/** In place of everything else while looking over the job here. */
+function TakeJob({ action, ready }: { action: Action; ready: boolean }) {
+  const { act, select } = gameStore.getState();
   return (
-    <button
-      className="take"
-      disabled={!ready}
-      onClick={() => gameStore.getState().act(action)}
-    >
-      Take the job to {job.to}
-      <small>
-        {plural(dots, "dot")}, {money(job.pay)}
-      </small>
-    </button>
+    <div className="row">
+      <button
+        onClick={() => {
+          select(null);
+          lookBack();
+        }}
+      >
+        Back
+      </button>
+      <button className="take" disabled={!ready} onClick={() => act(action)}>
+        Take this job
+      </button>
+    </div>
   );
 }
 
@@ -104,11 +107,14 @@ export function EndTurn({ game, plan }: { game: GameState; plan: Plan }) {
   const ready = usePause();
   const going = useGame((s) => s.going);
   const planning = useGame((s) => s.planning);
+  const looking = useGame((s) => s.selection?.kind === "trip");
   const auto = useGame((s) => s.auto[game.current]!);
   const { phase } = game;
   if (phase.kind !== "turn") return null;
   const player = game.players[game.current]!;
   const { setPlanning, startGo, select, act } = gameStore.getState();
+  const offer = jobHere(game);
+  const deciding = looking && offer !== null;
   const range = rangeWith(game.rules, player.upgrades);
   // An upgrade bought today only counts from tomorrow.
   const pips = Math.max(range, phase.left);
@@ -140,7 +146,7 @@ export function EndTurn({ game, plan }: { game: GameState; plan: Plan }) {
           )}
         </span>
       </div>
-      {!planning && plan.length > 0 && (
+      {!planning && !deciding && plan.length > 0 && (
         <div className="row">
           <AutoDrive seat={game.current} />
           {!going && (
@@ -154,9 +160,19 @@ export function EndTurn({ game, plan }: { game: GameState; plan: Plan }) {
         <button disabled={!ready} onClick={() => select(null)}>
           Stop the truck
         </button>
+      ) : deciding ? (
+        <TakeJob action={offer.action} ready={ready} />
       ) : (
         <>
-          <TakeJob game={game} ready={ready} />
+          {offer && (
+            <button
+              className="take"
+              disabled={!ready}
+              onClick={() => lookOver(offer.job)}
+            >
+              → {offer.job.to} {money(offer.job.pay)}
+            </button>
+          )}
           {plan.length === 0 && (
             <button disabled={!ready} onClick={() => setPlanning(true)}>
               Plan a route

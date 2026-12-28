@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useStore, type StoreApi } from "zustand";
+import type { Job } from "../engine/index.ts";
 import { WS_PATH } from "../net/protocol.ts";
 import { readName, writeName } from "./name.ts";
 import { createNet, type NetStore } from "./netStore.ts";
@@ -78,6 +79,13 @@ const shownGame = ({ route }: NetStore): StoreApi<Play> =>
 export const gameStore = {
   getState: (): Play => shownGame(net.getState()).getState(),
 };
+
+/** Shows where the job here goes, so it can be taken or left. */
+export function lookOver({ from, to }: Job): void {
+  const { openSheet, select } = gameStore.getState();
+  openSheet(null);
+  select({ kind: "trip", from, to });
+}
 
 export function useNet<T>(selector: (store: NetStore) => T): T {
   return useStore(net, selector);
