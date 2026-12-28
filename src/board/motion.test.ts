@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { lastPart, lengthOf, settle, type Moving } from "./motion.ts";
+import {
+  lastPart,
+  lengthOf,
+  settle,
+  straighten,
+  type Moving,
+} from "./motion.ts";
 
 const run = (from: Moving, seconds: number, frame: number): Moving => {
   let now = from;
@@ -40,6 +46,25 @@ describe("settling", () => {
     const steady = speeds.slice(60);
     expect(Math.min(...steady)).toBeGreaterThan(125 * 0.8);
     expect(Math.max(...steady)).toBeLessThan(125 * 1.2);
+  });
+});
+
+describe("a trailer", () => {
+  it("swings in behind the truck, from either side", () => {
+    expect(straighten(1, 1)).toBeLessThan(0.5);
+    expect(straighten(1, 1)).toBeGreaterThan(0);
+    expect(straighten(-1, 1)).toBe(-straighten(1, 1));
+    expect(straighten(1, 12)).toBeCloseTo(0, 4);
+  });
+
+  it("stays bent while the truck stands", () => {
+    expect(straighten(1, 0)).toBeCloseTo(1, 10);
+  });
+
+  it("is the same at any frame rate", () => {
+    let bend = 1;
+    for (let i = 0; i < 10; i++) bend = straighten(bend, 0.1);
+    expect(bend).toBeCloseTo(straighten(1, 1), 10);
   });
 });
 

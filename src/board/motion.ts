@@ -22,6 +22,14 @@ export function settle(
   };
 }
 
+/**
+ * The angle between a truck and its trailer, once it has pulled the trailer
+ * `along`, in lengths of the trailer. The trailer's wheels only roll forward,
+ * so it swings in behind the truck, whatever the frame rate.
+ */
+export const straighten = (bend: number, along: number): number =>
+  2 * Math.atan(Math.tan(bend / 2) * Math.exp(-along));
+
 export const lengthOf = (line: readonly Point[]): number =>
   line
     .slice(1)

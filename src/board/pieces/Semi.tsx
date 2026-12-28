@@ -1,4 +1,5 @@
-import type { BufferGeometry } from "three";
+import type { RefObject } from "react";
+import type { BufferGeometry, Group } from "three";
 import {
   BRASS,
   box,
@@ -92,6 +93,8 @@ const SLEEPER = makeTractor(
   1.02,
 );
 
+/** From the hitch to the middle of the trailer's axles. */
+export const TRAILER_LENGTH = 1.31;
 /** The trailer hooks on at x = 0. */
 const BOX = box(1.9, 0.84, 0.66, 0.04).translate(-0.75, 0.86, 0);
 const STRIPE = merge(
@@ -112,8 +115,10 @@ export function Semi(props: {
   color: string;
   loaded: boolean;
   sleeper: boolean;
+  /** Turns around the hitch. */
+  trailer: RefObject<Group | null>;
 }) {
-  const { loaded, sleeper } = props;
+  const { loaded, sleeper, trailer } = props;
   const color = paint(props.color);
   const { cab, dark, chrome, whole, hitch, ahead } = sleeper
     ? SLEEPER
@@ -128,7 +133,7 @@ export function Semi(props: {
         <Part geometry={chrome} material={BRASS} />
       </group>
       {loaded && (
-        <group>
+        <group ref={trailer}>
           <Shadow geometry={TRAILER} />
           <Part geometry={BOX} material={PALE} />
           <Part geometry={STRIPE} material={color} />

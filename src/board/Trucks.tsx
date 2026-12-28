@@ -9,12 +9,13 @@ import {
   lastPart,
   lengthOf,
   settle,
+  straighten,
   type Drawn,
   type DrawnTrucks,
   type Moving,
 } from "./motion.ts";
-import { Semi } from "./pieces/Semi.tsx";
-import { LAYER, toWorld } from "./space.ts";
+import { Semi, TRAILER_LENGTH } from "./pieces/Semi.tsx";
+import { LAYER, SCALE, toWorld } from "./space.ts";
 
 /** How far trucks drive behind the game, in seconds. Dots come one at a time,
  * and this makes one smooth drive of them. */
@@ -24,6 +25,11 @@ const TURN = 14;
 const ON_ROAD = 0.13;
 /** Trucks are drawn to one size on the map, like the names. */
 const SIZE = 0.48;
+/** How long a trailer is on the map. */
+const TRAILER = (TRAILER_LENGTH * SIZE) / SCALE;
+/** The furthest a trailer bends, in radians, so a truck that turns around does
+ * not drive into it. */
+const MOST_BEND = 1.1;
 /** Rings shrink less than the map does, so trucks can always be found. They
  * have their full size from `RING_FROM` above the board. */
 const RING = 0.74;
@@ -88,6 +94,8 @@ function Truck(props: {
   const { spot, at, color, active, loaded, sleeper, onMove } = props;
   const group = useRef<Group>(null);
   const body = useRef<Group>(null);
+  /** Only there while loaded. Its rotation is how far it is bent. */
+  const trailer = useRef<Group>(null);
   /** The road still to drive, from where the truck is drawn. */
   const road = useRef<Point[]>([]);
   const left = useRef<Moving>({ at: 0, speed: 0 });
@@ -113,7 +121,8 @@ function Truck(props: {
   useFrame((_, delta) => {
     const step = Math.min(delta, 0.05);
     const { rotation } = body.current!;
-    const driving = left.current.at > 0;
+    const before = left.current.at;
+    const driving = before > 0;
     if (driving) {
       const next = settle(left.current, DRIVE, step);
       const there = calm() || next.at < 0.1;
@@ -131,7 +140,14 @@ function Truck(props: {
     );
     const turn = off - Math.PI;
     if (!driving && Math.abs(turn) < 1e-3) return;
-    rotation.y += turn * (calm() ? 1 : 1 - Math.exp(-TURN * step));
+    const turned = turn * (calm() ? 1 : 1 - Math.exp(-TURN * step));
+    rotation.y += turned;
+    if (trailer.current) {
+      // It keeps its own direction as the truck turns, until it is pulled.
+      const { rotation: bent } = trailer.current;
+      const bend = MathUtils.clamp(bent.y - turned, -MOST_BEND, MOST_BEND);
+      bent.y = straighten(bend, (before - left.current.at) / TRAILER);
+    }
     invalidate();
     // Before the camera, which goes along.
   }, -3);
@@ -139,7 +155,12 @@ function Truck(props: {
     <group ref={group}>
       <Ring color={color} active={active} />
       <group ref={body} position-y={ON_ROAD} scale={SIZE}>
-        <Semi color={color} loaded={loaded} sleeper={sleeper} />
+        <Semi
+          color={color}
+          loaded={loaded}
+          sleeper={sleeper}
+          trailer={trailer}
+        />
       </group>
     </group>
   );
