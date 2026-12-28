@@ -27,7 +27,7 @@ function show(highway: HighwayId) {
   lookAt(linesOf(highway).flat());
 }
 
-/** Keeps the buy button of what was picked in sight. */
+/** Keeps what was picked in sight. */
 const intoView = (row: HTMLElement | null) =>
   row?.scrollIntoView({ block: "nearest" });
 
@@ -52,9 +52,24 @@ export function Shop({ game }: { game: GameState }) {
     player.at !== null && away === 0;
   const here = open.filter(isHere);
   const elsewhere = open.filter((sale) => !isHere(sale));
-  /** Only a highway the truck is on has a button to buy it. */
   const row = (sale: (typeof open)[number]) => {
     const { highway, price, away, dots, meets } = sale;
+    if (buying && isHere(sale))
+      return (
+        <ActionButton
+          key={highway}
+          game={game}
+          action={{ type: "buyHighway", player: player.id, highway }}
+        >
+          <span>
+            <strong>Buy {highway}</strong>
+            <small>
+              {plural(dots, "dot")}, meets {meets.length}
+            </small>
+          </span>
+          <b>{money(price)}</b>
+        </ActionButton>
+      );
     return (
       <div
         key={highway}
@@ -73,14 +88,6 @@ export function Shop({ game }: { game: GameState }) {
           </small>
           <b>{money(price)}</b>
         </button>
-        {picked === highway && buying && isHere(sale) && (
-          <ActionButton
-            game={game}
-            action={{ type: "buyHighway", player: player.id, highway }}
-          >
-            Buy {highway} for {money(price)}
-          </ActionButton>
-        )}
       </div>
     );
   };

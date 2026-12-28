@@ -170,9 +170,9 @@ export function signFor(
   return at(far, 0);
 }
 
-/** The parts of the board under a plate or message. */
+/** The parts of the board under a plate, message or button. */
 export function platesOver(layer: HTMLElement): Rect[] {
-  const plates = layer.closest(".game")!.querySelectorAll(".plate");
+  const plates = layer.closest(".game")!.querySelectorAll(".plate, .do");
   return [...plates].map((plate) => rectOn(layer, plate));
 }
 

@@ -39,7 +39,7 @@ const CORNERS = [
 /** How far the plates at the bottom reach into the view, past the room that
  * `frame` leaves there anyway. */
 function underPlates(height: number): number {
-  const plates = [...document.querySelectorAll(".bottom .plate")];
+  const plates = [...document.querySelectorAll(".bottom :is(.plate, .do)")];
   const top = Math.min(
     height,
     ...plates.map((plate) => plate.getBoundingClientRect().top),

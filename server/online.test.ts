@@ -93,7 +93,9 @@ async function party() {
     const action = { type: "chooseStart", player: `p${i}`, city } as const;
     expect(phones[i]!.play().act(action)).toBe(true);
   }
-  await until(() => ann.play().game?.phase.kind).toBe("turn");
+  // Until then, Bo's phone could still show Bo picking a city.
+  for (const each of [tv, ann, bo])
+    await until(() => each.play().game?.phase.kind).toBe("turn");
   return { code, tv, ann, bo };
 }
 

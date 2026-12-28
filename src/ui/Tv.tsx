@@ -6,7 +6,7 @@ import { highwaysOf, type GameState, type Player } from "../engine/index.ts";
 import type { RoomView, SeatView } from "../net/protocol.ts";
 import { addressOf, ReclaimForm, SeatCodes } from "./Codes.tsx";
 import { playerColor } from "./colors.ts";
-import { ShowScore } from "./Corners.tsx";
+import { ShowScore } from "./Actions.tsx";
 import { money, plural } from "./describe.ts";
 import { FinalScore } from "./FinalScore.tsx";
 import { Message } from "./Message.tsx";

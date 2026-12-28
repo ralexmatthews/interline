@@ -1,9 +1,9 @@
-import { useEffect, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { doubleTapFilter } from "../app/doubleTap.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import { BoardView } from "../board/BoardView.tsx";
 import type { GameState } from "../engine/index.ts";
-import { Lists, Players, TurnPlate } from "./Corners.tsx";
+import { Actions } from "./Actions.tsx";
 import { FinalScore } from "./FinalScore.tsx";
 import { Info } from "./Info.tsx";
 import { Jobs } from "./Jobs.tsx";
@@ -11,6 +11,7 @@ import { Message } from "./Message.tsx";
 import { News } from "./News.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Shop } from "./Shop.tsx";
+import { Status } from "./Status.tsx";
 
 const ignoreTap = doubleTapFilter();
 
@@ -24,6 +25,7 @@ function dropDoubleTap(event: MouseEvent) {
 /** The board and the plates over it, for the people who play here. */
 export function Game({ game }: { game: GameState }) {
   const sheet = useGame((s) => s.sheet);
+  const [help, setHelp] = useState(false);
   useEffect(() => {
     const close = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -37,12 +39,21 @@ export function Game({ game }: { game: GameState }) {
     <div className="game" onClickCapture={dropDoubleTap}>
       <BoardView game={game} />
       <div className="top">
-        <Players game={game} />
-        <Lists game={game} />
+        <div className="row">
+          <Status game={game} />
+          <button
+            className="plate help"
+            aria-label="What now?"
+            aria-expanded={help}
+            onClick={() => setHelp(!help)}
+          >
+            ?
+          </button>
+        </div>
+        <Message game={game} always={help} />
       </div>
       <div className="bottom">
-        <Message game={game} />
-        <TurnPlate game={game} />
+        <Actions game={game} />
       </div>
       {sheet === "jobs" && (
         <Sheet title="Jobs">
