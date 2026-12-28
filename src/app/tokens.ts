@@ -22,14 +22,30 @@ import {
 import { endOf, mayBuyBy, type Plan } from "./plan.ts";
 
 export type Selection =
-  { kind: "spot"; spot: SpotId } | { kind: "highway"; highway: HighwayId };
+  | { kind: "spot"; spot: SpotId }
+  | { kind: "highway"; highway: HighwayId }
+  /** Both ends of a job that was just taken. */
+  | { kind: "trip"; from: CityId; to: CityId };
+
+/** The job where the truck stands. */
+export type JobHere = { job: Job; dots: number; action: Action };
 
 /** Something to press on the board, next to the spot `at`. `why` is the
  * engine's reason against it. */
 export type Token = { at: SpotId } & (
   | { kind: "start"; action: Action }
-  | { kind: "pickUp"; job: Job; dots: number; action: Action }
+  | ({ kind: "pickUp" } & JobHere)
   | { kind: "startRun"; to: CityId; action: Action }
+  /** Drives there along one highway. */
+  | {
+      kind: "go";
+      highways: HighwayId[];
+      path: SpotId[];
+      /** How many of its dots are for today. */
+      today: number;
+      /** There is a planned route, which this one would replace. */
+      replaces: boolean;
+    }
   /** Adds one highway to the end of the route. */
   | { kind: "way"; highways: HighwayId[]; path: SpotId[] }
   /** Plans a night at this place on the route, or takes it back. */
@@ -92,26 +108,54 @@ export function buysHere(game: GameState): Action[] {
   ].filter((action) => checkAction(game, action) === null);
 }
 
+/** The job the player could take right now. */
+export function jobHere(game: GameState): JobHere | null {
+  const { id: player, at, job } = game.players[game.current]!;
+  const action: Action = { type: "pickUp", player };
+  if (job || checkAction(game, action) !== null) return null;
+  const offer = game.jobs[at!]!;
+  return { job: offer, dots: distance(at!, offer.to), action };
+}
+
 /** What can be done where the truck stands. Shown once that place is tapped,
  * so it is not in the way of the map. */
 function atTruck(game: GameState): Token[] {
-  const { id: player, at, job } = game.players[game.current]!;
-  const allowed = (action: Action) => checkAction(game, action) === null;
+  const { id: player, at } = game.players[game.current]!;
   const tokens: Token[] = [];
-  const pickUp: Action = { type: "pickUp", player };
-  if (!job && allowed(pickUp)) {
-    const offer = game.jobs[at!]!;
-    const dots = distance(at!, offer.to);
-    tokens.push({ kind: "pickUp", at: at!, job: offer, dots, action: pickUp });
-  }
+  const offer = jobHere(game);
+  if (offer) tokens.push({ kind: "pickUp", at: at!, ...offer });
   const startRun: Action = { type: "startRun", player };
-  if (allowed(startRun)) {
+  if (checkAction(game, startRun) === null) {
     const to = RUN_ENDS.find((city) => city !== at)!;
     tokens.push({ kind: "startRun", at: at!, to, action: startRun });
   }
   return tokens;
 }
 
+/** The ways to drive to a place right now. */
+function goTo(game: GameState, plan: Plan, at: SpotId): Token[] {
+  const left = game.phase.kind === "turn" ? game.phase.left : 0;
+  if (left === 0) return [];
+  const replaces = plan.length > 0;
+  return waysBetween(endOf(game, []), at).map(({ highways, path }) => {
+    const today = Math.min(left, path.length);
+    return { kind: "go", at, highways, path, today, replaces };
+  });
+}
+
+/** What a tap on a place adds to the route. Null when nothing can be added, or
+ * when there is more than one way, as that is a choice for the player. */
+export function legTo(
+  game: GameState,
+  plan: Plan,
+  at: SpotId,
+): SpotId[] | null {
+  if (plan.some(({ spot }) => spot === at)) return null;
+  const ways = waysBetween(endOf(game, plan), at);
+  return ways.length === 1 ? ways[0]!.path : null;
+}
+
+/** For a place while planning. */
 function atSpot(game: GameState, plan: Plan, at: SpotId): Token[] {
   const { id: player } = game.players[game.current]!;
   const index = plan.findLastIndex(({ spot }) => spot === at);
@@ -140,6 +184,8 @@ export function tokensFor(
   game: GameState,
   selection: Selection | null,
   plan: Plan,
+  /** Taps are for the route, not the truck. */
+  planning = false,
 ): Token[] {
   const player = game.players[game.current]!;
   if (player.bot !== null) return [];
@@ -153,6 +199,10 @@ export function tokensFor(
       return [{ kind: "start", at: city, action }];
     }
     case "turn": {
+      if (planning)
+        return selection?.kind === "spot"
+          ? atSpot(game, plan, selection.spot)
+          : [];
       const tokens: Token[] = [];
       const buying = !game.phase.bought && mayBuyBy(game, plan);
       if (selection?.kind === "spot") {
@@ -162,7 +212,7 @@ export function tokensFor(
             for (const highway of unsoldAt(game, player.at).slice(0, MAX_BUYS))
               tokens.push(buyToken(game, highway));
         }
-        tokens.push(...atSpot(game, plan, selection.spot));
+        tokens.push(...goTo(game, plan, selection.spot));
       }
       if (
         selection?.kind === "highway" &&

@@ -1,14 +1,26 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
-import { MathUtils, Vector3, type Group, type Mesh } from "three";
-import { spotAt, type Point } from "../data/highwayMap.ts";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { MathUtils, type Group, type Mesh } from "three";
+import { spotAt, type Point, type SpotId } from "../data/highwayMap.ts";
 import type { GameState } from "../engine/index.ts";
 import { ACCENT, playerColor } from "../ui/colors.ts";
+import { lineBetween } from "./geometry.ts";
+import {
+  lastPart,
+  lengthOf,
+  settle,
+  type Drawn,
+  type DrawnTrucks,
+  type Moving,
+} from "./motion.ts";
 import { Semi } from "./pieces/Semi.tsx";
 import { LAYER, toWorld } from "./space.ts";
 
-/** Bigger is faster. */
-const SLIDE = 14;
+/** How far trucks drive behind the game, in seconds. Dots come one at a time,
+ * and this makes one smooth drive of them. */
+const DRIVE = 0.25;
+/** How fast they turn. Bigger is faster. */
+const TURN = 14;
 const ON_ROAD = 0.13;
 /** Trucks are drawn to one size on the map, like the names. */
 const SIZE = 0.48;
@@ -55,47 +67,72 @@ function Ring({ color, active }: { color: string; active: boolean }) {
   );
 }
 
+/** The road from one place to the next, without where it starts. */
+function roadTo(from: SpotId, to: SpotId, end: Point): Point[] {
+  if (!spotAt(from).next.includes(to)) return [end];
+  return [...lineBetween(from, to).slice(1, -1), end];
+}
+
 function Truck(props: {
+  spot: SpotId;
+  /** Next to the spot when others are there too. */
   at: Point;
   color: string;
   active: boolean;
   loaded: boolean;
+  /** Keeps track of where it is drawn. */
+  onMove: (now: Drawn) => void;
 }) {
-  const { at, color, active, loaded } = props;
+  const { spot, at, color, active, loaded, onMove } = props;
   const group = useRef<Group>(null);
   const body = useRef<Group>(null);
-  const goal = useRef(new Vector3());
+  /** The road still to drive, from where the truck is drawn. */
+  const road = useRef<Point[]>([]);
+  const left = useRef<Moving>({ at: 0, speed: 0 });
   const facing = useRef(0);
-  const placed = useRef(false);
+  const last = useRef<SpotId | null>(null);
   const invalidate = useThree((s) => s.invalidate);
   const { x, y } = at;
   useEffect(() => {
-    const { position } = group.current!;
-    goal.current.set(...toWorld({ x, y }));
-    if (placed.current) {
-      const dx = goal.current.x - position.x;
-      const dz = goal.current.z - position.z;
-      if (Math.hypot(dx, dz) > 0.5) facing.current = -Math.atan2(dz, dx);
-    } else position.copy(goal.current);
-    placed.current = true;
+    const goal = { x, y };
+    const end = road.current.at(-1);
+    if (last.current === null || !end) {
+      road.current = [goal];
+      group.current!.position.set(...toWorld(goal));
+      onMove({ ...goal, moving: false });
+    } else if (end.x !== x || end.y !== y) {
+      const more = roadTo(last.current, spot, goal);
+      road.current.push(...more);
+      left.current.at += lengthOf([end, ...more]);
+    }
+    last.current = spot;
     invalidate();
-  }, [x, y, invalidate]);
+  }, [spot, x, y, invalidate, onMove]);
   useFrame((_, delta) => {
-    const { position } = group.current!;
+    const step = Math.min(delta, 0.05);
     const { rotation } = body.current!;
-    const full = 2 * Math.PI;
+    const driving = left.current.at > 0;
+    if (driving) {
+      const next = settle(left.current, DRIVE, step);
+      const there = calm() || next.at < 0.1;
+      left.current = there ? { at: 0, speed: 0 } : next;
+      road.current = lastPart(road.current, left.current.at);
+      const [now, ahead] = road.current;
+      if (ahead)
+        facing.current = -Math.atan2(ahead.y - now!.y, ahead.x - now!.x);
+      group.current!.position.set(...toWorld(now!));
+      onMove({ x: now!.x, y: now!.y, moving: !there });
+    }
     const off = MathUtils.euclideanModulo(
       facing.current - rotation.y + Math.PI,
-      full,
+      2 * Math.PI,
     );
     const turn = off - Math.PI;
-    if (position.equals(goal.current) && Math.abs(turn) < 1e-3) return;
-    const step = calm() ? 1 : 1 - Math.exp(-SLIDE * Math.min(delta, 0.05));
-    rotation.y += turn * step;
-    position.lerp(goal.current, step);
-    if (position.distanceTo(goal.current) < 0.02) position.copy(goal.current);
+    if (!driving && Math.abs(turn) < 1e-3) return;
+    rotation.y += turn * (calm() ? 1 : 1 - Math.exp(-TURN * step));
     invalidate();
-  });
+    // Before the camera, which goes along.
+  }, -3);
   return (
     <group ref={group}>
       <Ring color={color} active={active} />
@@ -121,15 +158,29 @@ export function truckSpots({ players }: GameState): (Point | null)[] {
   });
 }
 
-export function Trucks({ game }: { game: GameState }) {
+export function Trucks(props: {
+  game: GameState;
+  drawn: RefObject<DrawnTrucks>;
+}) {
+  const { game, drawn } = props;
   const spots = useMemo(() => truckSpots(game), [game]);
-  return game.players.map(({ id, job }, seat) => {
+  const count = game.players.length;
+  const movers = useMemo(
+    () =>
+      Array.from({ length: count }, (_, seat) => (now: Drawn) => {
+        drawn.current.set(seat, now);
+      }),
+    [count, drawn],
+  );
+  return game.players.map(({ id, at: spot, job }, seat) => {
     const at = spots[seat];
-    if (!at) return null;
+    if (!at || spot === null) return null;
     return (
       <Truck
         key={id}
+        spot={spot}
         at={at}
+        onMove={movers[seat]!}
         color={playerColor(id)}
         active={game.phase.kind === "turn" && seat === game.current}
         loaded={job !== null}

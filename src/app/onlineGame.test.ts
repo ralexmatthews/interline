@@ -97,6 +97,21 @@ describe("routes", () => {
     expect(get().plans[0]).toEqual(plan.slice(2));
   });
 
+  it("can be driven right away, in place of the last one", () => {
+    const { get, sent, accepted, hear } = setup({ plan });
+    const short = way.slice(0, 2);
+    get().driveTo(short);
+    const steps = withLeg([], short);
+    expect(get()).toMatchObject({ going: true, plans: [steps, []] });
+    hear({ plan: steps });
+    accepted("1");
+    expect(sent).toMatchObject([
+      { plan: { from: "Denver", steps }, going: false },
+      { going: true },
+    ]);
+    expect(get().going).toBe(true);
+  });
+
   it("go back to what the server has when it refuses", () => {
     const { get, sent, refused } = setup();
     get().addLeg(way);
@@ -204,6 +219,23 @@ describe("what happens in the room", () => {
     receive(room({}, { ...next, day: 9 }), [sold, over], true);
     expect(get().news).toEqual([over.event]);
     expect(get().log).toEqual([sold, over]);
+  });
+
+  it("shows where this person's new job goes, but not a rival's", () => {
+    const { get, hear } = setup();
+    const job = game.jobs.Denver!;
+    const took = (id: number, player: string): LogEntry => ({
+      id,
+      day: 1,
+      event: { kind: "pickedUp", player, job },
+    });
+    hear({}, next, [took(0, "p0")]);
+    const { from, to } = job;
+    expect(get().selection).toEqual({ kind: "trip", from, to });
+    get().select(null);
+    hear({}, { ...game, current: 1 });
+    hear({}, { ...game, current: 1, day: 7 }, [took(1, "p1")]);
+    expect(get().selection).toBeNull();
   });
 
   it("is not news to someone who has only just come", () => {

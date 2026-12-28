@@ -8,7 +8,6 @@ import { listOf, money, nameOf, plural } from "../ui/describe.ts";
 import { Shield } from "../ui/Shield.tsx";
 import { busyParts } from "./Labels.tsx";
 import { placeStacks, platesOver } from "./layout.ts";
-import { lookAt } from "./look.ts";
 import { useOverlay } from "./overlay.tsx";
 
 /** Between a place and its buttons, in pixels. */
@@ -31,7 +30,8 @@ const priceOf = (game: GameState, nights: Night[]): string => {
 };
 
 function itemFor(token: Token, game: GameState): Item {
-  const { act, addLeg, cutPlan, toggleBuy, toggleSleep } = gameStore.getState();
+  const { act, addLeg, cutPlan, driveTo, toggleBuy, toggleSleep } =
+    gameStore.getState();
   switch (token.kind) {
     case "start":
       return {
@@ -45,9 +45,7 @@ function itemFor(token: Token, game: GameState): Item {
       return {
         key: "pickUp",
         className: "go",
-        press: () => {
-          if (act(action)) lookAt([spotAt(job.from), spotAt(job.to)]);
-        },
+        press: () => act(action),
         face: (
           <>
             <b>Take the job</b>
@@ -65,6 +63,27 @@ function itemFor(token: Token, game: GameState): Item {
         press: () => act(token.action),
         face: <b>Cannonball run to {token.to}</b>,
       };
+    case "go": {
+      const { highways, path, today, replaces } = token;
+      const notes = [
+        today < path.length ? `${today} of them today` : [],
+        replaces ? "instead of your route" : [],
+      ].flat();
+      return {
+        key: `go ${highways.join()} ${path.length}`,
+        className: "go",
+        press: () => driveTo(path),
+        face: (
+          <>
+            {highways.map((id) => (
+              <Shield key={id} highway={id} owner={ownerOf(game, id)} />
+            ))}
+            <b>Go {plural(path.length, "dot")}</b>
+            {notes.length > 0 && <small>{notes.join(", ")}</small>}
+          </>
+        ),
+      };
+    }
     case "way": {
       const { highways, path } = token;
       return {
@@ -75,7 +94,7 @@ function itemFor(token: Token, game: GameState): Item {
             {highways.map((id) => (
               <Shield key={id} highway={id} owner={ownerOf(game, id)} />
             ))}
-            <span>Go {plural(path.length, "dot")}</span>
+            <span>Add {plural(path.length, "dot")}</span>
           </>
         ),
       };

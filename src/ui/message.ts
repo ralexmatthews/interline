@@ -57,7 +57,8 @@ function aboutHighway(game: GameState, player: Player, id: HighwayId): string {
 function aboutSpot(
   game: GameState,
   player: Player,
-  plan: Plan,
+  /** Null when not planning one. */
+  plan: Plan | null,
   spot: SpotId,
 ): string {
   const { at } = player;
@@ -69,12 +70,12 @@ function aboutSpot(
     spot === at ? "you are here" : `${plural(away, "dot")} from your truck`;
   // Before everyone has picked a city there are no jobs.
   const job = isCity(spot) && game.jobs[spot] ? ` ${aboutJob(game, spot)}` : "";
-  const end = plan.at(-1)?.spot ?? at!;
-  const known = spot === end || plan.some((step) => step.spot === spot);
+  const end = plan?.at(-1)?.spot ?? at!;
+  const known = spot === end || plan?.some((step) => step.spot === spot);
   const far =
     known || waysBetween(end, spot).length > 0
       ? ""
-      : ` No single highway goes there from ${placeName(end)}: pick a place on the way first.`;
+      : ` No single highway goes there from ${placeName(end)}: ${plan ? "pick a place on the way first" : "plan a route to get there"}.`;
   return `${title}, ${roads}, ${where}.${job}${far}`;
 }
 
@@ -98,18 +99,24 @@ function aboutPlan(game: GameState, plan: Plan): string {
   return `Your route is ${plural(dots, "dot")} and ends ${end} ${when}.${beds}${shopping}`;
 }
 
+/** While drawing a route. */
+const aboutPlanning = (game: GameState, plan: Plan): string =>
+  plan.length === 0
+    ? "Tap a place on a road you are on, then the next one, to build your route."
+    : `${aboutPlan(game, plan)} Tap a place on it to sleep or buy there.`;
+
 /** What to do next, for someone with nothing planned. */
 function hint(game: GameState, player: Player): string {
   const { at, job, runTo, name } = player;
   if (runTo) return `Cannonball! Get to ${runTo} before anyone else does.`;
   if (job)
-    return `${name}, take your load to ${job.to}. Tap a place on a road you are on to start a route.`;
+    return `${name}, take your load to ${job.to}. Tap a place on a road you are on to drive there, or plan a route.`;
   if (allSold(game) && !game.finishedBy)
     return at !== null && RUN_ENDS.includes(at)
-      ? `Every highway is sold. Tap ${at} to start a cannonball run or take its job.`
+      ? `Every highway is sold. Tap ${at} to start a cannonball run, or take its job.`
       : `Every highway is sold. Start a cannonball run from ${RUN_ENDS.join(" or ")}, or keep hauling.`;
   if (at !== null && isCity(at))
-    return `${name}, pick a job: tap ${at} for the one here, another city to see what it offers, or open Jobs.`;
+    return `${name}, pick a job: take the one here, tap another city to see what it offers, or open Jobs.`;
   return `${name}, pick a job: tap a city to see what it offers, or open Jobs.`;
 }
 
@@ -130,39 +137,49 @@ export function messageFor(
   view: {
     selection: Selection | null;
     plan: Plan;
+    /** They are drawing it now. */
+    planning?: boolean;
     log: readonly LogEntry[];
     /** Whoever is looking, if it may not be their turn. */
     seat?: number | null;
   },
 ): string | null {
-  const { selection, plan, log, seat = null } = view;
+  const { selection, plan, planning = false, log, seat = null } = view;
   const { phase } = game;
   const player = game.players[game.current]!;
   if (phase.kind === "gameOver") return null;
   if (isBotTurn(game)) {
     // Others can take a while, so there is time to look around.
     const viewer = seat === null ? null : game.players[seat]!;
-    if (!selection || !viewer?.at) return whatTheyDo(game, log);
+    if (!selection || selection.kind === "trip" || !viewer?.at)
+      return whatTheyDo(game, log);
     return selection.kind === "highway"
       ? aboutHighway(game, viewer, selection.highway)
-      : aboutSpot(game, viewer, plan, selection.spot);
+      : aboutSpot(game, viewer, null, selection.spot);
   }
   if (selection?.kind === "highway")
     return aboutHighway(game, player, selection.highway);
   if (phase.kind === "chooseStart") {
-    if (!selection)
+    if (selection?.kind !== "spot")
       return `${player.name}, tap the city you want to start in. Jobs come out once everyone has picked.`;
     const { spot } = selection;
     return isCity(spot)
       ? `${spot}, on ${listOf(spotAt(spot).highways)}.`
       : "Trucks start in a city.";
   }
-  if (selection) return aboutSpot(game, player, plan, selection.spot);
+  if (selection?.kind === "trip") {
+    const { from, to } = selection;
+    const pay = player.job ? ` for ${money(player.job.pay)}` : "";
+    return `You are hauling from ${from} to ${to}${pay}, ${plural(distance(from, to), "dot")}.`;
+  }
+  if (selection)
+    return aboutSpot(game, player, planning ? plan : null, selection.spot);
+  if (planning) return aboutPlanning(game, plan);
   if (plan.length > 0) return aboutPlan(game, plan);
   const range = rangeWith(game.rules, player.upgrades);
   if (phase.left === 0)
     return checkAction(game, { type: "pickUp", player: player.id }) === null
-      ? `That is all the driving for today. Tap ${player.at} to take its job before you sleep.`
+      ? `That is all the driving for today. You can still take the job here before you sleep.`
       : phase.bought
         ? "Bought! That ends today's driving. Time to sleep."
         : buysHere(game).length > 0

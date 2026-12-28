@@ -22,6 +22,8 @@ import {
   onShield,
   PRINTED,
   printMap,
+  type JobLabel,
+  type JobText,
   SHIELD,
   shieldBox,
   styleOf,
@@ -114,7 +116,10 @@ type Extras = {
   picked: Point | null;
   truck: Point | null;
   /** What is written under each name, and where. */
-  jobs: Map<CityId, { text: string; box: Rect }>;
+  jobs: Map<CityId, JobLabel>;
+  /** Both ends of the job that was just taken, or where the one in the picked
+   * city goes. */
+  ends: Point[];
 };
 
 /** Everything the game adds to the map. The camera plays no part in it. */
@@ -123,6 +128,7 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
   const mine = playerColor(player.id);
   const picked = selection?.kind === "spot" ? selection.spot : null;
   const offer = picked === null ? null : (game.jobs[picked] ?? null);
+  const trip = selection?.kind === "trip" ? selection : null;
   const target = player.job?.to ?? player.runTo;
   const last = plan.at(-1);
 
@@ -148,11 +154,17 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
   if (target)
     tag(
       target,
-      player.job ? `Deliver ${money(player.job.pay)}` : "Finish!",
+      !player.job
+        ? "Finish!"
+        : // From far away, names on the map are too small to read.
+          trip
+          ? `${target} ${money(player.job.pay)}`
+          : `Deliver ${money(player.job.pay)}`,
       mine,
       "#fff",
       player.at,
     );
+  if (trip) tag(trip.from, trip.from, INK, "#fff");
   if (offer && offer.to !== target)
     tag(offer.to, `Pays ${money(offer.pay)}`, INK, "#fff", offer.from);
   if (last && last.spot !== target) {
@@ -168,7 +180,7 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
   const texts = Object.fromEntries(
     Object.entries(game.jobs).map(([city, { to, pay }]) => [
       city,
-      `→ ${to} ${money(pay)}`,
+      [`→ ${to}`, money(pay)] satisfies JobText,
     ]),
   );
   return {
@@ -176,12 +188,8 @@ function extrasFor({ game, seat, selection, plan }: Scene): Extras {
     nights,
     picked: picked === null ? null : spotAt(picked),
     truck: player.at ? spotAt(player.at) : null,
-    jobs: new Map(
-      [...print().jobs(texts)].map(([city, box]) => [
-        city,
-        { text: texts[city]!, box },
-      ]),
-    ),
+    jobs: print().jobs(texts),
+    ends: (trip ? [trip.from, trip.to] : offer ? [offer.to] : []).map(spotAt),
   };
 }
 
@@ -197,7 +205,7 @@ function draw(
   screen: Screen,
   zoom: number,
   game: GameState,
-  { tags, nights, picked, truck, jobs }: Extras,
+  { tags, nights, picked, truck, jobs, ends }: Extras,
   room: Rect,
   plates: readonly Rect[],
 ) {
@@ -268,15 +276,26 @@ function draw(
   const { from, to } = READABLE;
   const clear = Math.max(0, Math.min(1, (size - from) / (to - from)));
   if (clear > 0)
-    for (const [city, { text, box }] of jobs)
+    for (const [city, { lines, box }] of jobs)
       stamp(spotAt(city), box, { kind: "spot", spot: city }, () => {
         brush.globalAlpha = clear;
-        write(text, box, JOB.font, "#3c4a4f");
+        lines.forEach((line, i) => {
+          const y0 = box.y0 + i * JOB.height;
+          const row = { ...box, y0, y1: y0 + JOB.height };
+          write(line, row, JOB.font, "#3c4a4f");
+        });
       });
   for (const { city, box } of names)
     stamp(spotAt(city), box, { kind: "spot", spot: city }, () =>
       write(city, box, styleOf(city).font, INK),
     );
+
+  const around = PIXELS.city * growth(zoom);
+  for (const end of ends) {
+    const { x, y } = toScreen(end);
+    ring(brush, { x, y }, around + 9, INK, 8);
+    ring(brush, { x, y }, around + 9, ACCENT, 5);
+  }
 
   const taken: Rect[] = [];
   const signs: (Sign & { point: Point; fill: string; color: string })[] = [];
@@ -316,14 +335,21 @@ function draw(
   nights.forEach(({ at, ways, buy }, i) =>
     night(brush, toScreen(at), i + 1, ways, buy),
   );
-  if (picked) {
-    const { x, y } = toScreen(picked);
-    brush.beginPath();
-    brush.arc(x, y, PIXELS.city * growth(zoom) + 6, 0, 2 * Math.PI);
-    brush.lineWidth = 3;
-    brush.strokeStyle = INK;
-    brush.stroke();
-  }
+  if (picked) ring(brush, toScreen(picked), around + 6, INK, 3);
+}
+
+function ring(
+  brush: CanvasRenderingContext2D,
+  { x, y }: Point,
+  radius: number,
+  color: string,
+  width: number,
+) {
+  brush.beginPath();
+  brush.arc(x, y, radius, 0, 2 * Math.PI);
+  brush.lineWidth = width;
+  brush.strokeStyle = color;
+  brush.stroke();
 }
 
 /** A name with an arrow toward `place`. */

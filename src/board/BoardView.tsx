@@ -1,7 +1,7 @@
 import { Canvas, type ThreeEvent } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { isBotTurn } from "../app/table.ts";
-import { tokensFor } from "../app/tokens.ts";
+import { legTo, tokensFor } from "../app/tokens.ts";
 import { gameStore, useGame, usePlan, useViewer } from "../app/useGame.ts";
 import { SPOTS, spotAt, type Point } from "../data/highwayMap.ts";
 import type { GameState } from "../engine/index.ts";
@@ -12,6 +12,7 @@ import { pickAt } from "./geometry.ts";
 import { labelAt, Labels } from "./Labels.tsx";
 import { lookAt } from "./look.ts";
 import { Land } from "./Land.tsx";
+import type { DrawnTrucks } from "./motion.ts";
 import { OverlayDriver } from "./overlay.tsx";
 import { Roads } from "./Roads.tsx";
 import { SCALE, toMap } from "./space.ts";
@@ -61,7 +62,8 @@ function Sun() {
 
 function tap(event: ThreeEvent<MouseEvent>) {
   if (event.delta > DRAG_PX) return;
-  const { openSheet, select } = gameStore.getState();
+  const { addLeg, game, openSheet, planning, plans, select } =
+    gameStore.getState();
   const element = event.nativeEvent.target as HTMLElement;
   const { left, top, height } = element.getBoundingClientRect();
   const { clientX, clientY } = event.nativeEvent;
@@ -71,7 +73,13 @@ function tap(event: ThreeEvent<MouseEvent>) {
   const radius = (TAP_PX * SEEN * event.distance) / height / SCALE;
   const spot = pickAt(toMap(event.point.x, event.point.z), radius);
   const place = spot === null ? null : ({ kind: "spot", spot } as const);
-  select(label?.selection ?? place);
+  const selection = label?.selection ?? place;
+  const leg =
+    planning && game && selection?.kind === "spot"
+      ? legTo(game, plans[game.current]!, selection.spot)
+      : null;
+  if (leg) addLeg(leg);
+  else select(selection);
 }
 
 /** `everyone` is for a big screen: the whole map, or wherever it was moved to,
@@ -85,14 +93,19 @@ export function BoardView({
 }) {
   const selection = useGame((s) => s.selection);
   const sheet = useGame((s) => s.sheet);
+  const planning = useGame((s) => s.planning);
   const plan = usePlan();
   const seat = useViewer();
   const player = game.players[seat]!;
   const tokens = useMemo(
     // The shop has its own buttons, and little of the map shows then.
-    () => (sheet === "shop" ? [] : tokensFor(game, selection, plan)),
-    [game, selection, plan, sheet],
+    () => (sheet === "shop" ? [] : tokensFor(game, selection, plan, planning)),
+    [game, selection, plan, planning, sheet],
   );
+  useEffect(() => {
+    if (selection?.kind !== "trip") return;
+    lookAt([spotAt(selection.from), spotAt(selection.to)]);
+  }, [selection]);
   const route = useMemo(
     () =>
       player.at && plan.length > 0
@@ -103,6 +116,7 @@ export function BoardView({
   const follows = everyone || !isBotTurn(game);
   const truck =
     game.phase.kind === "turn" && follows ? spotAt(player.at!) : null;
+  const drawn = useRef<DrawnTrucks>(new Map());
   const covered = useMemo(() => {
     const narrow = window.innerWidth <= NARROW;
     if (everyone)
@@ -136,11 +150,13 @@ export function BoardView({
           selected={selection?.kind === "highway" ? selection.highway : null}
           route={route}
         />
-        <Trucks game={game} />
+        <Trucks game={game} drawn={drawn} />
         <Camera
           turn={turnName(game)}
           start={truck && !everyone ? [truck] : EVERYTHING}
           follow={truck}
+          seat={game.current}
+          drawn={drawn}
           covered={covered}
           watching={everyone}
         />

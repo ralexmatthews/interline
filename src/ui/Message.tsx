@@ -16,11 +16,13 @@ export function Message({
   const notice = useGame((s) => s.notice);
   const saveFailed = useGame((s) => s.saveFailed);
   const selection = useGame((s) => s.selection);
+  const planning = useGame((s) => s.planning);
   const log = useGame((s) => s.log);
   const plan = usePlan();
   const seat = useGame((s) => s.seat);
   const viewer = useViewer();
-  const text = notice ?? messageFor(game, { selection, plan, log, seat });
+  const text =
+    notice ?? messageFor(game, { selection, plan, planning, log, seat });
   const over = game.phase.kind === "gameOver";
   // Nobody else can win the prize once someone has.
   const runners =

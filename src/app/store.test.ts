@@ -229,6 +229,67 @@ describe("driving a route", () => {
   });
 });
 
+describe("going somewhere without a route", () => {
+  const finish = ({ get }: ReturnType<typeof start>) => {
+    for (let i = 0; i < 50 && get().going; i++) get().step();
+  };
+
+  it("drives there at once", () => {
+    const table = onRoad();
+    table.get().driveTo(toKansasCity.slice(0, 5));
+    expect(table.get().going).toBe(true);
+    finish(table);
+    expect(table.get().game!.players[0]!.at).toBe(toKansasCity[4]);
+    expect(table.get().plans[0]).toEqual([]);
+  });
+
+  it("takes the place of a route, and keeps what is too far for today", () => {
+    const table = onRoad();
+    const { get } = table;
+    get().addLeg([spotAt("Denver").next.find((id) => id !== toKansasCity[0])!]);
+    get().driveTo(toKansasCity);
+    finish(table);
+    expect(get().game!.players[0]!.at).toBe(toKansasCity[7]);
+    expect(get().plans[0]!.map(({ spot }) => spot)).toEqual(
+      toKansasCity.slice(8),
+    );
+  });
+});
+
+describe("planning a route", () => {
+  it("goes on until it is done, the truck sets off or the day ends", () => {
+    const table = onRoad();
+    const { get } = table;
+    get().setPlanning(true);
+    get().addLeg(toKansasCity.slice(0, 5));
+    get().addLeg(toKansasCity.slice(5));
+    get().select({ kind: "spot", spot: "Denver" });
+    expect(get()).toMatchObject({ planning: true, going: false });
+    get().setPlanning(false);
+    expect(get()).toMatchObject({ planning: false, selection: null });
+    expect(get().plans[0]).toHaveLength(toKansasCity.length);
+    get().setPlanning(true);
+    get().startGo();
+    expect(get().planning).toBe(false);
+    get().setPlanning(true);
+    sleepHere(table);
+    expect(get().planning).toBe(false);
+  });
+});
+
+it("shows both ends of a job once it is taken, until the next tap", () => {
+  const { get } = onRoad();
+  const { to } = get().game!.jobs.Denver!;
+  get().openSheet("jobs");
+  get().act({ type: "pickUp", player: "p0" });
+  expect(get()).toMatchObject({
+    selection: { kind: "trip", from: "Denver", to },
+    sheet: null,
+  });
+  get().select(null);
+  expect(get().selection).toBeNull();
+});
+
 describe("auto drive", () => {
   const path = waysBetween("Denver", "St. Louis")[0]!.path;
   const drive = ({ get }: ReturnType<typeof start>) => {

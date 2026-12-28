@@ -70,15 +70,35 @@ describe("the printed map", () => {
     expect(print.jobs({}).size).toBe(0);
   });
 
-  it("has room for most jobs, clear of each other", () => {
-    const jobs = print.jobs(
-      Object.fromEntries(CITIES.map((city) => [city, "→ Tulsa $10,000"])),
-    );
-    expect(jobs.size).toBeGreaterThan(70);
-    const boxes = [...jobs].map(([city, box]) => moved(box, place(city)));
-    boxes.forEach((box, i) => {
-      for (const other of boxes.slice(0, i))
-        expect(overlap(box, other)).toBe(0);
-    });
-  });
+  it.each([0.5, 0.54, 0.58])(
+    "shows every job, and hardly any touch, at width %f",
+    (letter) => {
+      const { jobs, names, shields } = printMap(wide(letter));
+      let covered = 0;
+      const deals = 60;
+      for (let deal = 0; deal < deals; deal++) {
+        const labels = jobs(
+          Object.fromEntries(
+            CITIES.map((city, i) => {
+              const to = CITIES[(i * 31 + deal * 17) % CITIES.length]!;
+              return [city, [`→ ${to}`, "$42,700"]];
+            }),
+          ),
+        );
+        expect(labels.size).toBe(CITIES.length);
+        const boxes = [
+          ...names.map(({ city, box }) => moved(box, place(city))),
+          ...shields.map(({ highway, at }) =>
+            moved(shieldBox(highway, wide(letter)), onBoard(at)),
+          ),
+        ];
+        for (const [city, { box }] of labels) {
+          const there = moved(box, place(city));
+          if (boxes.some((other) => overlap(there, other) > 0)) covered++;
+          boxes.push(there);
+        }
+      }
+      expect(covered / deals).toBeLessThan(0.25);
+    },
+  );
 });

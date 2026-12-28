@@ -87,6 +87,26 @@ export function jobBox(side: Side, name: Rect, width: number): Rect {
   return { x0, y0: name.y1, x1: x0 + width, y1: name.y1 + JOB.height };
 }
 
+/** Other places for a job, for when the usual one is taken: to either side,
+ * over the name, and on two lines. The likeliest first. */
+function otherJobBoxes(
+  name: Rect,
+  /** Of the whole job on one line, and of the longer half of it. */
+  width: { whole: number; half: number },
+): { box: Rect; split: boolean }[] {
+  return [false, true].flatMap((split) => {
+    const across = split ? width.half : width.whole;
+    const height = JOB.height * (split ? 2 : 1);
+    const middle = (name.x0 + name.x1 - across) / 2;
+    return [name.y1, name.y0 - height].flatMap((y0) =>
+      [name.x0, name.x1 - across, middle].map((x0) => ({
+        box: { x0, y0, x1: x0 + across, y1: y0 + height },
+        split,
+      })),
+    );
+  });
+}
+
 export const moved = (box: Rect, { x, y }: Point): Rect => ({
   x0: box.x0 + x,
   y0: box.y0 + y,
@@ -282,9 +302,13 @@ export type NameLabel = {
 export type Print = {
   names: readonly NameLabel[];
   shields: readonly Shield[];
-  /** The jobs that have room under their city's name. */
-  jobs: (jobs: Readonly<Record<CityId, string>>) => Map<CityId, Rect>;
+  /** Every job, under its city's name if there is room. */
+  jobs: (jobs: Readonly<Record<CityId, JobText>>) => Map<CityId, JobLabel>;
 };
+/** Where a job goes, and what it pays. */
+export type JobText = readonly [goes: string, pays: string];
+/** On two lines where one is too long. `box` is from the middle of the city. */
+export type JobLabel = { lines: readonly string[]; box: Rect };
 
 /** Lays out the map, for the fonts of this device. */
 export function printMap(measure: Measure): Print {
@@ -345,17 +369,49 @@ export function printMap(measure: Measure): Print {
   }
 
   const jobs: Print["jobs"] = (texts) => {
-    const free = crowd([...taken]);
-    const boxes = new Map<CityId, Rect>();
+    const used = [...taken];
+    const free = crowd(used);
+    const labels = new Map<CityId, JobLabel>();
+    const crowdedOut: CityId[] = [];
     for (const city of RANKED) {
       const text = texts[city];
       // Before the jobs are dealt, there are none.
-      if (text === undefined) continue;
+      if (!text) continue;
+      const line = text.join(" ");
       const { side, box: name } = names[CITIES.indexOf(city)]!;
-      const box = jobBox(side, name, measure(JOB.font, text));
-      if (free.add(moved(box, cityAt(city)))) boxes.set(city, box);
+      const box = jobBox(side, name, measure(JOB.font, line));
+      if (free.add(moved(box, cityAt(city))))
+        labels.set(city, { lines: [line], box });
+      else crowdedOut.push(city);
     }
-    return boxes;
+    // These go wherever they cover least, as every job has to be seen.
+    for (const city of crowdedOut) {
+      const text = texts[city]!;
+      const line = text.join(" ");
+      const width = {
+        whole: measure(JOB.font, line),
+        half: Math.max(...text.map((half) => measure(JOB.font, half))),
+      };
+      const near = CITIES.filter((other) => other !== city).map(cityAt);
+      let best: JobLabel | null = null;
+      let least = Infinity;
+      const { box: name } = names[CITIES.indexOf(city)]!;
+      otherJobBoxes(name, width).forEach(({ box, split }, i) => {
+        const there = moved(box, cityAt(city));
+        const cost =
+          i +
+          used.reduce((sum, other) => sum + overlap(other, there), 0) * 10 +
+          near.reduce(
+            (sum, at) => sum + Math.max(0, TOO_NEAR - reach(at, there)),
+            0,
+          );
+        if (cost >= least) return;
+        [best, least] = [{ lines: split ? text : [line], box }, cost];
+      });
+      labels.set(city, best!);
+      free.force(moved(best!.box, cityAt(city)));
+    }
+    return labels;
   };
   return { names, shields, jobs };
 }

@@ -519,6 +519,18 @@ div.turn .row button {
   padding: 6px 9px;
 }
 
+.turn .take {
+  background: var(--mine);
+  border-color: var(--ink);
+  color: #fff;
+  line-height: 1.2;
+}
+
+.turn .take small {
+  display: block;
+  font-weight: 500;
+}
+
 .turn .shop {
   background: var(--accent);
   border-color: var(--ink);
@@ -1147,6 +1159,11 @@ button.message {
 
   .turn .today,
   .turn .row {
+    flex-basis: 100%;
+  }
+
+  .turn .take {
+    order: -1;
     flex-basis: 100%;
   }
 

@@ -30,6 +30,8 @@ export type Shown = {
   news: News[];
   selection: Selection | null;
   sheet: Sheet | null;
+  /** The person is drawing their route, so taps on the map add to it. */
+  planning: boolean;
 };
 
 /**
@@ -58,6 +60,10 @@ export type Play = Shown & {
   select: (selection: Selection | null) => void;
   openSheet: (sheet: Sheet | null) => void;
   nextNews: () => void;
+  setPlanning: (on: boolean) => void;
+  /** Drives this way now, in place of any route there was. What is too far for
+   * today stays as the route. */
+  driveTo: (path: SpotId[]) => void;
   addLeg: (path: SpotId[]) => void;
   undoLeg: () => void;
   clearPlan: () => void;
@@ -71,10 +77,14 @@ export type Play = Shown & {
   skipBots: (() => void) | null;
 };
 
-export const NOTHING_OPEN = { selection: null, sheet: null } as const;
+export const NOTHING_OPEN = {
+  selection: null,
+  sheet: null,
+  planning: false,
+} as const;
 export const NOTHING_SHOWN: Shown = { ...NOTHING_OPEN, floats: [], news: [] };
 
-type Open = Pick<Shown, "selection" | "sheet">;
+type Open = Pick<Shown, "selection" | "sheet" | "planning">;
 /** `going` is whether the truck was following its route. */
 export type Before = { game: GameState; going: boolean; seat: number | null };
 
@@ -82,18 +92,24 @@ export type Before = { game: GameState; going: boolean; seat: number | null };
 const FROM_DRIVING: readonly GameEvent["kind"][] = ["delivered", "runFinished"];
 
 function openAfter(
-  { selection, sheet }: Open,
+  { selection, sheet, planning }: Open,
   { game: before, going, seat }: Before,
   after: GameState,
   events: readonly GameEvent[],
 ): Open {
   if (after.phase.kind === "gameOver")
-    return { selection: null, sheet: "score" };
+    return { ...NOTHING_OPEN, sheet: "score" };
   if (!isBotTurn(before)) {
     // There may be a new job to take before going on.
     const { delivered } = before.players[before.current]!;
     if (after.players[before.current]!.delivered > delivered)
       return NOTHING_OPEN;
+    // Shows where a new job goes.
+    const taken = events.find((event) => event.kind === "pickedUp");
+    if (taken) {
+      const { from, to } = taken.job;
+      return { ...NOTHING_OPEN, selection: { kind: "trip", from, to } };
+    }
     // While going, it is auto drive that ends the day. What is open stays open.
     if (!going && events.some(({ kind }) => !FROM_DRIVING.includes(kind)))
       return NOTHING_OPEN;
@@ -102,8 +118,8 @@ function openAfter(
   if (seat === null && viewerOf(before) !== viewerOf(after))
     return NOTHING_OPEN;
   if (selection?.kind === "highway" && ownerOf(after, selection.highway))
-    return { selection: null, sheet };
-  return { selection, sheet };
+    return { selection: null, sheet, planning };
+  return { selection, sheet, planning: planning && !isBotTurn(after) };
 }
 
 /** What shows once these events have changed the game. */

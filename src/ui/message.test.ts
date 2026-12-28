@@ -43,18 +43,39 @@ describe("the message", () => {
 
   it("says when no single highway goes there, without naming a way", () => {
     const text = messageFor(game, { ...nothing, selection: spot("Miami") });
-    expect(text).toMatch(/No single highway goes there from Denver/);
+    expect(text).toMatch(/goes there from Denver: plan a route/);
+    const drawing = { ...nothing, plan, planning: true };
+    expect(messageFor(game, { ...drawing, selection: spot("Miami") })).toMatch(
+      /goes there from Kansas City: pick a place on the way/,
+    );
   });
 
-  it("says to tap the city the truck is in for its job", () => {
-    expect(messageFor(game, nothing)).toMatch(/tap Denver for the one here/);
+  it("helps to draw a route", () => {
+    const drawing = { ...nothing, planning: true };
+    expect(messageFor(game, drawing)).toMatch(/build your route/);
+    expect(messageFor(game, { ...drawing, plan })).toMatch(
+      /^Your route is 12 dots .* sleep or buy there\.$/,
+    );
+  });
+
+  it("tells where the job that was just taken goes", () => {
+    const selection = { kind: "trip", from: "Denver", to: "Tulsa" } as const;
+    const job = { from: "Denver", to: "Tulsa", pay: 9000 };
+    const loaded = inTurn(["Denver", "Miami"], { players: [{ job }] });
+    expect(messageFor(loaded, { ...nothing, selection })).toMatch(
+      /^You are hauling from Denver to Tulsa for \$9,000/,
+    );
+  });
+
+  it("tells of the job in the city the truck is in", () => {
+    expect(messageFor(game, nothing)).toMatch(/take the one here/);
     const run = inTurn(["New York", "Miami"], { game: { owners: soldOut() } });
     expect(messageFor(run, nothing)).toMatch(/Tap New York to start/);
   });
 
   it("still tells of the job here when the driving is done", () => {
     const parked = inTurn(["Denver", "Miami"], { phase: { left: 0 } });
-    expect(messageFor(parked, nothing)).toMatch(/Tap Denver to take its job/);
+    expect(messageFor(parked, nothing)).toMatch(/still take the job here/);
     const job = { from: "Miami", to: "Boston", pay: 1 };
     const loaded = {
       ...parked,

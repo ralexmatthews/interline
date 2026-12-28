@@ -128,6 +128,12 @@ export function createGameStore(options: {
       openSheet: (sheet) => set({ sheet }),
       nextNews: () => set({ news: get().news.slice(1) }),
 
+      setPlanning: (planning) =>
+        set({ ...NOTHING_OPEN, planning, notice: null }),
+      driveTo: (path) => {
+        change(() => withLeg([], path));
+        get().startGo();
+      },
       addLeg: (path) => change((plan) => withLeg(plan, path)),
       undoLeg: () => change(withoutLastLeg),
       clearPlan: () => change(() => []),

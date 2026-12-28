@@ -1,5 +1,5 @@
 import { autoNight, stepsToday, type Plan } from "../app/plan.ts";
-import { buysHere } from "../app/tokens.ts";
+import { buysHere, jobHere } from "../app/tokens.ts";
 import { gameStore, useGame } from "../app/useGame.ts";
 import {
   highwayPrice,
@@ -45,6 +45,44 @@ function BuyHere({ game, ready }: { game: GameState; ready: boolean }) {
   );
 }
 
+/** Takes the job of the city the truck is in. */
+function TakeJob({ game, ready }: { game: GameState; ready: boolean }) {
+  const offer = jobHere(game);
+  if (!offer) return null;
+  const { job, dots, action } = offer;
+  return (
+    <button
+      className="take"
+      disabled={!ready}
+      onClick={() => gameStore.getState().act(action)}
+    >
+      Take the job to {job.to}
+      <small>
+        {plural(dots, "dot")}, {money(job.pay)}
+      </small>
+    </button>
+  );
+}
+
+/** In place of everything else while a route is being drawn. */
+function Planning({ plan }: { plan: Plan }) {
+  const { clearPlan, undoLeg, setPlanning } = gameStore.getState();
+  const none = plan.length === 0;
+  return (
+    <div className="row">
+      <button disabled={none} onClick={undoLeg}>
+        Undo
+      </button>
+      <button disabled={none} aria-label="Clear route" onClick={clearPlan}>
+        Clear
+      </button>
+      <button className="primary" onClick={() => setPlanning(false)}>
+        Done
+      </button>
+    </div>
+  );
+}
+
 /** Lets a player's turns drive their route and end the day by themselves. */
 export function AutoDrive({ seat }: { seat: number }) {
   const on = useGame((s) => s.auto[seat]!);
@@ -65,11 +103,12 @@ export function AutoDrive({ seat }: { seat: number }) {
 export function EndTurn({ game, plan }: { game: GameState; plan: Plan }) {
   const ready = usePause();
   const going = useGame((s) => s.going);
+  const planning = useGame((s) => s.planning);
   const auto = useGame((s) => s.auto[game.current]!);
   const { phase } = game;
   if (phase.kind !== "turn") return null;
   const player = game.players[game.current]!;
-  const { clearPlan, undoLeg, startGo, select, act } = gameStore.getState();
+  const { setPlanning, startGo, select, act } = gameStore.getState();
   const range = rangeWith(game.rules, player.upgrades);
   // An upgrade bought today only counts from tomorrow.
   const pips = Math.max(range, phase.left);
@@ -92,28 +131,37 @@ export function EndTurn({ game, plan }: { game: GameState; plan: Plan }) {
           ))}
         </span>
         <span>
-          Day {game.day}, {plural(phase.left, "dot")} left
+          {planning ? (
+            <strong>Planning your route</strong>
+          ) : (
+            <>
+              Day {game.day}, {plural(phase.left, "dot")} left
+            </>
+          )}
         </span>
       </div>
-      {plan.length > 0 && (
+      {!planning && plan.length > 0 && (
         <div className="row">
           <AutoDrive seat={game.current} />
           {!going && (
-            <>
-              <button onClick={undoLeg}>Undo</button>
-              <button aria-label="Clear route" onClick={clearPlan}>
-                Clear
-              </button>
-            </>
+            <button onClick={() => setPlanning(true)}>Change route</button>
           )}
         </div>
       )}
-      {going ? (
+      {planning ? (
+        <Planning plan={plan} />
+      ) : going ? (
         <button disabled={!ready} onClick={() => select(null)}>
           Stop the truck
         </button>
       ) : (
         <>
+          <TakeJob game={game} ready={ready} />
+          {plan.length === 0 && (
+            <button disabled={!ready} onClick={() => setPlanning(true)}>
+              Plan a route
+            </button>
+          )}
           {steps === 0 && <BuyHere game={game} ready={ready} />}
           {steps > 0 && (
             <button className="primary" disabled={!ready} onClick={startGo}>
